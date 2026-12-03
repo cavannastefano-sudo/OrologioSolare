@@ -860,6 +860,7 @@
             });
 
             // Fascia stagionale tra solstizio d'estate (+23.439°) e solstizio d'inverno (-23.439°)
+            // con bordi superiore/inferiore ben marcati (quasi orizzontali all'equatore)
             const juneDecl = 23.439 * DEG2RAD;
             const decDecl = -23.439 * DEG2RAD;
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
@@ -891,16 +892,16 @@
                 }).addTo(sunGroup);
 
                 L.polyline(juneArc.points, {
-                    color: '#ca8a04',
-                    weight: 1.5,
-                    opacity: 0.8,
+                    color: '#eab308',
+                    weight: 2.2,
+                    opacity: 0.92,
                     interactive: false
                 }).addTo(sunGroup);
 
                 L.polyline(decArc.points, {
-                    color: '#ca8a04',
-                    weight: 1.5,
-                    opacity: 0.8,
+                    color: '#eab308',
+                    weight: 2.2,
+                    opacity: 0.92,
                     interactive: false
                 }).addTo(sunGroup);
             }
