@@ -7,10 +7,10 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#000000">
     <link rel="icon" type="image/jpeg" href="IMG_20260808_102945.jpg">
-    
+
     <!-- Libreria per i calcoli solari e lunari -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
-    
+
     <!-- FontAwesome per le icone -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -23,8 +23,10 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <style>
-        :root { 
-            --bg-color: #000000; 
+        :root {
+            --bg-color: #000000;
+            --sim-accent: #ff2e4c;
+            --sim-glow: rgba(255, 46, 76, 0.55);
             color-scheme: dark;
         }
         html {
@@ -46,7 +48,7 @@
             -webkit-user-select: none;
             user-select: none;
         }
-        
+
         /* Stile per il logo di CavanWeb nell'angolo sinistro */
         .logo-link {
             display: inline-block;
@@ -78,10 +80,10 @@
             margin-bottom: 8px;
             gap: 6px;
         }
-        h1 { 
-            margin: 0; 
-            color: #facc15; 
-            font-size: 1.15rem; 
+        h1 {
+            margin: 0;
+            color: #facc15;
+            font-size: 1.15rem;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
@@ -99,6 +101,7 @@
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
         }
         #digital-clock:hover {
             background: rgba(0,0,0,0.5);
@@ -135,6 +138,7 @@
             gap: 6px;
             box-sizing: border-box;
             box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
         }
 
         #date-display-btn {
@@ -147,6 +151,7 @@
             padding: 0;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            transition: color 0.18s ease;
         }
         #date-display-btn:hover {
             color: #70ff33;
@@ -155,7 +160,7 @@
         #btn-now {
             background: rgba(57, 255, 20, 0.15);
             color: #39ff14;
-            border: none;
+            border: 1px solid rgba(57, 255, 20, 0.35);
             padding: 3px 8px;
             border-radius: 4px;
             font-size: 1.15rem;
@@ -163,20 +168,61 @@
             cursor: pointer;
             white-space: nowrap;
             text-shadow: 0 0 8px rgba(57,255,20,0.6);
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
         }
         #btn-now:hover {
             background: rgba(57, 255, 20, 0.3);
         }
 
+        /* Colori stato simulato (uguali alla logica di simulazione, senza tasto Home) */
+        body.is-simulated #digital-clock,
+        body.is-simulated #date-display-btn {
+            color: var(--sim-accent);
+            text-shadow: -1px -1px 0 #3b0712, 1px -1px 0 #3b0712, -1px 1px 0 #3b0712, 1px 1px 0 #3b0712, 0 0 8px var(--sim-glow);
+        }
+        body.is-simulated #digital-clock,
+        body.is-simulated .header-box {
+            border-color: rgba(255, 46, 76, 0.72);
+            box-shadow: 0 4px 14px rgba(255, 46, 76, 0.24);
+        }
+        body.is-simulated #btn-now {
+            background: rgba(255, 46, 76, 0.2);
+            color: #ff6b81;
+            border-color: rgba(255, 46, 76, 0.65);
+            text-shadow: 0 0 8px var(--sim-glow);
+        }
+        body.is-simulated #btn-now:hover {
+            background: rgba(255, 46, 76, 0.34);
+        }
+        body.is-simulated .info-panel-box {
+            border-color: rgba(255, 46, 76, 0.65);
+            box-shadow: 0 4px 14px rgba(255, 46, 76, 0.2);
+        }
+        body.is-simulated #panel-standard-body,
+        body.is-simulated .info-grid span,
+        body.is-simulated #location-text {
+            color: #ff6b81;
+            text-shadow: -1px -1px 0 #450a0a, 1px -1px 0 #450a0a, -1px 1px 0 #450a0a, 1px 1px 0 #450a0a, 0 0 7px var(--sim-glow);
+        }
+        body.is-simulated .timeline-tick.active {
+            border: 2px solid var(--sim-accent);
+            background: rgba(255, 46, 76, 0.2);
+            color: #ff6b81;
+        }
+        body.is-simulated #select-strip-year {
+            color: #ff6b81;
+            border-color: rgba(255, 46, 76, 0.65);
+        }
+
         #btn-world, #btn-settings {
-            background: rgba(0,0,0,0.3); 
-            color: #facc15; 
+            background: rgba(0,0,0,0.3);
+            color: #facc15;
             border: 2px solid #334155;
             box-shadow: 0 4px 12px rgba(0,0,0,0.8);
-            padding: 5px 8px; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            font-size: 0.8rem; 
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
             font-weight: bold;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
@@ -185,8 +231,8 @@
             justify-content: center;
             text-decoration: none;
         }
-        #btn-world:hover, #btn-settings:hover { 
-            background: rgba(0,0,0,0.5); 
+        #btn-world:hover, #btn-settings:hover {
+            background: rgba(0,0,0,0.5);
         }
 
         #clock-wrapper {
@@ -200,9 +246,9 @@
             box-shadow: 0 10px 30px rgba(0,0,0,0.8);
             position: relative; overflow: hidden;
         }
-        
+
         #clockCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
-        
+
         #moon-canvas {
             width: 24px !important;
             height: 24px !important;
@@ -259,37 +305,37 @@
             transform: translateX(-50%) !important;
             z-index: 16 !important;
         }
-        
+
         .hand {
             position: absolute; bottom: 50%; left: 50%;
             transform-origin: bottom center;
             border-top-left-radius: 4px; border-top-right-radius: 4px;
             z-index: 10;
         }
-        
-        #hand-hour { 
-            width: 6px; height: 38%; 
-            background: #ff007f; 
-            box-shadow: 0 0 12px #ff007f, 0 0 4px #cc0066; 
-            z-index: 12; 
-        } 
+
+        #hand-hour {
+            width: 6px; height: 38%;
+            background: #ff007f;
+            box-shadow: 0 0 12px #ff007f, 0 0 4px #cc0066;
+            z-index: 12;
+        }
         #hand-hour::after {
             content: none !important;
         }
 
-        #hand-minute { 
-            width: 4px; height: 42%; 
-            background: #39ff14; 
+        #hand-minute {
+            width: 4px; height: 42%;
+            background: #39ff14;
             box-shadow: 0 0 12px #39ff14, 0 0 4px #22c55e;
-            z-index: 11; 
-        } 
-        #hand-second { width: 2px; height: 46%; background: #a855f7; z-index: 10; } 
-        
-        #hand-moon { 
-            width: 4px; height: 18%; 
-            background: #ffffff; 
-            box-shadow: 0 0 12px #ffffff, 0 0 4px #e2e8f0; 
-            z-index: 9; 
+            z-index: 11;
+        }
+        #hand-second { width: 2px; height: 46%; background: #a855f7; z-index: 10; }
+
+        #hand-moon {
+            width: 4px; height: 18%;
+            background: #ffffff;
+            box-shadow: 0 0 12px #ffffff, 0 0 4px #e2e8f0;
+            z-index: 9;
         }
         #hand-moon::after {
             content: none !important;
@@ -330,6 +376,7 @@
             flex-direction: column;
             justify-content: space-between;
             overflow: hidden;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
         }
 
         .panel-top-bar {
@@ -546,9 +593,9 @@
             margin-top: 8px;
             font-size: 1.15rem;
         }
-        .info-grid span { 
-            color: #39ff14; 
-            font-weight: bold; 
+        .info-grid span {
+            color: #39ff14;
+            font-weight: bold;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
@@ -720,7 +767,7 @@
     <div id="clock-wrapper">
         <div id="clock-face">
             <canvas id="clockCanvas" width="500" height="500"></canvas>
-            
+
             <div class="hand" id="hand-hour">
                 <canvas id="sun-clock-canvas" width="32" height="32"></canvas>
             </div>
@@ -832,7 +879,7 @@
                 <strong>Imposta Fuso e Posizione</strong>
                 <button class="close-btn" onclick="toggleSettingsModal(false)">✕</button>
             </div>
-            
+
             <div class="compact-top-actions">
                 <a href="https://cavannastefano-sudo.github.io/OpenMeteo/openwmap2.html" target="_blank" class="compact-top-btn">
                     <i class="fa-solid fa-cloud-sun text-amber-400"></i> MeteoCWEB
@@ -957,7 +1004,7 @@
                     </div>
                 </div>
             </div>
-            
+
             <div style="margin-top: 10px;">
                 <button class="action-btn" style="width: 100%; background: #334155; color: #f8fafc; padding: 7px 10px; font-size: 0.85rem; border-radius: 6px; border: 1px solid #475569; font-weight: bold; cursor: pointer;" onclick="useGPSLocation()">Usa GPS (Posizione Attuale)</button>
             </div>
@@ -1017,6 +1064,61 @@
     <script src="script.js"></script>
 
     <script>
+        (function syncSimulatedTimeColors() {
+            const readSimFlag = () => {
+                if (typeof isSimulatedTime !== 'undefined') return Boolean(isSimulatedTime);
+                if (typeof isSimulating !== 'undefined') return Boolean(isSimulating);
+                if (typeof simMode !== 'undefined') return Boolean(simMode);
+                try {
+                    return localStorage.getItem('sunclock_is_sim') === 'true';
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            const applySimClass = () => {
+                document.body.classList.toggle('is-simulated', readSimFlag());
+            };
+
+            const hookFn = (name) => {
+                const orig = window[name];
+                if (typeof orig !== 'function' || orig._simColorHooked) return;
+                const wrapped = function (...args) {
+                    const res = orig.apply(this, args);
+                    applySimClass();
+                    return res;
+                };
+                wrapped._simColorHooked = true;
+                window[name] = wrapped;
+            };
+
+            const hookAll = () => {
+                [
+                    'changeHour',
+                    'changeDate',
+                    'onTimeChanged',
+                    'onDateChanged',
+                    'resetToNow',
+                    'stepYear',
+                    'onYearSelectChanged',
+                    'updateClock',
+                    'renderClock'
+                ].forEach(hookFn);
+                applySimClass();
+            };
+
+            const viewport = document.getElementById('timeline-viewport');
+            if (viewport) {
+                viewport.addEventListener('scroll', () => setTimeout(applySimClass, 0), { passive: true });
+                viewport.addEventListener('touchend', () => setTimeout(applySimClass, 30), { passive: true });
+                viewport.addEventListener('mouseup', () => setTimeout(applySimClass, 30));
+            }
+
+            hookAll();
+            setTimeout(hookAll, 120);
+            setInterval(applySimClass, 500);
+        })();
+
         (function setupMainStripSideCursors() {
             const viewport = document.getElementById('timeline-viewport');
             const leftBtn = document.getElementById('strip-cursor-left');
