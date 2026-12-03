@@ -672,6 +672,7 @@
             return [ll.lat, ll.lng];
         }
 
+        // Se elevationDeg <= 0 (notte) resta sull'orizzonte (distFraction = 1) con colore grigio
         function projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg) {
             if (elevationDeg <= 0) {
                 return pointFromScreenPolar(ptCenter, radiusPx, 1, azimuthDeg);
@@ -715,10 +716,10 @@
             return { points: pts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
         }
 
-        function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 20) {
+        function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 16) {
             let diff = ((azTo - azFrom + 540) % 360) - 180;
             const pts = [];
-            for (let i = 0; i <= steps; i++) {
+            for (let i = 1; i < steps; i++) {
                 const az = (azFrom + (diff * i) / steps + 360) % 360;
                 pts.push(pointFromScreenPolar(ptCenter, radiusPx, 1, az));
             }
@@ -859,8 +860,6 @@
                 }).addTo(sunGroup);
             });
 
-            // Fascia stagionale tra solstizio d'estate (+23.439°) e solstizio d'inverno (-23.439°)
-            // seguendo le curve solstiziali e il bordo dell'orizzonte
             const juneDecl = 23.439 * DEG2RAD;
             const decDecl = -23.439 * DEG2RAD;
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
@@ -872,8 +871,8 @@
                 juneArc.sunriseAz !== null && decArc.sunriseAz !== null;
 
             if (hasStandardSolsticeBand) {
-                const westHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, juneArc.sunsetAz, decArc.sunsetAz, 20);
-                const eastHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, decArc.sunriseAz, juneArc.sunriseAz, 20);
+                const westHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, juneArc.sunsetAz, decArc.sunsetAz, 16);
+                const eastHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, decArc.sunriseAz, juneArc.sunriseAz, 16);
 
                 const bandPolygon = [
                     ...juneArc.points,
@@ -885,7 +884,7 @@
                 L.polygon(bandPolygon, {
                     color: '#eab308',
                     weight: 1.4,
-                    opacity: 0.78,
+                    opacity: 0.75,
                     fillColor: '#facc15',
                     fillOpacity: 0.24,
                     interactive: false
@@ -904,38 +903,65 @@
                     opacity: 0.75,
                     interactive: false
                 }).addTo(sunGroup);
+            } else {
+                if (!juneArc.isPolarNight && juneArc.points.length > 1) {
+                    L.polyline(juneArc.points, {
+                        color: '#eab308',
+                        weight: 1.6,
+                        opacity: 0.75,
+                        dashArray: '4 4',
+                        interactive: false
+                    }).addTo(sunGroup);
+                }
+                if (!decArc.isPolarNight && decArc.points.length > 1) {
+                    L.polyline(decArc.points, {
+                        color: '#eab308',
+                        weight: 1.6,
+                        opacity: 0.75,
+                        dashArray: '4 4',
+                        interactive: false
+                    }).addTo(sunGroup);
+                }
             }
 
-            // Arco giornaliero odierno (si incurva verso Sud a nord dell'equatore, verso Nord a sud)
             const todayDayOfYear = getDayOfYearUTC(now);
             const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
             const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
 
             if (todayArc.points.length > 1) {
-                L.polyline(todayArc.points, {
-                    color: todayArc.isMidnightSun ? '#facc15' : '#f97316',
-                    weight: 3,
-                    opacity: 0.95,
-                    interactive: false
-                }).addTo(sunGroup);
-
-                if (!todayArc.isMidnightSun && todayArc.sunriseAz !== null && todayArc.sunsetAz !== null) {
-                    const sunriseEdge = pointFromScreenPolar(ptCenter, radiusPx, 1, todayArc.sunriseAz);
-                    const sunsetEdge = pointFromScreenPolar(ptCenter, radiusPx, 1, todayArc.sunsetAz);
-
-                    L.polyline([center, sunriseEdge], {
-                        color: '#ea580c',
-                        weight: 2.2,
-                        opacity: 0.85,
+                if (todayArc.isMidnightSun) {
+                    L.polyline(todayArc.points, {
+                        color: '#facc15',
+                        weight: 3,
+                        opacity: 0.95,
+                        interactive: false
+                    }).addTo(sunGroup);
+                } else {
+                    L.polyline(todayArc.points, {
+                        color: '#f97316',
+                        weight: 3,
+                        opacity: 0.95,
                         interactive: false
                     }).addTo(sunGroup);
 
-                    L.polyline([center, sunsetEdge], {
-                        color: '#ea580c',
-                        weight: 2.2,
-                        opacity: 0.85,
-                        interactive: false
-                    }).addTo(sunGroup);
+                    if (todayArc.sunriseAz !== null && todayArc.sunsetAz !== null) {
+                        const sunriseEdge = pointFromScreenPolar(ptCenter, radiusPx, 1, todayArc.sunriseAz);
+                        const sunsetEdge = pointFromScreenPolar(ptCenter, radiusPx, 1, todayArc.sunsetAz);
+
+                        L.polyline([center, sunriseEdge], {
+                            color: '#ea580c',
+                            weight: 2.2,
+                            opacity: 0.85,
+                            interactive: false
+                        }).addTo(sunGroup);
+
+                        L.polyline([center, sunsetEdge], {
+                            color: '#ea580c',
+                            weight: 2.2,
+                            opacity: 0.85,
+                            interactive: false
+                        }).addTo(sunGroup);
+                    }
                 }
             }
 
@@ -969,7 +995,6 @@
                 }).addTo(sunGroup);
             });
 
-            // Linea e pallino del sole (arancione di giorno, grigio sul bordo quando è notte)
             const sunCurrentPt = projectSunToScreenCompass(
                 ptCenter,
                 radiusPx,
@@ -986,7 +1011,7 @@
             }).addTo(sunGroup);
 
             L.circleMarker(sunCurrentPt, {
-                radius: sun.isUp ? 8.5 : 8,
+                radius: sun.isUp ? 8.5 : 7.5,
                 color: '#ffffff',
                 weight: 2,
                 fillColor: sun.isUp ? '#f97316' : '#64748b',
