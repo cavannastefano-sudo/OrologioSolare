@@ -21,6 +21,7 @@
             --border-subtle: rgba(148, 163, 184, 0.22);
             --accent-gold: #fbbf24;
             --accent-green: #22c55e;
+            --accent-red: #ff2e4c;
             --accent-blue: #3b82f6;
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
@@ -327,6 +328,11 @@
             line-height: 1.25;
             min-width: 0;
             white-space: nowrap;
+            transition: color 0.15s ease;
+        }
+
+        .selected-clock.simulated {
+            color: var(--accent-red);
         }
 
         .time-scrubber-controls {
@@ -651,14 +657,55 @@
         let isLiveClock = true;
         let simulatedDate = new Date();
 
-        function getActiveDate() {
-            return isLiveClock ? new Date() : new Date(simulatedDate.getTime());
+        function persistSimulationState() {
+            try {
+                if (isLiveClock) {
+                    localStorage.removeItem('sunclock_sim_ts');
+                    localStorage.setItem('sunclock_is_sim', 'false');
+                } else {
+                    localStorage.setItem('sunclock_sim_ts', String(simulatedDate.getTime()));
+                    localStorage.setItem('sunclock_is_sim', 'true');
+                }
+            } catch (e) {}
         }
 
-        function syncLiveButtonState() {
+        function restoreSimulationStateFromStorage() {
+            try {
+                const isSimSaved = localStorage.getItem('sunclock_is_sim') === 'true';
+                const tsRaw = localStorage.getItem('sunclock_sim_ts');
+                const tsNum = tsRaw ? parseInt(tsRaw, 10) : NaN;
+                if (isSimSaved && !Number.isNaN(tsNum) && Number.isFinite(tsNum)) {
+                    simulatedDate = new Date(tsNum);
+                    isLiveClock = false;
+                } else {
+                    isLiveClock = true;
+                    simulatedDate = new Date();
+                }
+            } catch (e) {
+                isLiveClock = true;
+                simulatedDate = new Date();
+            }
+        }
+
+        restoreSimulationStateFromStorage();
+
+        function getActiveDate() {
+            if (isLiveClock) return new Date();
+            if (!(simulatedDate instanceof Date) || Number.isNaN(simulatedDate.getTime())) {
+                simulatedDate = new Date();
+                isLiveClock = true;
+            }
+            return new Date(simulatedDate.getTime());
+        }
+
+        function syncClockVisualState() {
             const liveBtn = document.getElementById('btn-time-live');
             if (liveBtn) {
                 liveBtn.classList.toggle('active', isLiveClock);
+            }
+            const clockEl = document.getElementById('selected-local-time');
+            if (clockEl) {
+                clockEl.classList.toggle('simulated', !isLiveClock);
             }
         }
 
@@ -697,7 +744,8 @@
             if (Number.isNaN(parsed.getTime())) return;
             simulatedDate = parsed;
             isLiveClock = false;
-            syncLiveButtonState();
+            persistSimulationState();
+            syncClockVisualState();
             updateSelectedClock();
         }
 
@@ -705,14 +753,16 @@
             const base = getActiveDate();
             simulatedDate = new Date(base.getTime() + deltaMinutes * 60000);
             isLiveClock = false;
-            syncLiveButtonState();
+            persistSimulationState();
+            syncClockVisualState();
             updateSelectedClock();
         }
 
         function resetSimulatedTimeToNow() {
             isLiveClock = true;
             simulatedDate = new Date();
-            syncLiveButtonState();
+            persistSimulationState();
+            syncClockVisualState();
             updateSelectedClock();
         }
 
@@ -1069,11 +1119,8 @@
             const activeDate = getActiveDate();
             const sub = getSubsolarPoint(activeDate);
 
-            // Terminatore notte/giorno globale
             appendNightTerminatorToSunLayer(activeDate);
 
-            // Tre linee orizzontali su tutta la larghezza della mappa:
-            // 1) Solstizio d'estate (+23.439°)
             const summerSolsticeLat = 23.439;
             L.polyline(buildFullWidthHorizontalLine(summerSolsticeLat), {
                 color: '#facc15',
@@ -1093,7 +1140,6 @@
                 })
             }).addTo(sunGroup);
 
-            // 2) Sole attuale + posizione del sole lungo la linea
             const currentSunLat = Math.max(-84.5, Math.min(84.5, sub.lat));
             L.polyline(buildFullWidthHorizontalLine(currentSunLat), {
                 color: '#f97316',
@@ -1126,7 +1172,6 @@
                 )
                 .addTo(sunGroup);
 
-            // 3) Solstizio d'inverno (-23.439°)
             const winterSolsticeLat = -23.439;
             L.polyline(buildFullWidthHorizontalLine(winterSolsticeLat), {
                 color: '#38bdf8',
@@ -1146,7 +1191,6 @@
                 })
             }).addTo(sunGroup);
 
-            // Bussola solare, archi stagionali, orari e posizione radiale sulla località selezionata
             const center = [currentLat, currentLon];
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1514,6 +1558,22 @@
             else map.removeLayer(geojsonLayer);
         }
 
+        function safeResolveTzName(lat, lon) {
+            try {
+                if (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3) {
+                    return (lon < -168.9) ? 'Asia/Anadyr' : 'America/Nome';
+                }
+                if (typeof tzlookup === 'function') {
+                    const tz = tzlookup(lat, lon);
+                    if (tz) {
+                        new Intl.DateTimeFormat('it-IT', { timeZone: tz }).format(new Date());
+                        return tz;
+                    }
+                }
+            } catch (e) {}
+            return 'UTC';
+        }
+
         function getPreciseStandardTimezone(lat, lon) {
             if (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3) {
                 if (lon < -168.9) {
@@ -1529,8 +1589,8 @@
             if (lat >= 42.3 && lat <= 51.1 && lon >= -5.1 && lon <= 8.3) return 1;
 
             try {
-                if (typeof tzlookup === 'function') {
-                    const tzString = tzlookup(lat, lon);
+                const tzString = safeResolveTzName(lat, lon);
+                if (tzString && tzString !== 'UTC') {
                     const now = getActiveDate();
                     const janDate = new Date(now.getFullYear(), 0, 15);
 
@@ -1560,8 +1620,8 @@
             const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
             if (isAuto && !isNaN(lat) && !isNaN(lon)) {
                 try {
-                    if (typeof tzlookup === 'function') {
-                        const tzString = tzlookup(lat, lon);
+                    const tzString = safeResolveTzName(lat, lon);
+                    if (tzString && tzString !== 'UTC') {
                         if (tzString.startsWith('Africa/')) return false;
 
                         const dtf = new Intl.DateTimeFormat('en-US', {
@@ -1626,29 +1686,9 @@
         function getTimeForCoordinates(lat, lon) {
             const now = getActiveDate();
 
-            if (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3) {
-                const targetTz = (lon < -168.9) ? 'Asia/Anadyr' : 'America/Nome';
-                try {
-                    const options = {
-                        timeZone: targetTz,
-                        hour: '2-digit', minute: '2-digit', second: '2-digit',
-                        year: 'numeric', month: '2-digit', day: '2-digit',
-                        hour12: false
-                    };
-                    const formatter = new Intl.DateTimeFormat('it-IT', options);
-                    const parts = formatter.formatToParts(now);
-                    let timeObj = {};
-                    parts.forEach(p => { timeObj[p.type] = p.value; });
-                    return {
-                        timeStr: `${timeObj.hour}:${timeObj.minute}:${timeObj.second}`,
-                        dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`
-                    };
-                } catch (e) {}
-            }
-
             try {
-                if (typeof tzlookup === 'function') {
-                    const tzString = tzlookup(lat, lon);
+                const tzString = safeResolveTzName(lat, lon);
+                if (tzString && tzString !== 'UTC') {
                     const options = {
                         timeZone: tzString,
                         hour: '2-digit',
@@ -1665,22 +1705,31 @@
                     let timeObj = {};
                     parts.forEach(p => { timeObj[p.type] = p.value; });
 
-                    return {
-                        timeStr: `${timeObj.hour}:${timeObj.minute}:${timeObj.second}`,
-                        dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`
-                    };
+                    if (timeObj.day && timeObj.month && timeObj.year && timeObj.hour && timeObj.minute && timeObj.second) {
+                        return {
+                            timeStr: `${timeObj.hour}:${timeObj.minute}:${timeObj.second}`,
+                            dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`
+                        };
+                    }
                 }
             } catch (e) {
                 console.warn("Fallback fuso orario geometrico", e);
             }
 
-            let normalizedLon = ((lon + 180) % 360 + 360) % 360 - 180;
+            const normalizedLon = ((lon + 180) % 360 + 360) % 360 - 180;
             const hoursOffset = Math.round(normalizedLon / 15);
             const targetTime = new Date(now.getTime() + (hoursOffset * 3600000));
 
+            const dd = String(targetTime.getUTCDate()).padStart(2, '0');
+            const mm = String(targetTime.getUTCMonth() + 1).padStart(2, '0');
+            const yyyy = targetTime.getUTCFullYear();
+            const hh = String(targetTime.getUTCHours()).padStart(2, '0');
+            const mi = String(targetTime.getUTCMinutes()).padStart(2, '0');
+            const ss = String(targetTime.getUTCSeconds()).padStart(2, '0');
+
             return {
-                timeStr: targetTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' }),
-                dateStr: targetTime.toLocaleDateString('it-IT', { timeZone: 'UTC' })
+                timeStr: `${hh}:${mi}:${ss}`,
+                dateStr: `${dd}/${mm}/${yyyy}`
             };
         }
 
@@ -1742,8 +1791,11 @@
 
         function updateSelectedClock() {
             const info = getTimeForCoordinates(currentLat, currentLon);
-            const simTag = isLiveClock ? '' : ' (Sim)';
-            document.getElementById('selected-local-time').textContent = `📅 ${info.dateStr} ⏰ ${info.timeStr}${simTag}`;
+            const clockEl = document.getElementById('selected-local-time');
+            if (clockEl) {
+                clockEl.textContent = `📅 ${info.dateStr} ⏰ ${info.timeStr}`;
+            }
+            syncClockVisualState();
             refreshTimezoneAndOffsetDisplay();
             if (showSun) {
                 renderSunPositionOverlay();
@@ -1751,20 +1803,19 @@
         }
 
         function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false) {
+            if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
+                return;
+            }
             currentLat = lat;
             currentLon = lon;
-            marker.setLatLng([lat, lon]);
+            if (marker) {
+                marker.setLatLng([lat, lon]);
+            }
             if (showSun) {
                 renderSunPositionOverlay();
             }
 
-            try {
-                currentTz = (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3)
-                    ? ((lon < -168.9) ? 'Asia/Anadyr' : 'America/Nome')
-                    : (typeof tzlookup === 'function' ? (tzlookup(lat, lon) || 'UTC') : 'UTC');
-            } catch (e) {
-                currentTz = 'UTC';
-            }
+            currentTz = safeResolveTzName(lat, lon);
 
             const stdOffset = getPreciseStandardTimezone(lat, lon);
             const dstActive = isDstActiveForCoords(lat, lon);
@@ -1815,7 +1866,8 @@
 
                     if (autoNavigate) {
                         const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(fullName)}&auto=${isAuto}&dst=${dstActive}`;
+                        const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
+                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(fullName)}&auto=${isAuto}&dst=${dstActive}${tsParam}`;
                     }
                 })
                 .catch(() => {
@@ -1825,7 +1877,8 @@
                     saveSelectedPlaceForIndex(lat, lon, 'Posizione', currentTz, dstActive, effectiveOffset);
                     if (autoNavigate) {
                         const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent('Posizione')}&auto=${isAuto}&dst=${dstActive}`;
+                        const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
+                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent('Posizione')}&auto=${isAuto}&dst=${dstActive}${tsParam}`;
                     }
                 });
         }
@@ -1833,7 +1886,9 @@
         function openSelectedInPosition() {
             const activeDst = isDstActiveForCoords(currentLat, currentLon);
             const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-            window.location.href = `posizione.html?lat=${currentLat}&lon=${currentLon}&city=${encodeURIComponent(currentName)}&auto=${isAuto}&dst=${activeDst}`;
+            persistSimulationState();
+            const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
+            window.location.href = `posizione.html?lat=${currentLat}&lon=${currentLon}&city=${encodeURIComponent(currentName)}&auto=${isAuto}&dst=${activeDst}${tsParam}`;
         }
 
         async function searchCity() {
@@ -1921,6 +1976,40 @@
             handleMapClick(item.lat, item.lon, false);
             document.getElementById('top-dropdown-menu').classList.remove('open');
         }
+
+        function recoverFromBackNavigation() {
+            restoreSimulationStateFromStorage();
+            try {
+                const savedRaw = localStorage.getItem('sunclock_world_selected_place') || localStorage.getItem('sunclock_selected_place');
+                if (savedRaw) {
+                    const savedObj = JSON.parse(savedRaw);
+                    if (savedObj && typeof savedObj.lat === 'number' && typeof savedObj.lon === 'number' && !Number.isNaN(savedObj.lat) && !Number.isNaN(savedObj.lon)) {
+                        currentLat = savedObj.lat;
+                        currentLon = savedObj.lon;
+                        if (savedObj.name) currentName = savedObj.name;
+                        if (savedObj.tz) currentTz = savedObj.tz;
+                    }
+                }
+            } catch (e) {}
+
+            document.getElementById('selected-place').textContent = currentName;
+            if (marker) {
+                marker.setLatLng([currentLat, currentLon]);
+            }
+            map.invalidateSize();
+            updateSelectedClock();
+        }
+
+        window.addEventListener('pageshow', () => {
+            recoverFromBackNavigation();
+        });
+
+        window.addEventListener('focus', () => {
+            const clockEl = document.getElementById('selected-local-time');
+            if (clockEl && clockEl.textContent.includes('--/--/----')) {
+                recoverFromBackNavigation();
+            }
+        });
 
         if (useExplicitUrlCoords) {
             map.setView([currentLat, currentLon], 6);
