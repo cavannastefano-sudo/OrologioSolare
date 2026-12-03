@@ -350,33 +350,6 @@
             pointer-events: none;
         }
 
-        .sun-cardinal-label {
-            color: #ffffff;
-            background: rgba(15, 23, 42, 0.9);
-            border: 1.5px solid #facc15;
-            border-radius: 5px;
-            font-size: 0.74rem;
-            font-weight: 800;
-            text-align: center;
-            line-height: 18px;
-            pointer-events: none;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-        }
-
-        .sun-hour-label {
-            color: #fef08a;
-            background: rgba(15, 23, 42, 0.92);
-            border: 1px solid rgba(250, 204, 21, 0.85);
-            border-radius: 5px;
-            font-size: 0.68rem;
-            font-weight: 800;
-            text-align: center;
-            line-height: 16px;
-            white-space: nowrap;
-            pointer-events: none;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
-        }
-
         @media (max-width: 820px) {
             .app-frame {
                 padding: 18px 6px 1px 6px;
@@ -470,7 +443,6 @@
             <button type="button" id="btn-grid" class="layer-btn" onclick="toggleGrid()">Griglia 15°</button>
             <button type="button" id="btn-bands" class="layer-btn" onclick="toggleBands()">Fasce UTC</button>
             <button type="button" id="btn-countries" class="layer-btn" onclick="toggleCountries()">Paesi Geo</button>
-            <button type="button" id="btn-sun" class="layer-btn" onclick="toggleSunLayer()"><i class="fa-solid fa-sun"></i> Sole</button>
             <button type="button" class="layer-btn" onclick="map.setView([20, 0], 2)">Vista Globale</button>
         </div>
 
@@ -542,20 +514,12 @@
             center: [20, 0],
             zoom: 2,
             minZoom: 2,
-            maxZoom: 18,
+            maxZoom: 12,
             layers: [initialLayer]
         });
 
-        window.addEventListener('resize', () => {
-            map.invalidateSize();
-            if (showSun) renderSunPositionOverlay();
-        });
-        window.addEventListener('orientationchange', () => {
-            setTimeout(() => {
-                map.invalidateSize();
-                if (showSun) renderSunPositionOverlay();
-            }, 150);
-        });
+        window.addEventListener('resize', () => map.invalidateSize());
+        window.addEventListener('orientationchange', () => setTimeout(() => map.invalidateSize(), 150));
         setTimeout(() => map.invalidateSize(), 120);
 
         const baseMaps = {
@@ -566,395 +530,11 @@
 
         const gridGroup = L.layerGroup();
         const bandsGroup = L.layerGroup();
-        const sunGroup = L.layerGroup();
         let geojsonLayer = null;
 
         let showGrid = localStorage.getItem('sunclock_layer_grid') === 'true';
         let showBands = localStorage.getItem('sunclock_layer_bands') === 'true';
         let showCountries = localStorage.getItem('sunclock_layer_countries') === 'true';
-        let showSun = localStorage.getItem('sunclock_layer_sun') !== 'false';
-
-        // --- CALCOLO SOLARE GLOBALE (EMISFERO NORD/SUD, TROPICI, POLI, SOLSTIZI, ORE) ---
-        const DEG2RAD = Math.PI / 180;
-        const RAD2DEG = 180 / Math.PI;
-
-        function getDayOfYearUTC(date) {
-            const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-            const current = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-            return Math.floor((current - start) / 86400000);
-        }
-
-        function getDeclinationForDayOfYear(dayOfYear) {
-            const gamma = (2 * Math.PI / 365) * (dayOfYear - 1);
-            return (
-                0.006918 -
-                0.399912 * Math.cos(gamma) +
-                0.070257 * Math.sin(gamma) -
-                0.006758 * Math.cos(2 * gamma) +
-                0.000907 * Math.sin(2 * gamma) -
-                0.002697 * Math.cos(3 * gamma) +
-                0.00148 * Math.sin(3 * gamma)
-            );
-        }
-
-        function computeSolarPositionForUtcHours(lat, lon, utcHours, dayOfYear) {
-            const gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + (utcHours - 12) / 24);
-            const eqTime = 229.18 * (
-                0.000075 +
-                0.001868 * Math.cos(gamma) -
-                0.032077 * Math.sin(gamma) -
-                0.014615 * Math.cos(2 * gamma) -
-                0.040849 * Math.sin(2 * gamma)
-            );
-            const decl = getDeclinationForDayOfYear(dayOfYear + (utcHours - 12) / 24);
-
-            const latRad = lat * DEG2RAD;
-            const timeOffsetMin = eqTime + 4 * lon;
-            const trueSolarTimeMin = ((utcHours * 60 + timeOffsetMin) % 1440 + 1440) % 1440;
-            const haDeg = trueSolarTimeMin / 4 - 180;
-            const haRad = haDeg * DEG2RAD;
-
-            const cosZenith = Math.max(-1, Math.min(1,
-                Math.sin(latRad) * Math.sin(decl) +
-                Math.cos(latRad) * Math.cos(decl) * Math.cos(haRad)
-            ));
-            const zenithDeg = Math.acos(cosZenith) * RAD2DEG;
-            const elevationDeg = 90 - zenithDeg;
-
-            const sinZenith = Math.sin(zenithDeg * DEG2RAD);
-            let azimuthDeg = lat >= 0 ? 180 : 0;
-            if (Math.abs(sinZenith) > 1e-6 && Math.abs(Math.cos(latRad)) > 1e-6) {
-                const cosAz = Math.max(-1, Math.min(1,
-                    (Math.sin(latRad) * cosZenith - Math.sin(decl)) /
-                    (Math.cos(latRad) * sinZenith)
-                ));
-                const azAbs = Math.acos(cosAz) * RAD2DEG;
-                azimuthDeg = haDeg > 0 ? (180 + azAbs) % 360 : (540 - azAbs) % 360;
-            }
-
-            return { azimuthDeg, elevationDeg, isUp: elevationDeg > 0 };
-        }
-
-        function computeSolarPosition(lat, lon, date = new Date()) {
-            const n = getDayOfYearUTC(date);
-            const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
-            return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
-        }
-
-        function computeHorizonAzimuthsForDay(lat, dayOfYear) {
-            const decl = getDeclinationForDayOfYear(dayOfYear);
-            const latRad = lat * DEG2RAD;
-            const zenithRad = 90.833 * DEG2RAD;
-            const cosHa =
-                Math.cos(zenithRad) / (Math.cos(latRad) * Math.cos(decl)) -
-                Math.tan(latRad) * Math.tan(decl);
-
-            if (cosHa < -1 || cosHa > 1) return null;
-
-            const cosAz = Math.max(-1, Math.min(1,
-                (Math.sin(decl) - Math.sin(latRad) * Math.cos(zenithRad)) /
-                (Math.cos(latRad) * Math.sin(zenithRad))
-            ));
-            const azMorning = (Math.acos(cosAz) * RAD2DEG) % 360;
-            const azEvening = (360 - azMorning) % 360;
-            return { azMorning, azEvening };
-        }
-
-        // Restituisce gli estremi azimutali annuali (da solstizio a solstizio) adattati all'emisfero e alla latitudine
-        function getAnnualSolsticeExtrema(lat, lon, year) {
-            const juneDay = getDayOfYearUTC(new Date(Date.UTC(year, 5, 21, 12, 0, 0)));
-            const decDay = getDayOfYearUTC(new Date(Date.UTC(year, 11, 21, 12, 0, 0)));
-
-            const juneHor = computeHorizonAzimuthsForDay(lat, juneDay);
-            const decHor = computeHorizonAzimuthsForDay(lat, decDay);
-
-            // Campiona le 24 ore dei due solstizi per gestire anche alte latitudini / sole di mezzanotte
-            const sampleAzimuths = [];
-            for (let h = 0; h < 24; h += 0.5) {
-                const jPos = computeSolarPositionForUtcHours(lat, lon, h, juneDay);
-                if (jPos.elevationDeg > -1) sampleAzimuths.push(jPos.azimuthDeg);
-                const dPos = computeSolarPositionForUtcHours(lat, lon, h, decDay);
-                if (dPos.elevationDeg > -1) sampleAzimuths.push(dPos.azimuthDeg);
-            }
-
-            if (juneHor && decHor) {
-                // Nell'emisfero Nord il culmine è a Sud (180°), nell'emisfero Sud a Nord (0°/360°)
-                const anchorDeg = lat >= 0 ? 180 : 0;
-
-                const toSignedRelative = (az) => {
-                    let diff = ((az - anchorDeg + 540) % 360) - 180;
-                    return diff;
-                };
-
-                const morningCandidates = [juneHor.azMorning, decHor.azMorning];
-                const eveningCandidates = [juneHor.azEvening, decHor.azEvening];
-
-                // Ordina i due estremi mattutini e serali lungo l'arco che attraversa il culmine
-                morningCandidates.sort((a, b) => toSignedRelative(a) - toSignedRelative(b));
-                eveningCandidates.sort((a, b) => toSignedRelative(b) - toSignedRelative(a));
-
-                const startAz = morningCandidates[0];
-                const endAz = eveningCandidates[0];
-                const sweep = ((endAz - startAz + 360) % 360) || 360;
-
-                return {
-                    isFullCircle: false,
-                    startAz,
-                    sweep,
-                    juneMorning: juneHor.azMorning,
-                    juneEvening: juneHor.azEvening,
-                    decMorning: decHor.azMorning,
-                    decEvening: decHor.azEvening
-                };
-            }
-
-            if (sampleAzimuths.length > 0) {
-                return {
-                    isFullCircle: true,
-                    startAz: 0,
-                    sweep: 360
-                };
-            }
-
-            return null;
-        }
-
-        function destinationPoint(lat, lon, distanceMeters, bearingDeg) {
-            const R = 6378137;
-            const brng = bearingDeg * DEG2RAD;
-            const lat1 = lat * DEG2RAD;
-            const lon1 = lon * DEG2RAD;
-            const angDist = distanceMeters / R;
-
-            const lat2 = Math.asin(
-                Math.sin(lat1) * Math.cos(angDist) +
-                Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng)
-            );
-            const lon2 = lon1 + Math.atan2(
-                Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1),
-                Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2)
-            );
-
-            return [lat2 * RAD2DEG, ((lon2 * RAD2DEG + 540) % 360) - 180];
-        }
-
-        function getFullScreenCompassRadiusMeters(lat, lon) {
-            const center = L.latLng(lat, lon);
-            const ptCenter = map.latLngToContainerPoint(center);
-            const size = map.getSize();
-
-            const maxPx = Math.max(
-                110,
-                Math.min(
-                    ptCenter.x - 16,
-                    size.x - ptCenter.x - 16,
-                    ptCenter.y - 16,
-                    size.y - ptCenter.y - 16
-                )
-            );
-
-            const targetPt = L.point(ptCenter.x + maxPx, ptCenter.y);
-            const targetLatLng = map.containerPointToLatLng(targetPt);
-            return center.distanceTo(targetLatLng);
-        }
-
-        function getLocalOffsetHoursForMap(lat, lon) {
-            const std = getPreciseStandardTimezone(lat, lon);
-            const dst = isDstActiveForCoords(lat, lon);
-            return std + (dst ? 1 : 0);
-        }
-
-        function renderSunPositionOverlay() {
-            sunGroup.clearLayers();
-            if (!showSun) return;
-
-            const now = new Date();
-            const center = [currentLat, currentLon];
-            const radiusM = getFullScreenCompassRadiusMeters(currentLat, currentLon);
-            const sun = computeSolarPosition(currentLat, currentLon, now);
-            const extrema = getAnnualSolsticeExtrema(currentLat, currentLon, now.getUTCFullYear());
-
-            // Cerchio principale ben visibile che tiene quasi tutto lo schermo dello smartphone
-            L.circle(center, {
-                radius: radiusM,
-                color: '#facc15',
-                weight: 3.5,
-                opacity: 0.95,
-                fillColor: 'rgba(250, 204, 21, 0.08)',
-                fillOpacity: 0.08,
-                interactive: false
-            }).addTo(sunGroup);
-
-            L.circle(center, {
-                radius: radiusM * 0.992,
-                color: '#0f172a',
-                weight: 1.5,
-                opacity: 0.75,
-                fill: false,
-                interactive: false
-            }).addTo(sunGroup);
-
-            // Assi cardinali N-S e E-W tratteggiati
-            const northPt = destinationPoint(currentLat, currentLon, radiusM, 0);
-            const eastPt = destinationPoint(currentLat, currentLon, radiusM, 90);
-            const southPt = destinationPoint(currentLat, currentLon, radiusM, 180);
-            const westPt = destinationPoint(currentLat, currentLon, radiusM, 270);
-
-            L.polyline([northPt, southPt], {
-                color: '#f8fafc',
-                weight: 1.4,
-                opacity: 0.65,
-                dashArray: '5 5',
-                interactive: false
-            }).addTo(sunGroup);
-
-            L.polyline([westPt, eastPt], {
-                color: '#f8fafc',
-                weight: 1.4,
-                opacity: 0.65,
-                dashArray: '5 5',
-                interactive: false
-            }).addTo(sunGroup);
-
-            // Etichette cardinali N / E / S / W
-            const cardinals = [
-                { text: 'N', pt: destinationPoint(currentLat, currentLon, radiusM * 0.93, 0) },
-                { text: 'E', pt: destinationPoint(currentLat, currentLon, radiusM * 0.93, 90) },
-                { text: 'S', pt: destinationPoint(currentLat, currentLon, radiusM * 0.93, 180) },
-                { text: 'W', pt: destinationPoint(currentLat, currentLon, radiusM * 0.93, 270) }
-            ];
-            cardinals.forEach(c => {
-                L.marker(c.pt, {
-                    interactive: false,
-                    icon: L.divIcon({
-                        className: 'sun-cardinal-label',
-                        html: c.text,
-                        iconSize: [20, 18],
-                        iconAnchor: [10, 9]
-                    })
-                }).addTo(sunGroup);
-            });
-
-            // Fascia gialla da solstizio a solstizio
-            if (extrema) {
-                const arcPoints = [center];
-                const steps = 72;
-                for (let i = 0; i <= steps; i++) {
-                    const az = (extrema.startAz + (extrema.sweep * i) / steps) % 360;
-                    arcPoints.push(destinationPoint(currentLat, currentLon, radiusM, az));
-                }
-                arcPoints.push(center);
-
-                L.polygon(arcPoints, {
-                    color: '#f59e0b',
-                    weight: 2,
-                    opacity: 0.85,
-                    fillColor: '#facc15',
-                    fillOpacity: 0.30,
-                    interactive: false
-                }).addTo(sunGroup);
-
-                if (!extrema.isFullCircle) {
-                    const boundaryAngles = [
-                        extrema.juneMorning,
-                        extrema.juneEvening,
-                        extrema.decMorning,
-                        extrema.decEvening
-                    ];
-                    boundaryAngles.forEach(ang => {
-                        const edgePt = destinationPoint(currentLat, currentLon, radiusM, ang);
-                        L.polyline([center, edgePt], {
-                            color: '#ea580c',
-                            weight: 2,
-                            opacity: 0.85,
-                            interactive: false
-                        }).addTo(sunGroup);
-                    });
-                }
-            }
-
-            // Estremi di varie ore del giorno locale (06:00, 09:00, 12:00, 15:00, 18:00, 21:00)
-            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
-            const dayOfYear = getDayOfYearUTC(now);
-            const sampleHours = [6, 9, 12, 15, 18, 21];
-
-            sampleHours.forEach((localHour) => {
-                const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
-                const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
-
-                const tickOuter = destinationPoint(currentLat, currentLon, radiusM, hPos.azimuthDeg);
-                const tickInner = destinationPoint(currentLat, currentLon, radiusM * 0.93, hPos.azimuthDeg);
-                const labelPt = destinationPoint(currentLat, currentLon, radiusM * 0.80, hPos.azimuthDeg);
-
-                L.polyline([tickInner, tickOuter], {
-                    color: hPos.isUp ? '#facc15' : '#94a3b8',
-                    weight: 2,
-                    opacity: 0.9,
-                    interactive: false
-                }).addTo(sunGroup);
-
-                L.circleMarker(tickOuter, {
-                    radius: 4,
-                    color: '#0f172a',
-                    weight: 1.5,
-                    fillColor: hPos.isUp ? '#fde047' : '#94a3b8',
-                    fillOpacity: 1,
-                    interactive: false
-                }).addTo(sunGroup);
-
-                const hhLabel = `${String(localHour).padStart(2, '0')}:00`;
-                L.marker(labelPt, {
-                    interactive: false,
-                    icon: L.divIcon({
-                        className: 'sun-hour-label',
-                        html: hhLabel,
-                        iconSize: [36, 16],
-                        iconAnchor: [18, 8]
-                    })
-                }).addTo(sunGroup);
-            });
-
-            // Raggio e marcatore della posizione solare attuale
-            const sunEdgePt = destinationPoint(currentLat, currentLon, radiusM, sun.azimuthDeg);
-
-            L.polyline([center, sunEdgePt], {
-                color: sun.isUp ? '#f97316' : '#64748b',
-                weight: 3,
-                opacity: 0.95,
-                dashArray: sun.isUp ? null : '5 5',
-                interactive: false
-            }).addTo(sunGroup);
-
-            L.circleMarker(sunEdgePt, {
-                radius: sun.isUp ? 9 : 7,
-                color: '#ffffff',
-                weight: 2.5,
-                fillColor: sun.isUp ? '#f97316' : '#64748b',
-                fillOpacity: 1,
-                interactive: false
-            })
-                .bindTooltip(
-                    `☀️ Ora: Azimut ${sun.azimuthDeg.toFixed(0)}° • Altitudine ${sun.elevationDeg.toFixed(1)}°`,
-                    { direction: 'top' }
-                )
-                .addTo(sunGroup);
-        }
-
-        function toggleSunLayer() {
-            showSun = !showSun;
-            localStorage.setItem('sunclock_layer_sun', String(showSun));
-            document.getElementById('btn-sun').classList.toggle('active', showSun);
-            if (showSun) {
-                sunGroup.addTo(map);
-                renderSunPositionOverlay();
-            } else {
-                map.removeLayer(sunGroup);
-            }
-        }
-
-        map.on('zoomend moveend', () => {
-            if (showSun) renderSunPositionOverlay();
-        });
 
         const HIGH_CONTRAST_COLORS = [
             '#ef4444', '#2563eb', '#16a34a', '#eab308', '#9333ea',
@@ -993,11 +573,6 @@
         if (showGrid) {
             gridGroup.addTo(map);
             document.getElementById('btn-grid').classList.add('active');
-        }
-
-        if (showSun) {
-            sunGroup.addTo(map);
-            document.getElementById('btn-sun').classList.add('active');
         }
 
         fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_time_zones.geojson')
@@ -1335,18 +910,12 @@
             const info = getTimeForCoordinates(currentLat, currentLon);
             document.getElementById('selected-local-time').textContent = `📅 ${info.dateStr} ⏰ ${info.timeStr}`;
             refreshTimezoneAndOffsetDisplay();
-            if (showSun) {
-                renderSunPositionOverlay();
-            }
         }
 
         function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false) {
             currentLat = lat;
             currentLon = lon;
             marker.setLatLng([lat, lon]);
-            if (showSun) {
-                renderSunPositionOverlay();
-            }
 
             try {
                 currentTz = (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3)
