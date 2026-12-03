@@ -74,6 +74,58 @@ if (urlParams.has('dst')) {
     localStorage.setItem('sunclock_dst', urlParams.get('dst'));
 }
 
+// --- SINCRONIZZAZIONE STATO E COLORI POSIZIONE SIMULATA (SENZA TASTO HOME) ---
+function syncSimulationVisualState() {
+    const simulated = Boolean(isCustomTime);
+    try {
+        localStorage.setItem('sunclock_is_sim', simulated ? 'true' : 'false');
+    } catch (e) {}
+
+    if (document.body) {
+        document.body.classList.toggle('is-simulated', simulated);
+    }
+
+    const clockEl = document.getElementById('digital-clock');
+    const dateBtn = document.getElementById('date-display-btn');
+    const stripClockEl = document.getElementById('strip-clock-readout');
+    const nowBtn = document.getElementById('btn-now');
+    const locEl = document.getElementById('location-text');
+    const sunriseEl = document.getElementById('txt-sunrise');
+    const sunsetEl = document.getElementById('txt-sunset');
+
+    if (simulated) {
+        if (clockEl) clockEl.style.color = '#ff2e4c';
+        if (dateBtn) dateBtn.style.color = '#ff2e4c';
+        if (stripClockEl) {
+            stripClockEl.style.color = '#ff2e4c';
+            stripClockEl.style.borderColor = '#ff2e4c';
+        }
+        if (nowBtn) {
+            nowBtn.style.color = '#ff6b81';
+            nowBtn.style.borderColor = 'rgba(255, 46, 76, 0.7)';
+            nowBtn.style.backgroundColor = 'rgba(255, 46, 76, 0.22)';
+        }
+        if (locEl) locEl.style.color = '#ff6b81';
+        if (sunriseEl) sunriseEl.style.color = '#ff6b81';
+        if (sunsetEl) sunsetEl.style.color = '#ff6b81';
+    } else {
+        if (clockEl) clockEl.style.color = '#39ff14';
+        if (dateBtn) dateBtn.style.color = '#39ff14';
+        if (stripClockEl) {
+            stripClockEl.style.color = '#39ff14';
+            stripClockEl.style.borderColor = '#38bdf8';
+        }
+        if (nowBtn) {
+            nowBtn.style.color = '#39ff14';
+            nowBtn.style.borderColor = 'rgba(57, 255, 20, 0.35)';
+            nowBtn.style.backgroundColor = 'rgba(57, 255, 20, 0.15)';
+        }
+        if (locEl) locEl.style.color = '';
+        if (sunriseEl) sunriseEl.style.color = '';
+        if (sunsetEl) sunsetEl.style.color = '';
+    }
+}
+
 // --- PULSANTI '✕' INTERNI AI CAMPI + PAREGGIO COORDINATE & TASTI AZIONE ---
 function isActionButtonNotInput(el) {
     if (!el) return false;
@@ -468,6 +520,7 @@ async function applyPrimaryLocationNow(lat, lon, placeName, mode = 'manual') {
     updateTimeForLocation();
     updateInputsVal();
     updateSunClock(cachedLat, cachedLon);
+    syncSimulationVisualState();
 
     if (isStripOpen) {
         ensureYearStripBuilt(selectedDate.getUTCFullYear());
@@ -1424,6 +1477,7 @@ function ensureStripClockBar() {
     }
 
     updateCompactSunTimesRow();
+    syncSimulationVisualState();
 }
 
 function styleStripButtonVisibility(btn, active) {
@@ -1860,6 +1914,7 @@ function commitDateFromStrip(y, m, d, heavy = false) {
     customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
 
     updateInputsVal();
+    syncSimulationVisualState();
 
     if (isTimezoneOnlyMode) {
         applyTimezonePreset();
@@ -2137,6 +2192,7 @@ async function initClock() {
     ensureYearAndMonthSelectors(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
     styleStripButtonVisibility(document.getElementById('btn-toggle-year-strip'), isStripOpen);
     togglePrimaryPlaceDrawer(false);
+    syncSimulationVisualState();
 
     const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
     const isManualDst = getCurrentDstState();
@@ -2162,6 +2218,7 @@ async function initClock() {
         updateTimeForLocation();
         updateInputsVal();
         updateSunClock(cachedLat, cachedLon);
+        syncSimulationVisualState();
         if (isStripOpen) {
             ensureYearStripBuilt(selectedDate.getUTCFullYear());
             syncStripToSelectedDate(false);
@@ -2185,6 +2242,7 @@ async function initClock() {
         updateTimeForLocation();
         updateInputsVal();
         updateSunClock(cachedLat, cachedLon);
+        syncSimulationVisualState();
         if (isStripOpen) {
             ensureYearStripBuilt(selectedDate.getUTCFullYear());
             syncStripToSelectedDate(false);
@@ -2206,6 +2264,7 @@ async function initClock() {
         updateTimeForLocation();
         updateInputsVal();
         updateSunClock(cachedLat, cachedLon);
+        syncSimulationVisualState();
         if (isStripOpen) {
             ensureYearStripBuilt(selectedDate.getUTCFullYear());
             syncStripToSelectedDate(false);
@@ -2257,6 +2316,7 @@ window.addEventListener('resize', function() {
         }
         removeTopDateTimeArrows();
         adaptBottomPanelHeight(true);
+        syncSimulationVisualState();
         if (isStripOpen) {
             syncStripToSelectedDate(false);
         }
@@ -2290,6 +2350,7 @@ function toggleAutoDST(checked) {
     } else {
         updateSunClock(cachedLat, cachedLon);
     }
+    syncSimulationVisualState();
     updateSettingsDstNotice();
 }
 
@@ -2304,6 +2365,7 @@ function toggleManualDST(checked) {
     } else {
         updateSunClock(cachedLat, cachedLon);
     }
+    syncSimulationVisualState();
     updateSettingsDstNotice();
 }
 
@@ -2369,6 +2431,7 @@ function applyTimezonePreset() {
     updatePageBackground(cachedTimes);
     syncSettingsCoordsDisplay(cachedLat, cachedLon);
     updateCompactSunTimesRow();
+    syncSimulationVisualState();
 
     adaptBottomPanelHeight(false);
     toggleSettingsModal(false);
@@ -2426,6 +2489,7 @@ function onTimeChanged(val) {
     customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
 
     updateInputsVal();
+    syncSimulationVisualState();
     if (isTimezoneOnlyMode) {
         applyTimezonePreset();
     } else {
@@ -2457,6 +2521,7 @@ function changeHour(hours) {
     customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
 
     updateInputsVal();
+    syncSimulationVisualState();
 
     if (isTimezoneOnlyMode) {
         applyTimezonePreset();
@@ -2527,6 +2592,7 @@ async function fetchAndUpdateLocation(lat, lon, fallbackName = "Posizione") {
     updateTimeForLocation();
     updateInputsVal();
     updateSunClock(cachedLat, cachedLon);
+    syncSimulationVisualState();
     if (isStripOpen) {
         ensureYearStripBuilt(selectedDate.getUTCFullYear());
         syncStripToSelectedDate(false);
@@ -2539,6 +2605,7 @@ function resetToNow() {
     isTimezoneOnlyMode = false;
     customTimeOffsetMs = 0;
     lastUpdateMs = performance.now();
+    syncSimulationVisualState();
 
     const primaryMode = getPrimaryLocationMode();
     const savedPlace = getSharedPlaceFromStorage();
@@ -2556,6 +2623,7 @@ function resetToNow() {
         syncManualDstCheckbox(getCurrentDstState());
         updateInputsVal();
         updateSunClock(cachedLat, cachedLon);
+        syncSimulationVisualState();
 
         if (isStripOpen) {
             ensureYearStripBuilt(selectedDate.getUTCFullYear());
@@ -2572,6 +2640,7 @@ function resetToNow() {
     syncManualDstCheckbox(getCurrentDstState());
     updateInputsVal();
     updateSunClock(cachedLat, cachedLon);
+    syncSimulationVisualState();
 
     if (isStripOpen) {
         ensureYearStripBuilt(selectedDate.getUTCFullYear());
@@ -2749,6 +2818,7 @@ function updateSunClock(lat, lon) {
     document.getElementById('txt-sunset').innerText = formatTime(cachedTimes.sunset);
     syncSettingsCoordsDisplay(lat, lon);
     updateCompactSunTimesRow();
+    syncSimulationVisualState();
     adaptBottomPanelHeight(false);
 }
 
@@ -3608,6 +3678,8 @@ function updateHands() {
         }
     }
 
+    syncSimulationVisualState();
+
     const clockStr = selectedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' });
     const mainClockEl = document.getElementById('digital-clock');
     const stripClockEl = document.getElementById('strip-clock-readout');
@@ -3661,6 +3733,7 @@ window.addEventListener('pageshow', function (event) {
         updateTimeForLocation();
         updateInputsVal();
         updateSunClock(cachedLat, cachedLon);
+        syncSimulationVisualState();
         adaptBottomPanelHeight(true);
     }
 });
