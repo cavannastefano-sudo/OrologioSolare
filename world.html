@@ -661,9 +661,12 @@
             try {
                 if (isLiveClock) {
                     localStorage.removeItem('sunclock_sim_ts');
+                    localStorage.removeItem('sunclock_sim_datetime');
                     localStorage.setItem('sunclock_is_sim', 'false');
                 } else {
-                    localStorage.setItem('sunclock_sim_ts', String(simulatedDate.getTime()));
+                    const tsVal = simulatedDate.getTime();
+                    localStorage.setItem('sunclock_sim_ts', String(tsVal));
+                    localStorage.setItem('sunclock_sim_datetime', formatLocalDateTimeInput(simulatedDate));
                     localStorage.setItem('sunclock_is_sim', 'true');
                 }
             } catch (e) {}
@@ -1719,9 +1722,12 @@
                     parts.forEach(p => { timeObj[p.type] = p.value; });
 
                     if (timeObj.day && timeObj.month && timeObj.year && timeObj.hour && timeObj.minute && timeObj.second) {
+                        const hhNorm = timeObj.hour === '24' ? '00' : timeObj.hour;
                         return {
-                            timeStr: `${timeObj.hour}:${timeObj.minute}:${timeObj.second}`,
-                            dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`
+                            timeStr: `${hhNorm}:${timeObj.minute}:${timeObj.second}`,
+                            dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`,
+                            isoDate: `${timeObj.year}-${timeObj.month}-${timeObj.day}`,
+                            isoTime: `${hhNorm}:${timeObj.minute}:${timeObj.second}`
                         };
                     }
                 }
@@ -1742,7 +1748,9 @@
 
             return {
                 timeStr: `${hh}:${mi}:${ss}`,
-                dateStr: `${dd}/${mm}/${yyyy}`
+                dateStr: `${dd}/${mm}/${yyyy}`,
+                isoDate: `${yyyy}-${mm}-${dd}`,
+                isoTime: `${hh}:${mi}:${ss}`
             };
         }
 
@@ -1817,8 +1825,12 @@
 
         function buildPositionUrl(lat, lon, cityName, dstActive) {
             const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-            const simSuffix = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
-            return `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(cityName)}&auto=${isAuto}&dst=${dstActive}${simSuffix}`;
+            const activeDate = getActiveDate();
+            const info = getTimeForCoordinates(lat, lon);
+            const simParam = isLiveClock
+                ? '&sim=false'
+                : `&ts=${activeDate.getTime()}&sim=true&date=${encodeURIComponent(info.isoDate)}&time=${encodeURIComponent(info.isoTime)}`;
+            return `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(cityName)}&auto=${isAuto}&dst=${dstActive}${simParam}`;
         }
 
         function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false) {
@@ -1901,8 +1913,9 @@
 
         function openSelectedInPosition() {
             const activeDst = isDstActiveForCoords(currentLat, currentLon);
+            const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
             persistSimulationState();
-            saveSelectedPlaceForIndex(currentLat, currentLon, currentName, currentTz, activeDst, getPreciseStandardTimezone(currentLat, currentLon) + (activeDst ? 1 : 0));
+            saveSelectedPlaceForIndex(currentLat, currentLon, currentName, currentTz, activeDst, stdOffset + (activeDst ? 1 : 0));
             window.location.href = buildPositionUrl(currentLat, currentLon, currentName, activeDst);
         }
 
@@ -2026,6 +2039,9 @@
             }
         });
 
+        // Aggiorna subito data e ora appena parte lo script
+        updateSelectedClock();
+
         if (useExplicitUrlCoords) {
             map.setView([currentLat, currentLon], 6);
             handleMapClick(currentLat, currentLon, false, Boolean(startupParams.get('city')));
@@ -2036,7 +2052,6 @@
             handleMapClick(currentLat, currentLon, false);
         }
 
-        updateSelectedClock();
         setInterval(() => {
             if (isLiveClock) {
                 updateSelectedClock();
