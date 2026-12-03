@@ -43,7 +43,7 @@
         .app-frame {
             width: 100%;
             min-height: 100dvh;
-            padding: 6px 8px 4px 8px;
+            padding: 6px 8px 6px 8px;
             background: var(--bg-main);
             display: flex;
             flex-direction: column;
@@ -221,8 +221,8 @@
         .map-stage {
             position: relative;
             width: 100%;
-            height: 75vh;
-            min-height: 450px;
+            height: 56dvh;
+            min-height: 300px;
             border-radius: 14px;
             overflow: hidden;
             border: 1px solid var(--border-subtle);
@@ -282,10 +282,10 @@
             background: var(--bg-card);
             border: 1px solid var(--border-subtle);
             border-radius: 12px;
-            padding: 8px 10px;
+            padding: 7px 9px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
         }
 
         .place-info {
@@ -294,45 +294,47 @@
         }
 
         .selected-title {
-            font-size: 1.38rem;
+            font-size: 1.25rem;
             font-weight: 700;
             color: var(--accent-gold);
             word-break: break-word;
-            line-height: 1.2;
+            line-height: 1.15;
         }
 
         .selected-meta {
-            font-size: 0.76rem;
+            font-size: 0.73rem;
             color: var(--text-muted);
             margin-top: 2px;
             word-break: break-word;
-            line-height: 1.25;
+            line-height: 1.2;
         }
 
         .clock-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
             gap: 6px;
-            margin-top: 4px;
+            margin-top: 3px;
         }
 
         .selected-clock {
-            font-size: 1.35rem;
+            font-size: 1.12rem;
             font-weight: 700;
             color: var(--accent-green);
             padding: 0;
             background: none;
             border: none;
-            line-height: 1.25;
+            line-height: 1.2;
+            min-width: 0;
         }
 
         .time-scrubber-controls {
+            position: relative;
             display: inline-flex;
             align-items: center;
-            gap: 4px;
-            flex-wrap: wrap;
+            gap: 3px;
+            flex-shrink: 0;
+            margin-left: auto;
         }
 
         .time-step-btn {
@@ -340,8 +342,8 @@
             color: var(--text-main);
             border: 1px solid var(--border-subtle);
             border-radius: 7px;
-            padding: 4px 8px;
-            font-size: 0.74rem;
+            padding: 4px 7px;
+            font-size: 0.72rem;
             font-weight: 700;
             cursor: pointer;
             user-select: none;
@@ -355,59 +357,21 @@
             color: var(--accent-gold);
         }
 
-        .time-dropdown {
-            display: none;
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: 10px;
-            padding: 8px;
-            margin-top: 4px;
-            flex-direction: column;
-            gap: 8px;
+        .native-picker-anchor {
+            position: relative;
+            display: inline-flex;
         }
 
-        .time-dropdown.open {
-            display: flex;
-        }
-
-        .time-inputs-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            align-items: center;
-        }
-
-        .time-inputs-grid input {
-            flex: 1 1 120px;
-            height: 32px;
-            background: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--border-subtle);
-            border-radius: 7px;
-            padding: 0 8px;
-            font-size: 0.78rem;
-        }
-
-        .time-quick-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-        }
-
-        .time-quick-btn {
-            background: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--border-subtle);
-            border-radius: 6px;
-            padding: 4px 7px;
-            font-size: 0.68rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .time-quick-btn:hover {
-            border-color: var(--accent-gold);
-            color: var(--accent-gold);
+        .native-datetime-input {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            pointer-events: none;
+            border: 0;
+            padding: 0;
         }
 
         .cta-btn {
@@ -454,40 +418,40 @@
 
         @media (max-width: 820px) {
             .app-frame {
-                padding: 18px 6px 1px 6px;
+                padding: 14px 6px 6px 6px;
                 gap: 3px;
             }
 
             .map-stage {
-                height: 63vh;
-                min-height: 385px;
+                height: 53dvh;
+                min-height: 270px;
                 border-radius: 12px;
             }
 
             .under-map-toolbar {
-                padding: 4px 5px;
+                padding: 3px 4px;
                 gap: 3px;
                 border-radius: 9px;
             }
 
             .layer-btn {
                 padding: 4px 5px;
-                font-size: 0.64rem;
+                font-size: 0.63rem;
                 border-radius: 6px;
             }
 
             .below-map-panel {
-                padding: 7px 9px;
+                padding: 6px 8px;
                 border-radius: 10px;
-                gap: 5px;
+                gap: 4px;
             }
 
             .selected-title {
-                font-size: 1.3rem;
+                font-size: 1.15rem;
             }
 
             .selected-clock {
-                font-size: 1.28rem;
+                font-size: 1.02rem;
             }
 
             .cta-btn {
@@ -557,24 +521,11 @@
                     <div class="time-scrubber-controls">
                         <button type="button" id="btn-time-prev" class="time-step-btn" title="Tieni premuto per muovere indietro il tempo"><i class="fa-solid fa-chevron-left"></i></button>
                         <button type="button" id="btn-time-next" class="time-step-btn" title="Tieni premuto per muovere avanti il tempo"><i class="fa-solid fa-chevron-right"></i></button>
-                        <button type="button" id="btn-time-edit" class="time-step-btn" onclick="toggleTimeDropdown(event)" title="Imposta data e ora"><i class="fa-solid fa-pencil"></i></button>
+                        <span class="native-picker-anchor">
+                            <button type="button" id="btn-time-edit" class="time-step-btn" onclick="openNativeDateTimePicker(event)" title="Imposta data e ora"><i class="fa-solid fa-pencil"></i></button>
+                            <input id="native-datetime-picker" class="native-datetime-input" type="datetime-local" step="1" onchange="applyNativeDateTime(this.value)" />
+                        </span>
                         <button type="button" id="btn-time-live" class="time-step-btn active" onclick="resetSimulatedTimeToNow()" title="Torna all'ora reale">Live</button>
-                    </div>
-                </div>
-
-                <div id="time-dropdown" class="time-dropdown">
-                    <div class="time-inputs-grid">
-                        <input id="sim-date-input" type="date" onchange="applyCustomDateTime()" />
-                        <input id="sim-time-input" type="time" step="1" onchange="applyCustomDateTime()" />
-                    </div>
-                    <div class="time-quick-row">
-                        <button type="button" class="time-quick-btn" onclick="stepSimulatedMinutes(-60)">-1h</button>
-                        <button type="button" class="time-quick-btn" onclick="stepSimulatedMinutes(60)">+1h</button>
-                        <button type="button" class="time-quick-btn" onclick="stepSimulatedMinutes(-1440)">-1g</button>
-                        <button type="button" class="time-quick-btn" onclick="stepSimulatedMinutes(1440)">+1g</button>
-                        <button type="button" class="time-quick-btn" onclick="jumpToMonthDay(6, 21)">Solstizio Giu</button>
-                        <button type="button" class="time-quick-btn" onclick="jumpToMonthDay(12, 21)">Solstizio Dic</button>
-                        <button type="button" class="time-quick-btn" onclick="resetSimulatedTimeToNow()">Adesso</button>
                     </div>
                 </div>
 
@@ -624,7 +575,6 @@
             }
         });
 
-        // Stato temporale: live oppure offset/data simulata
         let isLiveClock = true;
         let simulatedDate = new Date();
 
@@ -639,44 +589,40 @@
             }
         }
 
-        function syncDropdownInputsWithActiveDate() {
-            const d = getActiveDate();
-            const dateInput = document.getElementById('sim-date-input');
-            const timeInput = document.getElementById('sim-time-input');
-            if (dateInput) {
-                const yyyy = d.getFullYear();
-                const mm = String(d.getMonth() + 1).padStart(2, '0');
-                const dd = String(d.getDate()).padStart(2, '0');
-                dateInput.value = `${yyyy}-${mm}-${dd}`;
-            }
-            if (timeInput) {
-                const hh = String(d.getHours()).padStart(2, '0');
-                const mi = String(d.getMinutes()).padStart(2, '0');
-                const ss = String(d.getSeconds()).padStart(2, '0');
-                timeInput.value = `${hh}:${mi}:${ss}`;
-            }
+        function formatLocalDateTimeInput(d) {
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mi = String(d.getMinutes()).padStart(2, '0');
+            const ss = String(d.getSeconds()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`;
         }
 
-        function toggleTimeDropdown(e) {
+        function openNativeDateTimePicker(e) {
             e.stopPropagation();
-            const dd = document.getElementById('time-dropdown');
-            const editBtn = document.getElementById('btn-time-edit');
-            if (!dd) return;
-            const willOpen = !dd.classList.contains('open');
-            dd.classList.toggle('open', willOpen);
-            if (editBtn) editBtn.classList.toggle('active', willOpen);
-            if (willOpen) {
-                syncDropdownInputsWithActiveDate();
+            const picker = document.getElementById('native-datetime-picker');
+            if (!picker) return;
+            picker.value = formatLocalDateTimeInput(getActiveDate());
+            if (typeof picker.showPicker === 'function') {
+                try {
+                    picker.showPicker();
+                    return;
+                } catch (err) {}
             }
+            picker.style.pointerEvents = 'auto';
+            picker.focus();
+            picker.click();
+            setTimeout(() => {
+                picker.style.pointerEvents = 'none';
+            }, 600);
         }
 
-        function applyCustomDateTime() {
-            const dateVal = document.getElementById('sim-date-input')?.value;
-            const timeVal = document.getElementById('sim-time-input')?.value;
-            if (!dateVal) return;
-            const [y, m, d] = dateVal.split('-').map(n => parseInt(n, 10));
-            const timeParts = (timeVal || '12:00:00').split(':').map(n => parseInt(n, 10) || 0);
-            simulatedDate = new Date(y, (m || 1) - 1, d || 1, timeParts[0] || 0, timeParts[1] || 0, timeParts[2] || 0);
+        function applyNativeDateTime(val) {
+            if (!val) return;
+            const parsed = new Date(val);
+            if (Number.isNaN(parsed.getTime())) return;
+            simulatedDate = parsed;
             isLiveClock = false;
             syncLiveButtonState();
             updateSelectedClock();
@@ -687,16 +633,6 @@
             simulatedDate = new Date(base.getTime() + deltaMinutes * 60000);
             isLiveClock = false;
             syncLiveButtonState();
-            syncDropdownInputsWithActiveDate();
-            updateSelectedClock();
-        }
-
-        function jumpToMonthDay(month, day) {
-            const base = getActiveDate();
-            simulatedDate = new Date(base.getFullYear(), month - 1, day, base.getHours(), base.getMinutes(), base.getSeconds());
-            isLiveClock = false;
-            syncLiveButtonState();
-            syncDropdownInputsWithActiveDate();
             updateSelectedClock();
         }
 
@@ -704,11 +640,9 @@
             isLiveClock = true;
             simulatedDate = new Date();
             syncLiveButtonState();
-            syncDropdownInputsWithActiveDate();
             updateSelectedClock();
         }
 
-        // Scorrimento tenendo premuto (- / +), accelera man mano che resta premuto
         let holdTimer = null;
         let holdInterval = null;
         let holdStepCount = 0;
@@ -801,13 +735,11 @@
         const sunGroup = L.layerGroup();
         let geojsonLayer = null;
 
-        // Nessun layer attivo di default (solo se esplicitamente salvato come 'true')
         let showGrid = localStorage.getItem('sunclock_layer_grid') === 'true';
         let showBands = localStorage.getItem('sunclock_layer_bands') === 'true';
         let showCountries = localStorage.getItem('sunclock_layer_countries') === 'true';
         let showSun = localStorage.getItem('sunclock_layer_sun') === 'true';
 
-        const DEG2RAD = Math.PI / 180;
         const RAD2DEG = 180 / Math.PI;
 
         function getDayOfYearUTC(date) {
@@ -870,7 +802,7 @@
             L.polyline(buildFullWidthHorizontalLine(summerSolsticeLat), {
                 color: '#facc15',
                 weight: 2.2,
-                opacity: 0.9,
+                opacity: 0.92,
                 dashArray: '6 4',
                 interactive: false
             }).addTo(sunGroup);
@@ -924,7 +856,7 @@
             L.polyline(buildFullWidthHorizontalLine(winterSolsticeLat), {
                 color: '#38bdf8',
                 weight: 2.2,
-                opacity: 0.9,
+                opacity: 0.92,
                 dashArray: '6 4',
                 interactive: false
             }).addTo(sunGroup);
@@ -944,8 +876,11 @@
             showSun = !showSun;
             localStorage.setItem('sunclock_layer_sun', String(showSun));
             document.getElementById('btn-sun').classList.toggle('active', showSun);
+            map.invalidateSize();
             if (showSun) {
-                sunGroup.addTo(map);
+                if (!map.hasLayer(sunGroup)) {
+                    sunGroup.addTo(map);
+                }
                 renderSunPositionOverlay();
             } else {
                 map.removeLayer(sunGroup);
@@ -998,6 +933,7 @@
         if (showSun) {
             sunGroup.addTo(map);
             document.getElementById('btn-sun').classList.add('active');
+            renderSunPositionOverlay();
         }
 
         fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_time_zones.geojson')
@@ -1333,7 +1269,7 @@
 
         function updateSelectedClock() {
             const info = getTimeForCoordinates(currentLat, currentLon);
-            const simTag = isLiveClock ? '' : ' (Simulato)';
+            const simTag = isLiveClock ? '' : ' (Sim)';
             document.getElementById('selected-local-time').textContent = `📅 ${info.dateStr} ⏰ ${info.timeStr}${simTag}`;
             refreshTimezoneAndOffsetDisplay();
             if (showSun) {
@@ -1528,7 +1464,6 @@
             }, 400);
         }
 
-        syncDropdownInputsWithActiveDate();
         updateSelectedClock();
         setInterval(() => {
             if (isLiveClock) {
