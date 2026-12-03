@@ -471,8 +471,6 @@
             <button type="button" id="btn-bands" class="layer-btn" onclick="toggleBands()">Fasce UTC</button>
             <button type="button" id="btn-countries" class="layer-btn" onclick="toggleCountries()">Paesi Geo</button>
             <button type="button" id="btn-sun" class="layer-btn" onclick="toggleSunLayer()"><i class="fa-solid fa-sun"></i> Sole</button>
-            <button type="button" id="btn-night" class="layer-btn" onclick="toggleNightLayer()"><i class="fa-solid fa-moon"></i> Notte</button>
-            <button type="button" id="btn-eclipse" class="layer-btn" onclick="toggleEclipseLayer()"><i class="fa-solid fa-circle-half-stroke"></i> Eclissi</button>
             <button type="button" class="layer-btn" onclick="map.setView([20, 0], 2)">Vista Globale</button>
         </div>
 
@@ -551,15 +549,11 @@
         window.addEventListener('resize', () => {
             map.invalidateSize();
             if (showSun) renderSunPositionOverlay();
-            if (showNight) renderNightTerminatorOverlay();
-            if (showEclipse) renderEclipseBandOverlay();
         });
         window.addEventListener('orientationchange', () => {
             setTimeout(() => {
                 map.invalidateSize();
                 if (showSun) renderSunPositionOverlay();
-                if (showNight) renderNightTerminatorOverlay();
-                if (showEclipse) renderEclipseBandOverlay();
             }, 150);
         });
         setTimeout(() => map.invalidateSize(), 120);
@@ -572,8 +566,6 @@
 
         const gridGroup = L.layerGroup();
         const bandsGroup = L.layerGroup();
-        const nightGroup = L.layerGroup();
-        const eclipseGroup = L.layerGroup();
         const sunGroup = L.layerGroup();
         let geojsonLayer = null;
 
@@ -581,8 +573,6 @@
         let showBands = localStorage.getItem('sunclock_layer_bands') === 'true';
         let showCountries = localStorage.getItem('sunclock_layer_countries') === 'true';
         let showSun = localStorage.getItem('sunclock_layer_sun') !== 'false';
-        let showNight = localStorage.getItem('sunclock_layer_night') === 'true';
-        let showEclipse = localStorage.getItem('sunclock_layer_eclipse') === 'true';
 
         const DEG2RAD = Math.PI / 180;
         const RAD2DEG = 180 / Math.PI;
@@ -738,9 +728,6 @@
             return std + (dst ? 1 : 0);
         }
 
-        // =========================================================================
-        // OMBRA GIORNO / NOTTE DINAMICA LEGATA ALLA POSIZIONE REALE DEL SOLE
-        // =========================================================================
         function getSubsolarPoint(date = new Date()) {
             const n = getDayOfYearUTC(date);
             const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600 + date.getUTCMilliseconds() / 3600000;
@@ -771,11 +758,7 @@
             return angularDistDeg > 90;
         }
 
-        function renderNightTerminatorOverlay() {
-            nightGroup.clearLayers();
-            if (!showNight) return;
-
-            const now = new Date();
+        function appendNightTerminatorToSunLayer(now) {
             const sub = getSubsolarPoint(now);
             const termLine = [];
 
@@ -795,85 +778,19 @@
             L.polygon(nightPolyPts, {
                 color: '#38bdf8',
                 weight: 1.5,
-                opacity: 0.75,
+                opacity: 0.72,
                 fillColor: '#0b1e36',
-                fillOpacity: 0.44,
+                fillOpacity: 0.42,
                 interactive: false
-            }).addTo(nightGroup);
+            }).addTo(sunGroup);
 
             L.polyline(termLine, {
                 color: '#7dd3fc',
                 weight: 1.8,
-                opacity: 0.9,
+                opacity: 0.88,
                 dashArray: '4 4',
                 interactive: false
-            }).addTo(nightGroup);
-        }
-
-        function renderEclipseBandOverlay() {
-            eclipseGroup.clearLayers();
-            if (!showEclipse) return;
-
-            const now = new Date();
-            const year = now.getUTCFullYear();
-            const centerTrack = [];
-            const leftEdge = [];
-            const rightEdge = [];
-
-            const phaseShift = ((year % 7) - 3) * 6;
-            for (let i = 0; i <= 40; i++) {
-                const t = i / 40;
-                const lat = -35 + t * 105;
-                const lon = -35 + Math.pow(t, 1.35) * 65 + Math.sin(t * Math.PI * 1.4) * 14 + phaseShift;
-                const halfWidthLon = 3.2 + t * 5.8;
-
-                centerTrack.push([lat, lon]);
-                leftEdge.push([lat, lon - halfWidthLon]);
-                rightEdge.push([lat, lon + halfWidthLon]);
-            }
-
-            const bandPoly = [...leftEdge, ...rightEdge.reverse()];
-
-            L.polygon(bandPoly, {
-                color: '#be123c',
-                weight: 1.5,
-                opacity: 0.85,
-                fillColor: '#e11d48',
-                fillOpacity: 0.34,
-                interactive: false
-            }).addTo(eclipseGroup);
-
-            L.polyline(centerTrack, {
-                color: '#9f1239',
-                weight: 2,
-                opacity: 0.8,
-                dashArray: '5 4',
-                interactive: false
-            }).addTo(eclipseGroup);
-        }
-
-        function toggleNightLayer() {
-            showNight = !showNight;
-            localStorage.setItem('sunclock_layer_night', String(showNight));
-            document.getElementById('btn-night').classList.toggle('active', showNight);
-            if (showNight) {
-                nightGroup.addTo(map);
-                renderNightTerminatorOverlay();
-            } else {
-                map.removeLayer(nightGroup);
-            }
-        }
-
-        function toggleEclipseLayer() {
-            showEclipse = !showEclipse;
-            localStorage.setItem('sunclock_layer_eclipse', String(showEclipse));
-            document.getElementById('btn-eclipse').classList.toggle('active', showEclipse);
-            if (showEclipse) {
-                eclipseGroup.addTo(map);
-                renderEclipseBandOverlay();
-            } else {
-                map.removeLayer(eclipseGroup);
-            }
+            }).addTo(sunGroup);
         }
 
         function renderSunPositionOverlay() {
@@ -881,6 +798,8 @@
             if (!showSun) return;
 
             const now = new Date();
+            appendNightTerminatorToSunLayer(now);
+
             const center = [currentLat, currentLon];
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, now);
@@ -1116,8 +1035,6 @@
 
         map.on('zoomend moveend', () => {
             if (showSun) renderSunPositionOverlay();
-            if (showNight) renderNightTerminatorOverlay();
-            if (showEclipse) renderEclipseBandOverlay();
         });
 
         const HIGH_CONTRAST_COLORS = [
@@ -1157,18 +1074,6 @@
         if (showGrid) {
             gridGroup.addTo(map);
             document.getElementById('btn-grid').classList.add('active');
-        }
-
-        if (showNight) {
-            nightGroup.addTo(map);
-            document.getElementById('btn-night').classList.add('active');
-            renderNightTerminatorOverlay();
-        }
-
-        if (showEclipse) {
-            eclipseGroup.addTo(map);
-            document.getElementById('btn-eclipse').classList.add('active');
-            renderEclipseBandOverlay();
         }
 
         if (showSun) {
@@ -1513,9 +1418,6 @@
             refreshTimezoneAndOffsetDisplay();
             if (showSun) {
                 renderSunPositionOverlay();
-            }
-            if (showNight) {
-                renderNightTerminatorOverlay();
             }
         }
 
