@@ -318,7 +318,7 @@
         }
 
         .selected-clock {
-            font-size: 1.25rem;
+            font-size: 1.15rem;
             font-weight: 700;
             color: var(--accent-green);
             padding: 0;
@@ -326,13 +326,14 @@
             border: none;
             line-height: 1.25;
             min-width: 0;
+            white-space: nowrap;
         }
 
         .time-scrubber-controls {
             position: relative;
             display: inline-flex;
             align-items: center;
-            gap: 4px;
+            gap: 6px;
             flex-shrink: 0;
             margin-left: auto;
         }
@@ -341,11 +342,16 @@
             background: var(--bg-input);
             color: var(--text-main);
             border: 1px solid var(--border-subtle);
-            border-radius: 7px;
-            padding: 4px 8px;
-            font-size: 0.74rem;
+            border-radius: 8px;
+            padding: 6px 11px;
+            min-width: 36px;
+            min-height: 34px;
+            font-size: 0.88rem;
             font-weight: 700;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             user-select: none;
             -webkit-user-select: none;
             touch-action: manipulation;
@@ -374,20 +380,50 @@
             padding: 0;
         }
 
-        .cta-btn {
+        .bottom-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
             width: 100%;
+        }
+
+        .cta-btn {
+            flex: 1 1 auto;
+            min-width: 0;
             background: var(--accent-green);
             color: #06210f;
             border: none;
+            border-radius: 9px;
+            padding: 7px 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cta-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .live-side-btn {
+            flex: 0 0 auto;
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
             border-radius: 9px;
             padding: 7px 12px;
             font-size: 0.78rem;
             font-weight: 800;
             cursor: pointer;
+            white-space: nowrap;
         }
 
-        .cta-btn:hover {
-            filter: brightness(1.06);
+        .live-side-btn:hover,
+        .live-side-btn.active {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
         }
 
         .tz-band-label {
@@ -478,10 +514,18 @@
             }
 
             .selected-clock {
-                font-size: 1.15rem;
+                font-size: 1.05rem;
             }
 
-            .cta-btn {
+            .time-step-btn {
+                padding: 7px 12px;
+                min-width: 38px;
+                min-height: 36px;
+                font-size: 0.92rem;
+            }
+
+            .cta-btn,
+            .live-side-btn {
                 padding: 6px 10px;
                 font-size: 0.75rem;
             }
@@ -552,7 +596,6 @@
                             <button type="button" id="btn-time-edit" class="time-step-btn" onclick="openNativeDateTimePicker(event)" title="Imposta data e ora"><i class="fa-solid fa-pencil"></i></button>
                             <input id="native-datetime-picker" class="native-datetime-input" type="datetime-local" step="1" onchange="applyNativeDateTime(this.value)" />
                         </span>
-                        <button type="button" id="btn-time-live" class="time-step-btn active" onclick="resetSimulatedTimeToNow()" title="Torna all'ora reale">Live</button>
                     </div>
                 </div>
 
@@ -560,7 +603,10 @@
                 <div id="status-msg" class="selected-meta">Tocca o clicca sulla mappa per visualizzare luogo e ora.</div>
             </div>
 
-            <button type="button" class="cta-btn" onclick="openSelectedInPosition()">☀️ Apri in Orologio Posizione</button>
+            <div class="bottom-actions-row">
+                <button type="button" class="cta-btn" onclick="openSelectedInPosition()">☀️ Apri in Orologio Posizione</button>
+                <button type="button" id="btn-time-live" class="live-side-btn active" onclick="resetSimulatedTimeToNow()" title="Torna all'ora reale">Live</button>
+            </div>
         </section>
     </div>
 
