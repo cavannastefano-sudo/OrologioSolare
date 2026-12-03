@@ -592,7 +592,7 @@
         <section class="below-map-panel">
             <div class="place-info">
                 <div id="selected-place" class="selected-title">Italia - Piacenza</div>
-                <div id="selected-coords" class="selected-meta">45.05°N, 9.69°E • Europe/Rome</div>
+                <div id="selected-coords" class="selected-meta">45.05°, 9.69° • Europe/Rome</div>
 
                 <div class="clock-row">
                     <div id="selected-local-time" class="selected-clock">📅 --/--/---- ⏰ --:--:--</div>
@@ -630,23 +630,68 @@
             try { localStorage.removeItem(key); } catch (e) {}
         }
 
-        function getPrimaryLocationMode() {
-            return safeGetStorage('sunclock_primary_mode') === 'manual' ? 'manual' : 'gps';
-        }
-
-        function getSavedPrimaryPlace() {
+        function parsePlaceObject(raw) {
+            if (!raw) return null;
             try {
-                const raw = safeGetStorage('sunclock_home_place');
-                if (!raw) return null;
-                const p = JSON.parse(raw);
-                if (
-                    p &&
-                    typeof p.lat === 'number' && !Number.isNaN(p.lat) &&
-                    typeof p.lon === 'number' && !Number.isNaN(p.lon)
-                ) {
-                    return p;
+                const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                if (!obj || typeof obj !== 'object') return null;
+                const latRaw = obj.lat ?? obj.latitude;
+                const lonRaw = obj.lon ?? obj.lng ?? obj.longitude;
+                const lat = Number(latRaw);
+                const lon = Number(lonRaw);
+                if (!Number.isNaN(lat) && !Number.isNaN(lon) && Number.isFinite(lat) && Number.isFinite(lon)) {
+                    const name = String(
+                        obj.name || obj.city || obj.label || obj.title || obj.locality || ''
+                    ).trim();
+                    const tz = obj.tz || obj.timezone || null;
+                    return { lat, lon, name, tz };
                 }
             } catch (e) {}
+            return null;
+        }
+
+        function getPrimaryLocationMode() {
+            const mode = (safeGetStorage('sunclock_primary_mode') || safeGetStorage('sunclock_location_mode') || '').toLowerCase();
+            return mode === 'manual' ? 'manual' : 'gps';
+        }
+
+        function getHomeIndexPlace() {
+            const candidateKeys = [
+                'sunclock_home_place',
+                'sunclock_current_place',
+                'sunclock_gps_place',
+                'sunclock_index_place',
+                'sunclock_location',
+                'sunclock_active_location'
+            ];
+
+            for (let i = 0; i < candidateKeys.length; i++) {
+                const parsed = parsePlaceObject(safeGetStorage(candidateKeys[i]));
+                if (parsed) {
+                    return {
+                        ...parsed,
+                        name: parsed.name || `${parsed.lat.toFixed(2)}°, ${parsed.lon.toFixed(2)}°`,
+                        fromHome: true
+                    };
+                }
+            }
+
+            const latStr = safeGetStorage('sunclock_home_lat') || safeGetStorage('sunclock_current_lat') || safeGetStorage('sunclock_lat');
+            const lonStr = safeGetStorage('sunclock_home_lon') || safeGetStorage('sunclock_current_lon') || safeGetStorage('sunclock_lon');
+            if (latStr !== null && lonStr !== null) {
+                const lat = Number(latStr);
+                const lon = Number(lonStr);
+                if (!Number.isNaN(lat) && !Number.isNaN(lon) && Number.isFinite(lat) && Number.isFinite(lon)) {
+                    const city = (
+                        safeGetStorage('sunclock_home_city') ||
+                        safeGetStorage('sunclock_current_city') ||
+                        safeGetStorage('sunclock_city') ||
+                        `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`
+                    ).trim();
+                    return { lat, lon, name: city, tz: null, fromHome: true };
+                }
+            }
+
             return null;
         }
 
@@ -1546,14 +1591,12 @@
             document.getElementById('btn-bands').classList.add('active');
         }
 
-        function goToCurrentLocation(silent = false) {
-            const btnGps = document.getElementById('btn-gps');
-            const statusEl = document.getElementById('status-msg');
+        function triggerBrowserGeolocation(btnGps, statusEl, silent = false) {
             if (!navigator.geolocation) {
                 if (!silent && statusEl) statusEl.textContent = 'Geolocalizzazione non supportata su questo dispositivo.';
+                if (btnGps) btnGps.classList.remove('active');
                 return;
             }
-            if (!silent && btnGps) btnGps.classList.add('active');
             if (!silent && statusEl) statusEl.textContent = 'Rilevamento posizione attuale...';
 
             navigator.geolocation.getCurrentPosition(
@@ -1570,6 +1613,23 @@
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
             );
+        }
+
+        function goToCurrentLocation(silent = false) {
+            const btnGps = document.getElementById('btn-gps');
+            const statusEl = document.getElementById('status-msg');
+            if (!silent && btnGps) btnGps.classList.add('active');
+
+            const homePlace = getHomeIndexPlace();
+            if (homePlace && (getPrimaryLocationMode() === 'manual' || homePlace.fromHome)) {
+                map.setView([homePlace.lat, homePlace.lon], 8);
+                handleMapClick(homePlace.lat, homePlace.lon, false, Boolean(homePlace.name), homePlace.name);
+                if (statusEl) statusEl.textContent = `Posizione da Home: ${homePlace.name}`;
+                if (btnGps) setTimeout(() => btnGps.classList.remove('active'), 800);
+                return;
+            }
+
+            triggerBrowserGeolocation(btnGps, statusEl, silent);
         }
 
         function toggleGrid() {
@@ -1774,13 +1834,14 @@
 
         const startupParams = new URLSearchParams(window.location.search);
         const startupMode = getPrimaryLocationMode();
-        const savedHomePlace = getSavedPrimaryPlace();
+        const savedHomePlace = getHomeIndexPlace();
 
         let currentLat = 45.0526;
         let currentLon = 9.6930;
         let currentName = 'Italia - Piacenza';
         let currentTz = 'Europe/Rome';
         let useExplicitUrlCoords = false;
+        let loadedFromHome = false;
 
         if (startupParams.has('lat') && startupParams.has('lon')) {
             const pLat = parseFloat(startupParams.get('lat'));
@@ -1788,23 +1849,23 @@
             if (!Number.isNaN(pLat) && !Number.isNaN(pLon)) {
                 currentLat = pLat;
                 currentLon = pLon;
-                currentName = startupParams.get('city') ? decodeURIComponent(startupParams.get('city')) : 'Posizione';
+                currentName = startupParams.get('city') ? decodeURIComponent(startupParams.get('city')) : `${pLat.toFixed(2)}°, ${pLon.toFixed(2)}°`;
                 useExplicitUrlCoords = true;
             }
-        } else if (startupMode === 'manual' && savedHomePlace) {
+        } else if (savedHomePlace) {
             currentLat = savedHomePlace.lat;
             currentLon = savedHomePlace.lon;
-            currentName = (savedHomePlace.name && savedHomePlace.name.trim()) || 'Posizione Primaria';
+            currentName = savedHomePlace.name || `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}°`;
+            loadedFromHome = true;
         } else {
             try {
                 const savedRaw = safeGetStorage('sunclock_world_selected_place') || safeGetStorage('sunclock_selected_place');
                 if (savedRaw) {
-                    const savedObj = JSON.parse(savedRaw);
-                    if (savedObj && typeof savedObj.lat === 'number' && typeof savedObj.lon === 'number') {
+                    const savedObj = parsePlaceObject(savedRaw);
+                    if (savedObj) {
                         currentLat = savedObj.lat;
                         currentLon = savedObj.lon;
                         if (savedObj.name) currentName = savedObj.name;
-                        if (savedObj.tz) currentTz = savedObj.tz;
                     }
                 }
             } catch (e) {}
@@ -1919,7 +1980,7 @@
                 document.getElementById('status-msg').textContent =
                     getPrimaryLocationMode() === 'manual'
                         ? `Modalità manuale: ${currentName}`
-                        : `Selezionato: ${currentName}`;
+                        : `Posizione attuale: ${currentName}`;
                 return;
             }
 
@@ -2073,18 +2134,26 @@
 
         function recoverFromBackNavigation() {
             restoreSimulationStateFromStorage();
-            try {
-                const savedRaw = safeGetStorage('sunclock_world_selected_place') || safeGetStorage('sunclock_selected_place');
-                if (savedRaw) {
-                    const savedObj = JSON.parse(savedRaw);
-                    if (savedObj && typeof savedObj.lat === 'number' && typeof savedObj.lon === 'number' && !Number.isNaN(savedObj.lat) && !Number.isNaN(savedObj.lon)) {
-                        currentLat = savedObj.lat;
-                        currentLon = savedObj.lon;
-                        if (savedObj.name) currentName = savedObj.name;
-                        currentTz = safeResolveTzName(currentLat, currentLon);
+            const homePlace = getHomeIndexPlace();
+            if (homePlace && (getPrimaryLocationMode() === 'manual' || !safeGetStorage('sunclock_world_selected_place'))) {
+                currentLat = homePlace.lat;
+                currentLon = homePlace.lon;
+                if (homePlace.name) currentName = homePlace.name;
+                currentTz = safeResolveTzName(currentLat, currentLon);
+            } else {
+                try {
+                    const savedRaw = safeGetStorage('sunclock_world_selected_place') || safeGetStorage('sunclock_selected_place');
+                    if (savedRaw) {
+                        const savedObj = parsePlaceObject(savedRaw);
+                        if (savedObj) {
+                            currentLat = savedObj.lat;
+                            currentLon = savedObj.lon;
+                            if (savedObj.name) currentName = savedObj.name;
+                            currentTz = safeResolveTzName(currentLat, currentLon);
+                        }
                     }
-                }
-            } catch (e) {}
+                } catch (e) {}
+            }
 
             document.getElementById('selected-place').textContent = currentName;
             if (marker) {
@@ -2107,7 +2176,7 @@
         if (useExplicitUrlCoords) {
             map.setView([currentLat, currentLon], 6);
             handleMapClick(currentLat, currentLon, false, Boolean(startupParams.get('city')), currentName);
-        } else if (startupMode === 'manual' && savedHomePlace) {
+        } else if (loadedFromHome) {
             map.setView([currentLat, currentLon], 6);
             handleMapClick(currentLat, currentLon, false, true, currentName);
         } else {
