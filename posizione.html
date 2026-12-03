@@ -44,7 +44,6 @@
             user-select: none;
         }
         
-        /* Stile per il logo di CavanWeb nell'angolo sinistro */
         .logo-link {
             display: inline-block;
             width: 38px;
@@ -96,6 +95,7 @@
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         #digital-clock:hover {
             background: rgba(0,0,0,0.5);
@@ -111,6 +111,7 @@
             gap: 6px;
             box-sizing: border-box;
             box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
         #date-display-btn {
@@ -123,6 +124,7 @@
             padding: 0;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            transition: color 0.2s ease;
         }
         #date-display-btn:hover {
             color: #70ff33;
@@ -139,9 +141,65 @@
             cursor: pointer;
             white-space: nowrap;
             text-shadow: 0 0 8px rgba(57,255,20,0.6);
+            transition: all 0.2s ease;
         }
         #btn-now:hover {
             background: rgba(57, 255, 20, 0.3);
+        }
+
+        /* Segnali visivi quando data/ora sono simulate */
+        #digital-clock.is-simulated {
+            color: #ff4d4d !important;
+            border-color: #ef4444 !important;
+            background: rgba(127, 29, 29, 0.45) !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 8px rgba(239, 68, 68, 0.85) !important;
+        }
+
+        .header-box.is-simulated {
+            border-color: #ef4444 !important;
+            background: rgba(127, 29, 29, 0.45) !important;
+        }
+
+        #date-display-btn.is-simulated {
+            color: #ff4d4d !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 8px rgba(239, 68, 68, 0.85) !important;
+        }
+
+        #btn-now.is-simulated {
+            background: #facc15 !important;
+            color: #0f172a !important;
+            text-shadow: none !important;
+            box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+        }
+
+        #strip-clock-readout.is-simulated {
+            color: #ff4d4d !important;
+            border-color: #ef4444 !important;
+            background: rgba(127, 29, 29, 0.55) !important;
+        }
+
+        .sim-notice-bar {
+            display: none;
+            width: min(90vw, 480px);
+            margin-bottom: 6px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: rgba(153, 27, 27, 0.72);
+            border: 1.5px solid #f87171;
+            color: #fef2f2;
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            text-align: center;
+            box-sizing: border-box;
+            box-shadow: 0 2px 10px rgba(239, 68, 68, 0.45);
+            cursor: pointer;
+        }
+        .sim-notice-bar.visible {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
         }
 
         .top-action-bar {
@@ -236,6 +294,11 @@
             background: #000; border: 4px solid #334155;
             box-shadow: 0 10px 30px rgba(0,0,0,0.8);
             position: relative; overflow: hidden;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        #clock-face.is-simulated {
+            border-color: #ef4444;
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.45);
         }
         
         #clockCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
@@ -408,7 +471,6 @@
             -webkit-text-stroke: 0px transparent !important;
         }
 
-        /* Pulsante Striscia nell'angolo destro */
         .panel-strip-toggle-btn {
             margin-left: auto;
             flex-shrink: 0;
@@ -451,7 +513,6 @@
             display: flex;
         }
 
-        /* Barra in basso Sorgere / Tramontare del Sole dentro la striscia (identica all'immagine) */
         .strip-sun-bar {
             display: flex;
             align-items: center;
@@ -492,7 +553,6 @@
             font-weight: bold;
         }
 
-        /* Barra in basso Sorgere / Tramontare della Luna dentro la schermata della Luna */
         .moon-modal-rise-set-bar {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -513,7 +573,6 @@
             font-weight: bold;
         }
 
-        /* Barra compatta su una riga per Anno, Mese e Oggi */
         .strip-year-bar {
             display: flex;
             flex-wrap: nowrap;
@@ -615,7 +674,6 @@
             overflow: hidden;
         }
 
-        /* Barra orologio con frecce < > dentro la striscia sotto il timeline */
         .strip-clock-bar {
             display: flex;
             align-items: center;
@@ -803,22 +861,24 @@
         Modalità manuale su questa pagina: in Home l'ora legale automatica resta invariata.
     </div>
 
+    <div id="sim-notice-bar" class="sim-notice-bar" onclick="resetToNow()" title="Tocca per tornare all'ora reale">
+        <span>⏱️ SIMULAZIONE DATA/ORA ATTIVA</span>
+        <span style="text-decoration: underline; color: #fde047;">Torna ad Adesso</span>
+    </div>
+
     <header>
-        <!-- Logo CavanWeb nell'angolo sinistro -->
         <a href="https://www.cavanweb.com/" target="_blank" class="logo-link" title="Visita CavanWeb">
             <img src="SfondoN-512.png" alt="CavanWeb Logo">
         </a>
 
         <h1>SunClock24</h1>
 
-        <!-- Controllo Ora senza frecce in alto -->
         <div style="display: flex; align-items: center; gap: 3px;">
             <input type="time" id="input-time" style="display:none;" onchange="onTimeChanged(this.value)">
             <div id="digital-clock" onclick="document.getElementById('input-time').showPicker()">00:00:00</div>
         </div>
 
-        <!-- Controllo Data senza frecce in alto -->
-        <div class="header-box">
+        <div id="header-date-box" class="header-box">
             <input type="date" id="input-date" style="display:none;" onchange="onDateChanged(this.value)">
             <button id="date-display-btn" onclick="document.getElementById('input-date').showPicker()">--/--/----</button>
             <button id="btn-now" onclick="resetToNow()">Adesso</button>
@@ -843,14 +903,12 @@
 
     <div id="bottom-panels-container">
         <div class="info-panel-box">
-            <!-- Barra superiore: Cliccando sulla Luna/Fase si apre Dettaglio Lunare; a destra il pulsante Striscia -->
             <div class="moon-header-trigger" onclick="toggleMoonModal(true)" title="Apri dettaglio lunare">
                 <canvas id="moon-canvas" width="24" height="24"></canvas>
                 <span id="moon-phase-name" style="font-size: 0.95rem; color: #facc15; font-weight: bold;">Caricamento...</span>
                 <button type="button" id="btn-toggle-year-strip" class="panel-strip-toggle-btn" onclick="event.stopPropagation(); toggleYearStrip();" title="Mostra/nascondi striscia annuale con cursore centrale">⏱️ Striscia</button>
             </div>
 
-            <!-- Vista standard: Cliccando qui si apre la tendina Tutti i tempi solari e lunari -->
             <div id="panel-standard-body" onclick="toggleTimesModal(true)" style="cursor: pointer;" title="Apri tabella orari">
                 <div id="location-text">Ricerca posizione in corso...</div>
                 <div class="info-grid">
@@ -861,7 +919,6 @@
                 </div>
             </div>
 
-            <!-- Vista alternativa: Striscia Annuale (1 Gen - 31 Dic) con selettori Anno/Mese, tasto Oggi, cursori laterali, orologio e barra Sole in basso -->
             <div id="panel-strip-body">
                 <div class="strip-year-bar">
                     <div class="strip-ctrl-group">
@@ -892,7 +949,6 @@
                     <button type="button" id="strip-time-next" class="strip-year-step" onclick="changeHour(1)" title="Un'ora in avanti">&gt;</button>
                 </div>
 
-                <!-- Barra in basso Sorge / Tramonta del Sole identica all'immagine -->
                 <div id="strip-sun-bar" class="strip-sun-bar">
                     <span class="sun-rise-label">🌅 Sorge: <strong id="strip-txt-sunrise">--:--</strong></span>
                     <span class="sun-set-label">🌇 Tramonta: <strong id="strip-txt-sunset">--:--</strong></span>
@@ -901,7 +957,6 @@
         </div>
     </div>
 
-    <!-- Tendina 1: Tutti i tempi solari e lunari -->
     <div id="modal-times" class="modal" onclick="if(event.target === this) toggleTimesModal(false);">
         <div class="modal-content" style="padding: 14px;">
             <div class="modal-header" style="margin-bottom: 8px; padding-bottom: 6px;">
@@ -914,7 +969,6 @@
         </div>
     </div>
 
-    <!-- Tendina 2: Dettaglio Lunare Avanzato -->
     <div id="modal-moon" class="modal" onclick="if(event.target === this) toggleMoonModal(false);">
         <div class="modal-content moon-modal-content" style="text-align: center;">
             <div class="modal-header">
@@ -945,7 +999,6 @@
                 </div>
             </div>
 
-            <!-- Barra in basso Sorgere / Tramontare della Luna nella schermata della Luna -->
             <div id="moon-modal-rise-set-bar" class="moon-modal-rise-set-bar">
                 <div>🌙 Sorge (luna):<br><span id="modal-moon-rise">--:--</span></div>
                 <div>🌘 Tramonta (luna):<br><span id="modal-moon-set">--:--</span></div>
@@ -985,11 +1038,10 @@
         let isCustomTime = false;
         let customTimeOffsetMs = 0;
         let lastUpdateMs = performance.now();
-        let dstOverrideState = null; // null = automatico, true/false = manuale locale su questa pagina
-        let userTouchedDst = false; // false = verde (automatico attivo), true = rosso (manuale attivo)
-        let startedWithAutoDst = true; // true se all'ingresso l'automatico era attivo
+        let dstOverrideState = null;
+        let userTouchedDst = false;
+        let startedWithAutoDst = true;
 
-        // Stato Striscia Annuale con Selettori Anno/Mese, Tasto Oggi, Cursori Laterali e Orologio con Frecce sotto
         let builtYear = null;
         let isStripOpen = false;
         let isProgrammaticScroll = false;
@@ -998,6 +1050,87 @@
 
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
+
+        function syncSimulationVisualIndicators() {
+            const simActive = Boolean(isCustomTime);
+            const simNotice = document.getElementById('sim-notice-bar');
+            const clockEl = document.getElementById('digital-clock');
+            const dateBox = document.getElementById('header-date-box');
+            const dateBtn = document.getElementById('date-display-btn');
+            const nowBtn = document.getElementById('btn-now');
+            const stripClock = document.getElementById('strip-clock-readout');
+            const clockFace = document.getElementById('clock-face');
+
+            if (simNotice) simNotice.classList.toggle('visible', simActive);
+            if (clockEl) clockEl.classList.toggle('is-simulated', simActive);
+            if (dateBox) dateBox.classList.toggle('is-simulated', simActive);
+            if (dateBtn) dateBtn.classList.toggle('is-simulated', simActive);
+            if (nowBtn) nowBtn.classList.toggle('is-simulated', simActive);
+            if (stripClock) stripClock.classList.toggle('is-simulated', simActive);
+            if (clockFace) clockFace.classList.toggle('is-simulated', simActive);
+        }
+
+        function persistSimulationStateForMap() {
+            try {
+                if (!isCustomTime) {
+                    localStorage.removeItem('sunclock_sim_ts');
+                    localStorage.removeItem('sunclock_sim_datetime');
+                    localStorage.setItem('sunclock_is_sim', 'false');
+                } else {
+                    const offsetHours = getBaseLocationOffset();
+                    const realUtcMs = selectedDate.getTime() - (offsetHours * 3600000);
+                    localStorage.setItem('sunclock_sim_ts', String(Math.round(realUtcMs)));
+                    localStorage.setItem('sunclock_is_sim', 'true');
+                }
+            } catch (e) {}
+        }
+
+        function resolveIncomingSimulationData() {
+            const simParam = urlParams.get('sim');
+            const tsParam = urlParams.get('ts');
+            const dateParam = urlParams.get('date'); // YYYY-MM-DD
+            const timeParam = urlParams.get('time'); // HH:MM:SS
+
+            if (simParam === 'false' || simParam === '0') {
+                return null;
+            }
+
+            // 1. Se arrivano data/ora locali della località da mappa (date + time)
+            if (simParam === 'true' && dateParam) {
+                const dParts = dateParam.split('-').map(n => parseInt(n, 10));
+                const tParts = (timeParam || '12:00:00').split(':').map(n => parseInt(n, 10));
+                if (dParts.length === 3 && !dParts.some(Number.isNaN)) {
+                    const hh = !Number.isNaN(tParts[0]) ? tParts[0] : 12;
+                    const mm = !Number.isNaN(tParts[1]) ? tParts[1] : 0;
+                    const ss = !Number.isNaN(tParts[2]) ? tParts[2] : 0;
+                    return {
+                        type: 'local-fields',
+                        date: new Date(Date.UTC(dParts[0], dParts[1] - 1, dParts[2], hh, mm, ss, 0))
+                    };
+                }
+            }
+
+            // 2. Se arriva il timestamp UTC (ts)
+            if (tsParam) {
+                const tsNum = Number(tsParam);
+                if (!Number.isNaN(tsNum) && Number.isFinite(tsNum)) {
+                    return { type: 'utc-ms', ts: tsNum };
+                }
+            }
+
+            // 3. Fallback su localStorage se il param sim non è stato specificato
+            if (simParam === null) {
+                try {
+                    const isSimSaved = localStorage.getItem('sunclock_is_sim') === 'true';
+                    const tsSaved = Number(localStorage.getItem('sunclock_sim_ts'));
+                    if (isSimSaved && !Number.isNaN(tsSaved) && Number.isFinite(tsSaved)) {
+                        return { type: 'utc-ms', ts: tsSaved };
+                    }
+                } catch (e) {}
+            }
+
+            return null;
+        }
 
         function updateDstModeIndicator() {
             const dot = document.getElementById('dst-mode-dot');
@@ -1019,12 +1152,12 @@
 
         function getLastSundayOfMonth(year, month) {
             const lastDay = new Date(Date.UTC(year, month + 1, 0, 12, 0, 0));
-            const dayOfWeek = lastDay.getUTCDay(); // 0 = Domenica
+            const dayOfWeek = lastDay.getUTCDay();
             return lastDay.getUTCDate() - dayOfWeek;
         }
 
         function getNthSundayOfMonth(year, month, nth) {
-            const firstDow = new Date(Date.UTC(year, month, 1, 12, 0, 0)).getUTCDay(); // 0 = Domenica
+            const firstDow = new Date(Date.UTC(year, month, 1, 12, 0, 0)).getUTCDay();
             const firstSunday = 1 + ((7 - firstDow) % 7);
             return firstSunday + ((nth - 1) * 7);
         }
@@ -1094,8 +1227,8 @@
             if (rule === 'none') return false;
 
             if (rule === 'eu') {
-                const marchLast = getLastSundayOfMonth(year, 2); // Marzo
-                const octLast = getLastSundayOfMonth(year, 9);   // Ottobre
+                const marchLast = getLastSundayOfMonth(year, 2);
+                const octLast = getLastSundayOfMonth(year, 9);
                 if (month < 2 || month > 9) return false;
                 if (month > 2 && month < 9) return true;
                 if (month === 2) {
@@ -1112,8 +1245,8 @@
             }
 
             if (rule === 'us') {
-                const marchSecond = getNthSundayOfMonth(year, 2, 2); // 2ª domenica di marzo
-                const novFirst = getNthSundayOfMonth(year, 10, 1);  // 1ª domenica di novembre
+                const marchSecond = getNthSundayOfMonth(year, 2, 2);
+                const novFirst = getNthSundayOfMonth(year, 10, 1);
                 if (month < 2 || month > 10) return false;
                 if (month > 2 && month < 10) return true;
                 if (month === 2) {
@@ -1347,6 +1480,8 @@
 
             isCustomTime = false;
             customTimeOffsetMs = 0;
+            persistSimulationStateForMap();
+            syncSimulationVisualIndicators();
 
             if (startedWithAutoDst) {
                 dstOverrideState = null;
@@ -1526,6 +1661,8 @@
             lastUpdateMs = performance.now();
             syncMonthSelectorValue(m);
             syncManualDstCheckbox(getCurrentDstState());
+            syncSimulationVisualIndicators();
+            persistSimulationStateForMap();
 
             const cityOffsetHours = getBaseLocationOffset();
             const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
@@ -1582,6 +1719,8 @@
                             isCustomTime = true;
                             lastUpdateMs = performance.now();
                             syncManualDstCheckbox(getCurrentDstState());
+                            syncSimulationVisualIndicators();
+                            persistSimulationStateForMap();
 
                             const cityOffsetHours = getBaseLocationOffset();
                             const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
@@ -1595,7 +1734,6 @@
             }, { passive: true });
         }
 
-        // Supporto Mouse: Rotella + Trascinamento Drag
         (function enableMouseStripNavigation() {
             const viewport = document.getElementById('timeline-viewport');
             if (!viewport) return;
@@ -1651,7 +1789,6 @@
             }, true);
         })();
 
-        // Cursori Laterali Sinistro (◀) e Destro (▶)
         (function setupSideStripCursors() {
             const viewport = document.getElementById('timeline-viewport');
             const leftBtn = document.getElementById('strip-cursor-left');
@@ -1714,7 +1851,6 @@
             window.addEventListener('blur', stopContinuousScroll);
         })();
 
-        // Adattamento Pieghevole e riallineamento barre/colori al cambio schermo o orientamento
         function applyFoldableAdaptation() {
             if (isStripOpen) {
                 syncStripToSelectedDate(false);
@@ -1833,8 +1969,29 @@
                 startedWithAutoDst = true;
             }
 
+            // Controlla se la mappa ha passato una data/ora simulata
+            const incomingSim = resolveIncomingSimulationData();
+            if (incomingSim) {
+                isCustomTime = true;
+                if (incomingSim.type === 'local-fields') {
+                    selectedDate = incomingSim.date;
+                } else if (incomingSim.type === 'utc-ms') {
+                    const standardTz = getPreciseStandardTimezone(cachedLat, cachedLon);
+                    const probe = new Date(incomingSim.ts + (standardTz * 3600000));
+                    const isDstAtSim = isDstForLocalClock(probe);
+                    const totalOffset = standardTz + (isDstAtSim ? 1 : 0);
+                    selectedDate = new Date(incomingSim.ts + (totalOffset * 3600000));
+                }
+                const cityOffsetHours = getBaseLocationOffset();
+                const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
+                customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
+            } else {
+                isCustomTime = false;
+                customTimeOffsetMs = 0;
+                updateTimeForLocation();
+            }
+
             lastUpdateMs = performance.now();
-            updateTimeForLocation();
             const savedDst = getCurrentDstState();
             
             const manualBox = document.getElementById('manual-dst-box');
@@ -1843,6 +2000,7 @@
             manualBox.style.opacity = "1.0";
             manualInput.disabled = false;
             updateDstModeIndicator();
+            syncSimulationVisualIndicators();
 
             drawRealisticSun('sun-clock-canvas');
 
@@ -1871,9 +2029,6 @@
             if (prevDst !== isChecked) {
                 const deltaHours = isChecked ? 1 : -1;
                 selectedDate = new Date(selectedDate.getTime() + (deltaHours * 3600000));
-                if (isCustomTime) {
-                    isCustomTime = true;
-                }
             }
 
             lastUpdateMs = performance.now();
@@ -1929,6 +2084,8 @@
             isCustomTime = true;
             lastUpdateMs = performance.now();
             syncManualDstCheckbox(getCurrentDstState());
+            syncSimulationVisualIndicators();
+            persistSimulationStateForMap();
             
             const cityOffsetHours = getBaseLocationOffset();
             const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
@@ -1956,6 +2113,8 @@
             isCustomTime = true;
             lastUpdateMs = performance.now();
             syncManualDstCheckbox(getCurrentDstState());
+            syncSimulationVisualIndicators();
+            persistSimulationStateForMap();
 
             const cityOffsetHours = getBaseLocationOffset();
             const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
