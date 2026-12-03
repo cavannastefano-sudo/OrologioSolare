@@ -363,6 +363,20 @@
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
         }
 
+        .sun-hour-label {
+            color: #0f172a;
+            background: rgba(254, 240, 138, 0.94);
+            border: 1px solid rgba(217, 119, 6, 0.85);
+            border-radius: 4px;
+            font-size: 0.64rem;
+            font-weight: 800;
+            text-align: center;
+            line-height: 14px;
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
         @media (max-width: 820px) {
             .app-frame {
                 padding: 18px 6px 1px 6px;
@@ -711,6 +725,12 @@
             return pts;
         }
 
+        function getLocalOffsetHoursForMap(lat, lon) {
+            const std = getPreciseStandardTimezone(lat, lon);
+            const dst = isDstActiveForCoords(lat, lon);
+            return std + (dst ? 1 : 0);
+        }
+
         function getSubsolarPoint(date = new Date()) {
             const n = getDayOfYearUTC(date);
             const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600 + date.getUTCMilliseconds() / 3600000;
@@ -787,7 +807,6 @@
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, now);
 
-            // Cerchio esterno di riferimento
             const horizonCirclePts = [];
             for (let deg = 0; deg <= 360; deg += 4) {
                 horizonCirclePts.push(pointFromScreenPolar(ptCenter, radiusPx, 1, deg));
@@ -801,7 +820,6 @@
                 interactive: false
             }).addTo(sunGroup);
 
-            // Assi cardinali N-S ed E-W
             const northPt = pointFromScreenPolar(ptCenter, radiusPx, 1, 0);
             const eastPt = pointFromScreenPolar(ptCenter, radiusPx, 1, 90);
             const southPt = pointFromScreenPolar(ptCenter, radiusPx, 1, 180);
@@ -842,7 +860,6 @@
             });
 
             // Fascia stagionale tra solstizio d'estate (+23.439°) e solstizio d'inverno (-23.439°)
-            // All'equatore la fascia è quasi dritta; a latitudini maggiori si incurva verso l'emisfero opposto
             const juneDecl = 23.439 * DEG2RAD;
             const decDecl = -23.439 * DEG2RAD;
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
@@ -888,7 +905,51 @@
                 }).addTo(sunGroup);
             }
 
-            // Linea del sole dal centro verso la posizione attuale (o sul bordo esterno in grigio di notte)
+            // Arco giornaliero odierno e marcatori orari
+            const todayDayOfYear = getDayOfYearUTC(now);
+            const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
+            const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
+
+            if (todayArc.points.length > 1) {
+                L.polyline(todayArc.points, {
+                    color: todayArc.isMidnightSun ? '#facc15' : '#f97316',
+                    weight: 2.8,
+                    opacity: 0.92,
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
+            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
+            const sampleHours = [6, 9, 12, 15, 18];
+
+            sampleHours.forEach((localHour) => {
+                const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
+                const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, todayDayOfYear);
+                if (!hPos.isUp) return;
+
+                const ptOnCurve = projectSunToScreenCompass(ptCenter, radiusPx, hPos.azimuthDeg, hPos.elevationDeg);
+
+                L.circleMarker(ptOnCurve, {
+                    radius: 3.5,
+                    color: '#7c2d12',
+                    weight: 1.2,
+                    fillColor: '#fde047',
+                    fillOpacity: 1,
+                    interactive: false
+                }).addTo(sunGroup);
+
+                L.marker(ptOnCurve, {
+                    interactive: false,
+                    icon: L.divIcon({
+                        className: 'sun-hour-label',
+                        html: `${String(localHour).padStart(2, '0')}:00`,
+                        iconSize: [34, 14],
+                        iconAnchor: [17, -6]
+                    })
+                }).addTo(sunGroup);
+            });
+
+            // Linea e pallino del sole dal centro verso la posizione attuale (o sul bordo esterno in grigio di notte)
             const sunCurrentPt = projectSunToScreenCompass(
                 ptCenter,
                 radiusPx,
