@@ -671,6 +671,19 @@
 
         function restoreSimulationStateFromStorage() {
             try {
+                const params = new URLSearchParams(window.location.search);
+                const urlTsRaw = params.get('ts');
+                const urlSim = params.get('sim');
+                if (urlTsRaw && (urlSim === 'true' || urlSim === '1')) {
+                    const urlTsNum = parseInt(urlTsRaw, 10);
+                    if (!Number.isNaN(urlTsNum) && Number.isFinite(urlTsNum)) {
+                        simulatedDate = new Date(urlTsNum);
+                        isLiveClock = false;
+                        persistSimulationState();
+                        return;
+                    }
+                }
+
                 const isSimSaved = localStorage.getItem('sunclock_is_sim') === 'true';
                 const tsRaw = localStorage.getItem('sunclock_sim_ts');
                 const tsNum = tsRaw ? parseInt(tsRaw, 10) : NaN;
@@ -1802,6 +1815,12 @@
             }
         }
 
+        function buildPositionUrl(lat, lon, cityName, dstActive) {
+            const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
+            const simSuffix = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
+            return `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(cityName)}&auto=${isAuto}&dst=${dstActive}${simSuffix}`;
+        }
+
         function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false) {
             if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
                 return;
@@ -1824,6 +1843,7 @@
             document.getElementById('selected-place').textContent = currentName;
             refreshTimezoneAndOffsetDisplay();
             saveSelectedPlaceForIndex(lat, lon, currentName, currentTz, dstActive, effectiveOffset);
+            persistSimulationState();
             updateSelectedClock();
 
             if (skipReverseGeocode) {
@@ -1865,9 +1885,7 @@
                     saveSelectedPlaceForIndex(lat, lon, fullName, currentTz, dstActive, effectiveOffset);
 
                     if (autoNavigate) {
-                        const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-                        const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
-                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(fullName)}&auto=${isAuto}&dst=${dstActive}${tsParam}`;
+                        window.location.href = buildPositionUrl(lat, lon, fullName, dstActive);
                     }
                 })
                 .catch(() => {
@@ -1876,19 +1894,16 @@
                     document.getElementById('status-msg').textContent = 'Posizione rilevata (offline).';
                     saveSelectedPlaceForIndex(lat, lon, 'Posizione', currentTz, dstActive, effectiveOffset);
                     if (autoNavigate) {
-                        const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
-                        const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
-                        window.location.href = `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent('Posizione')}&auto=${isAuto}&dst=${dstActive}${tsParam}`;
+                        window.location.href = buildPositionUrl(lat, lon, 'Posizione', dstActive);
                     }
                 });
         }
 
         function openSelectedInPosition() {
             const activeDst = isDstActiveForCoords(currentLat, currentLon);
-            const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
             persistSimulationState();
-            const tsParam = isLiveClock ? '' : `&ts=${getActiveDate().getTime()}&sim=true`;
-            window.location.href = `posizione.html?lat=${currentLat}&lon=${currentLon}&city=${encodeURIComponent(currentName)}&auto=${isAuto}&dst=${activeDst}${tsParam}`;
+            saveSelectedPlaceForIndex(currentLat, currentLon, currentName, currentTz, activeDst, getPreciseStandardTimezone(currentLat, currentLon) + (activeDst ? 1 : 0));
+            window.location.href = buildPositionUrl(currentLat, currentLon, currentName, activeDst);
         }
 
         async function searchCity() {
@@ -2019,11 +2034,6 @@
             handleMapClick(currentLat, currentLon, false, true);
         } else {
             handleMapClick(currentLat, currentLon, false);
-            setTimeout(() => {
-                if (getPrimaryLocationMode() !== 'manual') {
-                    goToCurrentLocation(true);
-                }
-            }, 400);
         }
 
         updateSelectedClock();
