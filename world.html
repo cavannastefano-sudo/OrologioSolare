@@ -400,17 +400,22 @@
             color: #06210f;
             border: none;
             border-radius: 9px;
-            padding: 7px 10px;
-            font-size: 0.78rem;
+            padding: 8px 10px;
+            font-size: 0.8rem;
             font-weight: 800;
             cursor: pointer;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            touch-action: manipulation;
         }
 
         .cta-btn:hover {
             filter: brightness(1.06);
+        }
+
+        .cta-btn:active {
+            filter: brightness(0.92);
         }
 
         .live-side-btn {
@@ -532,8 +537,8 @@
 
             .cta-btn,
             .live-side-btn {
-                padding: 6px 10px;
-                font-size: 0.75rem;
+                padding: 7px 10px;
+                font-size: 0.76rem;
             }
         }
     </style>
@@ -610,7 +615,7 @@
             </div>
 
             <div class="bottom-actions-row">
-                <button type="button" class="cta-btn" onclick="openSelectedInPosition()">☀️ Apri in Orologio Posizione</button>
+                <button type="button" id="btn-open-position" class="cta-btn" onclick="openSelectedInPosition()">☀️ Apri in Orologio Posizione</button>
                 <button type="button" id="btn-time-live" class="live-side-btn active" onclick="resetSimulatedTimeToNow()" title="Torna all'ora reale">Live</button>
             </div>
         </section>
@@ -1860,10 +1865,11 @@
             } catch (e) {}
             const activeDate = getActiveDate();
             const info = getTimeForCoordinates(lat, lon);
+            const safeCity = String(cityName || `${Number(lat).toFixed(2)}°, ${Number(lon).toFixed(2)}°`).slice(0, 120);
             const simParam = isLiveClock
                 ? '&sim=false'
                 : `&ts=${activeDate.getTime()}&sim=true&date=${encodeURIComponent(info.isoDate)}&time=${encodeURIComponent(info.isoTime)}`;
-            return `posizione.html?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&city=${encodeURIComponent(cityName || 'Posizione')}&auto=${isAuto}&dst=${Boolean(dstActive)}${simParam}`;
+            return `posizione.html?lat=${encodeURIComponent(Number(lat).toFixed(6))}&lon=${encodeURIComponent(Number(lon).toFixed(6))}&city=${encodeURIComponent(safeCity)}&auto=${isAuto}&dst=${Boolean(dstActive)}${simParam}`;
         }
 
         function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false, presetName = null) {
@@ -1952,7 +1958,7 @@
                     saveSelectedPlaceForIndex(currentLat, currentLon, fullName, currentTz, dstActive, effectiveOffset);
 
                     if (autoNavigate) {
-                        window.location.href = buildPositionUrl(currentLat, currentLon, fullName, dstActive);
+                        navigateToPositionPage(buildPositionUrl(currentLat, currentLon, fullName, dstActive));
                     }
                 })
                 .catch((err) => {
@@ -1964,17 +1970,52 @@
                     if (statusEl) statusEl.textContent = `Selezionato: ${fallbackName}`;
                     saveSelectedPlaceForIndex(currentLat, currentLon, fallbackName, currentTz, dstActive, effectiveOffset);
                     if (autoNavigate) {
-                        window.location.href = buildPositionUrl(currentLat, currentLon, fallbackName, dstActive);
+                        navigateToPositionPage(buildPositionUrl(currentLat, currentLon, fallbackName, dstActive));
                     }
                 });
         }
 
+        function navigateToPositionPage(targetUrl) {
+            try {
+                if (typeof window.location.assign === 'function') {
+                    window.location.assign(targetUrl);
+                    return;
+                }
+            } catch (e) {}
+            window.location.href = targetUrl;
+        }
+
         function openSelectedInPosition() {
-            const activeDst = isDstActiveForCoords(currentLat, currentLon);
-            const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
-            persistSimulationState();
-            saveSelectedPlaceForIndex(currentLat, currentLon, currentName, currentTz, activeDst, stdOffset + (activeDst ? 1 : 0));
-            window.location.href = buildPositionUrl(currentLat, currentLon, currentName, activeDst);
+            const btnOpen = document.getElementById('btn-open-position');
+            if (btnOpen) {
+                btnOpen.disabled = false;
+                btnOpen.style.pointerEvents = 'auto';
+            }
+
+            let latNum = Number(currentLat);
+            let lonNum = Number(currentLon);
+            if (Number.isNaN(latNum) || Number.isNaN(lonNum)) {
+                latNum = 45.0526;
+                lonNum = 9.6930;
+            }
+
+            let activeDst = false;
+            let stdOffset = 1;
+            try {
+                activeDst = isDstActiveForCoords(latNum, lonNum);
+                stdOffset = getPreciseStandardTimezone(latNum, lonNum);
+            } catch (e) {}
+
+            const placeName = (currentName && String(currentName).trim()) || `${latNum.toFixed(2)}°, ${lonNum.toFixed(2)}°`;
+            const tzName = currentTz || 'UTC';
+
+            try {
+                persistSimulationState();
+                saveSelectedPlaceForIndex(latNum, lonNum, placeName, tzName, activeDst, stdOffset + (activeDst ? 1 : 0));
+            } catch (e) {}
+
+            const url = buildPositionUrl(latNum, lonNum, placeName, activeDst);
+            navigateToPositionPage(url);
         }
 
         async function searchCity() {
@@ -2074,6 +2115,11 @@
         }
 
         function recoverFromBackNavigation() {
+            const btnOpen = document.getElementById('btn-open-position');
+            if (btnOpen) {
+                btnOpen.disabled = false;
+                btnOpen.style.pointerEvents = 'auto';
+            }
             restoreSimulationStateFromStorage();
             try {
                 const savedRaw = localStorage.getItem('sunclock_world_selected_place') || localStorage.getItem('sunclock_selected_place');
