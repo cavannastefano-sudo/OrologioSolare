@@ -618,7 +618,11 @@
 
     <script>
         function getPrimaryLocationMode() {
-            return localStorage.getItem('sunclock_primary_mode') === 'manual' ? 'manual' : 'gps';
+            try {
+                return localStorage.getItem('sunclock_primary_mode') === 'manual' ? 'manual' : 'gps';
+            } catch (e) {
+                return 'gps';
+            }
         }
 
         function getSavedPrimaryPlace() {
@@ -641,8 +645,9 @@
             e.stopPropagation();
             const menu = document.getElementById('top-dropdown-menu');
             const btn = e.currentTarget;
+            if (!menu) return;
             const isOpen = menu.classList.toggle('open');
-            btn.setAttribute('aria-expanded', String(isOpen));
+            if (btn) btn.setAttribute('aria-expanded', String(isOpen));
         }
 
         document.addEventListener('click', (e) => {
@@ -656,6 +661,8 @@
 
         let isLiveClock = true;
         let simulatedDate = new Date();
+        let geocodeAbortController = null;
+        let geocodeRequestSeq = 0;
 
         function persistSimulationState() {
             try {
@@ -840,7 +847,10 @@
             attribution: 'Map data: &copy; OpenStreetMap contributors | Map style: &copy; OpenTopoMap'
         });
 
-        const savedLayerName = localStorage.getItem('sunclock_map_layer');
+        let savedLayerName = null;
+        try {
+            savedLayerName = localStorage.getItem('sunclock_map_layer');
+        } catch (e) {}
         const initialLayer = (savedLayerName === 'Topografica') ? topo : chiara;
 
         const map = L.map('map', {
@@ -851,17 +861,22 @@
             layers: [initialLayer]
         });
 
-        window.addEventListener('resize', () => {
-            map.invalidateSize();
-            if (showSun) renderSunPositionOverlay();
-        });
+        function safeInvalidateAndSun() {
+            try {
+                map.invalidateSize({ pan: false });
+            } catch (e) {
+                try { map.invalidateSize(); } catch (e2) {}
+            }
+            if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
+                try { renderSunPositionOverlay(); } catch (e) {}
+            }
+        }
+
+        window.addEventListener('resize', safeInvalidateAndSun);
         window.addEventListener('orientationchange', () => {
-            setTimeout(() => {
-                map.invalidateSize();
-                if (showSun) renderSunPositionOverlay();
-            }, 150);
+            setTimeout(safeInvalidateAndSun, 150);
         });
-        setTimeout(() => map.invalidateSize(), 120);
+        setTimeout(safeInvalidateAndSun, 120);
 
         const baseMaps = {
             "Mappa Chiara": chiara,
@@ -874,10 +889,24 @@
         const sunGroup = L.layerGroup();
         let geojsonLayer = null;
 
-        let showGrid = localStorage.getItem('sunclock_layer_grid') === 'true';
-        let showBands = localStorage.getItem('sunclock_layer_bands') === 'true';
-        let showCountries = localStorage.getItem('sunclock_layer_countries') === 'true';
-        let showSun = localStorage.getItem('sunclock_layer_sun') === 'true';
+        function readBoolStorage(key) {
+            try {
+                return localStorage.getItem(key) === 'true';
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function writeBoolStorage(key, val) {
+            try {
+                localStorage.setItem(key, String(Boolean(val)));
+            } catch (e) {}
+        }
+
+        let showGrid = readBoolStorage('sunclock_layer_grid');
+        let showBands = readBoolStorage('sunclock_layer_bands');
+        let showCountries = readBoolStorage('sunclock_layer_countries');
+        let showSun = readBoolStorage('sunclock_layer_sun');
 
         const DEG2RAD = Math.PI / 180;
         const RAD2DEG = 180 / Math.PI;
@@ -1130,7 +1159,7 @@
 
         function renderSunPositionOverlay() {
             sunGroup.clearLayers();
-            if (!showSun) return;
+            if (!showSun || !map || !map._loaded) return;
 
             const activeDate = getActiveDate();
             const sub = getSubsolarPoint(activeDate);
@@ -1407,9 +1436,9 @@
 
         function toggleSunLayer() {
             showSun = !showSun;
-            localStorage.setItem('sunclock_layer_sun', String(showSun));
+            writeBoolStorage('sunclock_layer_sun', showSun);
             document.getElementById('btn-sun').classList.toggle('active', showSun);
-            map.invalidateSize();
+            safeInvalidateAndSun();
             if (showSun) {
                 if (!map.hasLayer(sunGroup)) {
                     sunGroup.addTo(map);
@@ -1515,9 +1544,7 @@
                     bandsGroup.addTo(map);
                 }
             })
-            .catch(() => {
-                document.getElementById('status-msg').textContent = 'Dataset Natural Earth non raggiungibile al momento; il clic sulla mappa funziona comunque.';
-            });
+            .catch(() => {});
 
         if (showBands) {
             document.getElementById('btn-bands').classList.add('active');
@@ -1527,11 +1554,11 @@
             const btnGps = document.getElementById('btn-gps');
             const statusEl = document.getElementById('status-msg');
             if (!navigator.geolocation) {
-                if (!silent) statusEl.textContent = 'Geolocalizzazione non supportata su questo dispositivo.';
+                if (!silent && statusEl) statusEl.textContent = 'Geolocalizzazione non supportata su questo dispositivo.';
                 return;
             }
             if (!silent && btnGps) btnGps.classList.add('active');
-            if (!silent) statusEl.textContent = 'Rilevamento posizione attuale...';
+            if (!silent && statusEl) statusEl.textContent = 'Rilevamento posizione attuale...';
 
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
@@ -1542,7 +1569,7 @@
                     if (btnGps) setTimeout(() => btnGps.classList.remove('active'), 800);
                 },
                 () => {
-                    if (!silent) statusEl.textContent = 'Impossibile ottenere la posizione attuale (verifica permesso GPS).';
+                    if (!silent && statusEl) statusEl.textContent = 'Impossibile ottenere la posizione attuale (verifica permesso GPS).';
                     if (btnGps) btnGps.classList.remove('active');
                 },
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -1551,7 +1578,7 @@
 
         function toggleGrid() {
             showGrid = !showGrid;
-            localStorage.setItem('sunclock_layer_grid', showGrid);
+            writeBoolStorage('sunclock_layer_grid', showGrid);
             document.getElementById('btn-grid').classList.toggle('active', showGrid);
             if (showGrid) gridGroup.addTo(map);
             else map.removeLayer(gridGroup);
@@ -1559,7 +1586,7 @@
 
         function toggleBands() {
             showBands = !showBands;
-            localStorage.setItem('sunclock_layer_bands', showBands);
+            writeBoolStorage('sunclock_layer_bands', showBands);
             document.getElementById('btn-bands').classList.toggle('active', showBands);
             if (showBands) bandsGroup.addTo(map);
             else map.removeLayer(bandsGroup);
@@ -1567,7 +1594,7 @@
 
         function toggleCountries() {
             showCountries = !showCountries;
-            localStorage.setItem('sunclock_layer_countries', showCountries);
+            writeBoolStorage('sunclock_layer_countries', showCountries);
             document.getElementById('btn-countries').classList.toggle('active', showCountries);
             if (!geojsonLayer) return;
             if (showCountries) geojsonLayer.addTo(map);
@@ -1581,9 +1608,11 @@
                 }
                 if (typeof tzlookup === 'function') {
                     const tz = tzlookup(lat, lon);
-                    if (tz) {
-                        new Intl.DateTimeFormat('it-IT', { timeZone: tz }).format(new Date());
-                        return tz;
+                    if (tz && typeof tz === 'string') {
+                        try {
+                            new Intl.DateTimeFormat('en-GB', { timeZone: tz }).format(new Date());
+                            return tz;
+                        } catch (tzErr) {}
                     }
                 }
             } catch (e) {}
@@ -1592,11 +1621,7 @@
 
         function getPreciseStandardTimezone(lat, lon) {
             if (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3) {
-                if (lon < -168.9) {
-                    return 12;
-                } else {
-                    return -9;
-                }
+                return (lon < -168.9) ? 12 : -9;
             }
 
             if (lat >= 36.9 && lat <= 42.2 && lon >= -9.5 && lon <= -6.0) return 0;
@@ -1625,15 +1650,19 @@
                         }
                     }
                 }
-            } catch (e) {
-                console.warn("Fallback su calcolo fuso geometrico", e);
-            }
+            } catch (e) {}
 
             return Math.round(lon / 15);
         }
 
         function getCurrentDstStateForCoords(lat, lon, date) {
-            const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
+            let isAuto = true;
+            let manualDst = false;
+            try {
+                isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
+                manualDst = localStorage.getItem('sunclock_dst') === 'true';
+            } catch (e) {}
+
             if (isAuto && !isNaN(lat) && !isNaN(lon)) {
                 try {
                     const tzString = safeResolveTzName(lat, lon);
@@ -1655,11 +1684,9 @@
                             }
                         }
                     }
-                } catch (e) {
-                    console.warn("Impossibile determinare l'ora legale tramite tzlookup", e);
-                }
+                } catch (e) {}
             }
-            return localStorage.getItem('sunclock_dst') === 'true';
+            return manualDst;
         }
 
         function isDstActiveForCoords(lat, lon) {
@@ -1687,7 +1714,7 @@
 
         function saveSelectedPlaceForIndex(lat, lon, name, tz, dstActive, effectiveOffset) {
             try {
-                localStorage.setItem('sunclock_world_selected_place', JSON.stringify({
+                const payload = JSON.stringify({
                     lat: lat,
                     lon: lon,
                     name: name,
@@ -1695,30 +1722,47 @@
                     dstActive: Boolean(dstActive),
                     offset: effectiveOffset,
                     updatedAt: Date.now()
-                }));
+                });
+                localStorage.setItem('sunclock_world_selected_place', payload);
+                localStorage.setItem('sunclock_selected_place', payload);
             } catch (e) {}
+        }
+
+        function formatFromOffsetMs(utcMs, offsetHours) {
+            const targetTime = new Date(utcMs + offsetHours * 3600000);
+            const dd = String(targetTime.getUTCDate()).padStart(2, '0');
+            const mm = String(targetTime.getUTCMonth() + 1).padStart(2, '0');
+            const yyyy = targetTime.getUTCFullYear();
+            const hh = String(targetTime.getUTCHours()).padStart(2, '0');
+            const mi = String(targetTime.getUTCMinutes()).padStart(2, '0');
+            const ss = String(targetTime.getUTCSeconds()).padStart(2, '0');
+            return {
+                timeStr: `${hh}:${mi}:${ss}`,
+                dateStr: `${dd}/${mm}/${yyyy}`,
+                isoDate: `${yyyy}-${mm}-${dd}`,
+                isoTime: `${hh}:${mi}:${ss}`
+            };
         }
 
         function getTimeForCoordinates(lat, lon) {
             const now = getActiveDate();
+            const utcMs = now.getTime();
 
             try {
                 const tzString = safeResolveTzName(lat, lon);
                 if (tzString && tzString !== 'UTC') {
-                    const options = {
+                    const formatter = new Intl.DateTimeFormat('en-GB', {
                         timeZone: tzString,
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
                         year: 'numeric',
                         month: '2-digit',
                         day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
                         hour12: false
-                    };
-                    const formatter = new Intl.DateTimeFormat('it-IT', options);
+                    });
                     const parts = formatter.formatToParts(now);
-
-                    let timeObj = {};
+                    const timeObj = {};
                     parts.forEach(p => { timeObj[p.type] = p.value; });
 
                     if (timeObj.day && timeObj.month && timeObj.year && timeObj.hour && timeObj.minute && timeObj.second) {
@@ -1731,27 +1775,11 @@
                         };
                     }
                 }
-            } catch (e) {
-                console.warn("Fallback fuso orario geometrico", e);
-            }
+            } catch (e) {}
 
-            const normalizedLon = ((lon + 180) % 360 + 360) % 360 - 180;
-            const hoursOffset = Math.round(normalizedLon / 15);
-            const targetTime = new Date(now.getTime() + (hoursOffset * 3600000));
-
-            const dd = String(targetTime.getUTCDate()).padStart(2, '0');
-            const mm = String(targetTime.getUTCMonth() + 1).padStart(2, '0');
-            const yyyy = targetTime.getUTCFullYear();
-            const hh = String(targetTime.getUTCHours()).padStart(2, '0');
-            const mi = String(targetTime.getUTCMinutes()).padStart(2, '0');
-            const ss = String(targetTime.getUTCSeconds()).padStart(2, '0');
-
-            return {
-                timeStr: `${hh}:${mi}:${ss}`,
-                dateStr: `${dd}/${mm}/${yyyy}`,
-                isoDate: `${yyyy}-${mm}-${dd}`,
-                isoTime: `${hh}:${mi}:${ss}`
-            };
+            const std = getPreciseStandardTimezone(lat, lon);
+            const dst = getCurrentDstStateForCoords(lat, lon, now);
+            return formatFromOffsetMs(utcMs, std + (dst ? 1 : 0));
         }
 
         const startupParams = new URLSearchParams(window.location.search);
@@ -1806,8 +1834,10 @@
             const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
             const dstActive = isDstActiveForCoords(currentLat, currentLon);
             const effectiveOffset = stdOffset + (dstActive ? 1 : 0);
-            document.getElementById('selected-offset').textContent = formatOffsetText(effectiveOffset, dstActive, stdOffset);
-            document.getElementById('selected-coords').textContent = `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}° • ${currentTz}`;
+            const offEl = document.getElementById('selected-offset');
+            const coordEl = document.getElementById('selected-coords');
+            if (offEl) offEl.textContent = formatOffsetText(effectiveOffset, dstActive, stdOffset);
+            if (coordEl) coordEl.textContent = `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}° • ${currentTz}`;
         }
 
         function updateSelectedClock() {
@@ -1824,53 +1854,78 @@
         }
 
         function buildPositionUrl(lat, lon, cityName, dstActive) {
-            const isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
+            let isAuto = true;
+            try {
+                isAuto = localStorage.getItem('sunclock_auto_dst') !== 'false';
+            } catch (e) {}
             const activeDate = getActiveDate();
             const info = getTimeForCoordinates(lat, lon);
             const simParam = isLiveClock
                 ? '&sim=false'
                 : `&ts=${activeDate.getTime()}&sim=true&date=${encodeURIComponent(info.isoDate)}&time=${encodeURIComponent(info.isoTime)}`;
-            return `posizione.html?lat=${lat}&lon=${lon}&city=${encodeURIComponent(cityName)}&auto=${isAuto}&dst=${dstActive}${simParam}`;
+            return `posizione.html?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&city=${encodeURIComponent(cityName || 'Posizione')}&auto=${isAuto}&dst=${Boolean(dstActive)}${simParam}`;
         }
 
-        function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false) {
-            if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) {
+        function handleMapClick(lat, lon, autoNavigate = false, skipReverseGeocode = false, presetName = null) {
+            const numLat = Number(lat);
+            const numLon = Number(lon);
+            if (Number.isNaN(numLat) || Number.isNaN(numLon)) {
                 return;
             }
-            currentLat = lat;
-            currentLon = lon;
+
+            currentLat = numLat;
+            currentLon = numLon;
+            currentTz = safeResolveTzName(currentLat, currentLon);
+
+            if (presetName && String(presetName).trim()) {
+                currentName = String(presetName).trim();
+            } else if (!skipReverseGeocode) {
+                currentName = `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}°`;
+            }
+
             if (marker) {
-                marker.setLatLng([lat, lon]);
-            }
-            if (showSun) {
-                renderSunPositionOverlay();
+                marker.setLatLng([currentLat, currentLon]);
             }
 
-            currentTz = safeResolveTzName(lat, lon);
-
-            const stdOffset = getPreciseStandardTimezone(lat, lon);
-            const dstActive = isDstActiveForCoords(lat, lon);
+            const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
+            const dstActive = isDstActiveForCoords(currentLat, currentLon);
             const effectiveOffset = stdOffset + (dstActive ? 1 : 0);
 
-            document.getElementById('selected-place').textContent = currentName;
+            const placeEl = document.getElementById('selected-place');
+            const statusEl = document.getElementById('status-msg');
+            if (placeEl) placeEl.textContent = currentName;
+
             refreshTimezoneAndOffsetDisplay();
-            saveSelectedPlaceForIndex(lat, lon, currentName, currentTz, dstActive, effectiveOffset);
+            saveSelectedPlaceForIndex(currentLat, currentLon, currentName, currentTz, dstActive, effectiveOffset);
             persistSimulationState();
             updateSelectedClock();
 
             if (skipReverseGeocode) {
-                document.getElementById('status-msg').textContent =
-                    getPrimaryLocationMode() === 'manual'
+                if (statusEl) {
+                    statusEl.textContent = getPrimaryLocationMode() === 'manual'
                         ? `Modalità manuale: ${currentName}`
                         : `Selezionato: ${currentName}`;
+                }
                 return;
             }
 
-            document.getElementById('status-msg').textContent = 'Rilevamento località in corso...';
+            if (statusEl) statusEl.textContent = 'Rilevamento località in corso...';
 
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&accept-language=it`)
-                .then(res => res.json())
+            if (geocodeAbortController && typeof geocodeAbortController.abort === 'function') {
+                try { geocodeAbortController.abort(); } catch (e) {}
+            }
+            geocodeAbortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const reqId = ++geocodeRequestSeq;
+
+            const fetchOpts = geocodeAbortController ? { signal: geocodeAbortController.signal } : {};
+
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(currentLat)}&lon=${encodeURIComponent(currentLon)}&zoom=10&accept-language=it`, fetchOpts)
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
                 .then(geoData => {
+                    if (reqId !== geocodeRequestSeq) return;
                     let country = '';
                     let specificLocality = '';
 
@@ -1888,25 +1943,28 @@
                     if (country && specificLocality && specificLocality.toLowerCase() !== country.toLowerCase()) {
                         fullName = `${country} - ${specificLocality}`;
                     } else {
-                        fullName = specificLocality || country || 'Posizione';
+                        fullName = specificLocality || country || `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}°`;
                     }
 
                     currentName = fullName;
-                    document.getElementById('selected-place').textContent = fullName;
-                    document.getElementById('status-msg').textContent = `Selezionato: ${fullName}`;
-                    saveSelectedPlaceForIndex(lat, lon, fullName, currentTz, dstActive, effectiveOffset);
+                    if (placeEl) placeEl.textContent = fullName;
+                    if (statusEl) statusEl.textContent = `Selezionato: ${fullName}`;
+                    saveSelectedPlaceForIndex(currentLat, currentLon, fullName, currentTz, dstActive, effectiveOffset);
 
                     if (autoNavigate) {
-                        window.location.href = buildPositionUrl(lat, lon, fullName, dstActive);
+                        window.location.href = buildPositionUrl(currentLat, currentLon, fullName, dstActive);
                     }
                 })
-                .catch(() => {
-                    currentName = 'Posizione';
-                    document.getElementById('selected-place').textContent = 'Posizione';
-                    document.getElementById('status-msg').textContent = 'Posizione rilevata (offline).';
-                    saveSelectedPlaceForIndex(lat, lon, 'Posizione', currentTz, dstActive, effectiveOffset);
+                .catch((err) => {
+                    if (err && err.name === 'AbortError') return;
+                    if (reqId !== geocodeRequestSeq) return;
+                    const fallbackName = `${currentLat.toFixed(2)}°, ${currentLon.toFixed(2)}°`;
+                    currentName = fallbackName;
+                    if (placeEl) placeEl.textContent = fallbackName;
+                    if (statusEl) statusEl.textContent = `Selezionato: ${fallbackName}`;
+                    saveSelectedPlaceForIndex(currentLat, currentLon, fallbackName, currentTz, dstActive, effectiveOffset);
                     if (autoNavigate) {
-                        window.location.href = buildPositionUrl(lat, lon, 'Posizione', dstActive);
+                        window.location.href = buildPositionUrl(currentLat, currentLon, fallbackName, dstActive);
                     }
                 });
         }
@@ -1920,19 +1978,28 @@
         }
 
         async function searchCity() {
-            const q = document.getElementById('city-input').value.trim();
+            const inputEl = document.getElementById('city-input');
+            const statusEl = document.getElementById('status-msg');
+            const q = inputEl ? inputEl.value.trim() : '';
             if (!q) return;
+            if (statusEl) statusEl.textContent = `Ricerca "${q}"...`;
             try {
                 const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=it&q=${encodeURIComponent(q)}`);
                 const list = await res.json();
                 if (Array.isArray(list) && list.length > 0) {
                     const lat = parseFloat(list[0].lat);
                     const lon = parseFloat(list[0].lon);
+                    const label = list[0].display_name ? list[0].display_name.split(',').slice(0, 2).join(' - ').trim() : q;
                     map.setView([lat, lon], 6);
-                    handleMapClick(lat, lon, false);
-                    document.getElementById('top-dropdown-menu').classList.remove('open');
+                    handleMapClick(lat, lon, false, false, label);
+                    const menu = document.getElementById('top-dropdown-menu');
+                    if (menu) menu.classList.remove('open');
+                } else if (statusEl) {
+                    statusEl.textContent = `Nessun risultato per "${q}".`;
                 }
-            } catch (e) {}
+            } catch (e) {
+                if (statusEl) statusEl.textContent = 'Errore durante la ricerca città.';
+            }
         }
 
         fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
@@ -1958,19 +2025,19 @@
                     geojsonLayer.addTo(map);
                     document.getElementById('btn-countries').classList.add('active');
                 }
-
-                document.getElementById('status-msg').textContent = "Clicca su una località per visualizzare luogo e ora.";
             })
-            .catch(() => {
-                document.getElementById('status-msg').textContent = "Errore nel caricamento confini. Clicca comunque sulla mappa.";
-            });
+            .catch(() => {});
 
         map.on('baselayerchange', function(e) {
-            localStorage.setItem('sunclock_map_layer', e.name);
+            try {
+                localStorage.setItem('sunclock_map_layer', e.name);
+            } catch (err) {}
         });
 
         map.on('click', (e) => {
-            handleMapClick(e.latlng.lat, e.latlng.lng, false);
+            if (e && e.latlng) {
+                handleMapClick(e.latlng.lat, e.latlng.lng, false);
+            }
         });
 
         const quickOffsets = [
@@ -2001,8 +2068,9 @@
             if (Number.isNaN(idx) || !quickOffsets[idx]) return;
             const item = quickOffsets[idx];
             map.setView([item.lat, item.lon], 4);
-            handleMapClick(item.lat, item.lon, false);
-            document.getElementById('top-dropdown-menu').classList.remove('open');
+            handleMapClick(item.lat, item.lon, false, false, item.label.replace(/^UTC[^\s]+\s+\(|\)$/g, ''));
+            const menu = document.getElementById('top-dropdown-menu');
+            if (menu) menu.classList.remove('open');
         }
 
         function recoverFromBackNavigation() {
@@ -2015,16 +2083,17 @@
                         currentLat = savedObj.lat;
                         currentLon = savedObj.lon;
                         if (savedObj.name) currentName = savedObj.name;
-                        if (savedObj.tz) currentTz = savedObj.tz;
+                        currentTz = safeResolveTzName(currentLat, currentLon);
                     }
                 }
             } catch (e) {}
 
-            document.getElementById('selected-place').textContent = currentName;
+            const placeEl = document.getElementById('selected-place');
+            if (placeEl) placeEl.textContent = currentName;
             if (marker) {
                 marker.setLatLng([currentLat, currentLon]);
             }
-            map.invalidateSize();
+            safeInvalidateAndSun();
             updateSelectedClock();
         }
 
@@ -2033,23 +2102,19 @@
         });
 
         window.addEventListener('focus', () => {
-            const clockEl = document.getElementById('selected-local-time');
-            if (clockEl && clockEl.textContent.includes('--/--/----')) {
-                recoverFromBackNavigation();
-            }
+            recoverFromBackNavigation();
         });
 
-        // Aggiorna subito data e ora appena parte lo script
         updateSelectedClock();
 
         if (useExplicitUrlCoords) {
             map.setView([currentLat, currentLon], 6);
-            handleMapClick(currentLat, currentLon, false, Boolean(startupParams.get('city')));
+            handleMapClick(currentLat, currentLon, false, Boolean(startupParams.get('city')), currentName);
         } else if (startupMode === 'manual' && savedHomePlace) {
             map.setView([currentLat, currentLon], 6);
-            handleMapClick(currentLat, currentLon, false, true);
+            handleMapClick(currentLat, currentLon, false, true, currentName);
         } else {
-            handleMapClick(currentLat, currentLon, false);
+            handleMapClick(currentLat, currentLon, false, false, currentName);
         }
 
         setInterval(() => {
