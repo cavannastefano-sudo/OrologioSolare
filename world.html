@@ -813,7 +813,7 @@
             }
             L.polygon(horizonCirclePts, {
                 color: '#475569',
-                weight: 2.2,
+                weight: 2,
                 opacity: 0.9,
                 fillColor: 'rgba(254, 240, 138, 0.03)',
                 fillOpacity: 0.04,
@@ -859,8 +859,7 @@
                 }).addTo(sunGroup);
             });
 
-            // Fascia stagionale tra solstizio d'estate (+23.439°) e solstizio d'inverno (-23.439°)
-            // con bordi superiore/inferiore ben marcati (quasi orizzontali all'equatore)
+            // Linee dei due solstizi (+23.439° estate e -23.439° inverno) e fascia stagionale
             const juneDecl = 23.439 * DEG2RAD;
             const decDecl = -23.439 * DEG2RAD;
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
@@ -884,21 +883,16 @@
 
                 L.polygon(bandPolygon, {
                     color: '#eab308',
-                    weight: 1.4,
-                    opacity: 0.75,
+                    weight: 1.2,
+                    opacity: 0.65,
                     fillColor: '#facc15',
-                    fillOpacity: 0.25,
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
+            }
 
+            if (juneArc.points.length > 1) {
                 L.polyline(juneArc.points, {
-                    color: '#eab308',
-                    weight: 2.2,
-                    opacity: 0.92,
-                    interactive: false
-                }).addTo(sunGroup);
-
-                L.polyline(decArc.points, {
                     color: '#eab308',
                     weight: 2.2,
                     opacity: 0.92,
@@ -906,16 +900,25 @@
                 }).addTo(sunGroup);
             }
 
-            // Arco giornaliero odierno e marcatori orari
+            if (decArc.points.length > 1) {
+                L.polyline(decArc.points, {
+                    color: '#f59e0b',
+                    weight: 2.2,
+                    opacity: 0.92,
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
+            // Arco del giorno corrente e ore (06:00 - 18:00)
             const todayDayOfYear = getDayOfYearUTC(now);
             const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
             const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
 
             if (todayArc.points.length > 1) {
                 L.polyline(todayArc.points, {
-                    color: todayArc.isMidnightSun ? '#facc15' : '#f97316',
+                    color: '#f97316',
                     weight: 2.8,
-                    opacity: 0.92,
+                    opacity: 0.95,
                     interactive: false
                 }).addTo(sunGroup);
             }
@@ -950,7 +953,7 @@
                 }).addTo(sunGroup);
             });
 
-            // Linea e pallino del sole dal centro verso la posizione attuale (o sul bordo esterno in grigio di notte)
+            // Linea e pallino del sole in questo momento
             const sunCurrentPt = projectSunToScreenCompass(
                 ptCenter,
                 radiusPx,
@@ -959,8 +962,8 @@
             );
 
             L.polyline([center, sunCurrentPt], {
-                color: sun.isUp ? '#ea580c' : '#94a3b8',
-                weight: 3.2,
+                color: sun.isUp ? '#ef4444' : '#cbd5e1',
+                weight: 3,
                 opacity: 0.95,
                 interactive: false
             }).addTo(sunGroup);
@@ -969,7 +972,7 @@
                 radius: sun.isUp ? 8.5 : 8,
                 color: '#ffffff',
                 weight: 2,
-                fillColor: sun.isUp ? '#f97316' : '#64748b',
+                fillColor: sun.isUp ? '#ef4444' : '#64748b',
                 fillOpacity: 1,
                 interactive: false
             })
