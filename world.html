@@ -377,6 +377,34 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
         }
 
+        .solar-lat-tag {
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.64rem;
+            font-weight: 800;
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+
+        .solar-lat-tag.now {
+            background: #f97316;
+            color: #ffffff;
+            border: 1px solid #fff7ed;
+        }
+
+        .solar-lat-tag.summer {
+            background: #facc15;
+            color: #1e293b;
+            border: 1px solid #854d0e;
+        }
+
+        .solar-lat-tag.winter {
+            background: #38bdf8;
+            color: #082f49;
+            border: 1px solid #0369a1;
+        }
+
         @media (max-width: 820px) {
             .app-frame {
                 padding: 18px 6px 1px 6px;
@@ -672,11 +700,9 @@
             return [ll.lat, ll.lng];
         }
 
-        // Vicino all'equatore la proiezione è più tesa/lineare in prossimità dell'orizzonte
-        function projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg, centerLat = 0) {
+        function projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg) {
             const clampedElev = Math.max(0, Math.min(90, elevationDeg));
-            const eqFactor = Math.max(0, 1 - Math.min(Math.abs(centerLat), 25) / 25);
-            const radialFraction = (1 - (clampedElev / 90)) * (1 - 0.14 * eqFactor) + 0.14 * eqFactor * Math.cos(clampedElev * DEG2RAD);
+            const radialFraction = 1 - (clampedElev / 90);
             return pointFromScreenPolar(ptCenter, radiusPx, radialFraction, azimuthDeg);
         }
 
@@ -693,7 +719,7 @@
                 for (let i = 0; i <= steps; i++) {
                     const haRad = -Math.PI + (2 * Math.PI * i) / steps;
                     const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
-                    pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg, centerLat));
+                    pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
                 }
                 return { points: pts, sunriseAz: null, sunsetAz: null, isMidnightSun: true, isPolarNight: false };
             }
@@ -708,18 +734,13 @@
                 const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
                 if (i === 0) sunriseAz = azimuthDeg;
                 if (i === steps) sunsetAz = azimuthDeg;
-                pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg, centerLat));
+                pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
             }
 
             return { points: pts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
         }
 
-        function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 16, straightNearEquator = false) {
-            if (straightNearEquator) {
-                const pStart = pointFromScreenPolar(ptCenter, radiusPx, 1, azFrom);
-                const pEnd = pointFromScreenPolar(ptCenter, radiusPx, 1, azTo);
-                return [pStart, pEnd];
-            }
+        function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 16) {
             let diff = ((azTo - azFrom + 540) % 360) - 180;
             const pts = [];
             for (let i = 1; i < steps; i++) {
@@ -800,17 +821,83 @@
             }).addTo(sunGroup);
         }
 
+        // Tre righe orizzontali sulla mappa: Sole ora, Solstizio estate (+23.44°), Solstizio inverno (-23.44°)
+        function appendHorizontalSolarLines(now) {
+            const sub = getSubsolarPoint(now);
+            const summerLat = 23.439;
+            const winterLat = -23.439;
+            const nowLat = Math.max(-85, Math.min(85, sub.lat));
+
+            const labelLon = Math.max(-150, Math.min(150, map.getCenter().lng));
+
+            // 1. Solstizio d'estate (linea orizzontale gialla/oro)
+            L.polyline([[summerLat, -180], [summerLat, 180]], {
+                color: '#facc15',
+                weight: 2,
+                opacity: 0.9,
+                dashArray: '8 5',
+                interactive: false
+            }).addTo(sunGroup);
+
+            L.marker([summerLat, labelLon], {
+                interactive: false,
+                icon: L.divIcon({
+                    className: 'solar-lat-tag summer',
+                    html: `☀️ Solstizio estate (${summerLat.toFixed(1)}°)`,
+                    iconSize: [130, 18],
+                    iconAnchor: [65, 9]
+                })
+            }).addTo(sunGroup);
+
+            // 2. Solstizio d'inverno (linea orizzontale azzurra)
+            L.polyline([[winterLat, -180], [winterLat, 180]], {
+                color: '#38bdf8',
+                weight: 2,
+                opacity: 0.9,
+                dashArray: '8 5',
+                interactive: false
+            }).addTo(sunGroup);
+
+            L.marker([winterLat, labelLon], {
+                interactive: false,
+                icon: L.divIcon({
+                    className: 'solar-lat-tag winter',
+                    html: `❄️ Solstizio inverno (${winterLat.toFixed(1)}°)`,
+                    iconSize: [132, 18],
+                    iconAnchor: [66, 9]
+                })
+            }).addTo(sunGroup);
+
+            // 3. Posizione attuale del sole in questo momento (linea orizzontale arancione continua)
+            L.polyline([[nowLat, -180], [nowLat, 180]], {
+                color: '#f97316',
+                weight: 2.6,
+                opacity: 0.96,
+                interactive: false
+            }).addTo(sunGroup);
+
+            L.marker([nowLat, labelLon], {
+                interactive: false,
+                icon: L.divIcon({
+                    className: 'solar-lat-tag now',
+                    html: `🔆 Sole ora (${nowLat.toFixed(1)}°)`,
+                    iconSize: [112, 18],
+                    iconAnchor: [56, 9]
+                })
+            }).addTo(sunGroup);
+        }
+
         function renderSunPositionOverlay() {
             sunGroup.clearLayers();
             if (!showSun) return;
 
             const now = new Date();
             appendNightTerminatorToSunLayer(now);
+            appendHorizontalSolarLines(now);
 
             const center = [currentLat, currentLon];
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, now);
-            const isNearEquator = Math.abs(currentLat) <= 15;
 
             const horizonCirclePts = [];
             for (let deg = 0; deg <= 360; deg += 4) {
@@ -875,8 +962,8 @@
                 juneArc.sunriseAz !== null && decArc.sunriseAz !== null;
 
             if (hasStandardSolsticeBand) {
-                const westHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, juneArc.sunsetAz, decArc.sunsetAz, 16, isNearEquator);
-                const eastHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, decArc.sunriseAz, juneArc.sunriseAz, 16, isNearEquator);
+                const westHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, juneArc.sunsetAz, decArc.sunsetAz, 16);
+                const eastHorizonJoin = buildScreenHorizonArc(ptCenter, radiusPx, decArc.sunriseAz, juneArc.sunriseAz, 16);
 
                 const bandPolygon = [
                     ...juneArc.points,
@@ -965,15 +1052,6 @@
                             opacity: 0.85,
                             interactive: false
                         }).addTo(sunGroup);
-
-                        if (isNearEquator) {
-                            L.polyline([sunriseEdge, sunsetEdge], {
-                                color: '#facc15',
-                                weight: 2,
-                                opacity: 0.85,
-                                interactive: false
-                            }).addTo(sunGroup);
-                        }
                     }
                 }
             }
@@ -986,7 +1064,7 @@
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, todayDayOfYear);
                 if (!hPos.isUp) return;
 
-                const ptOnCurve = projectSunToScreenCompass(ptCenter, radiusPx, hPos.azimuthDeg, hPos.elevationDeg, currentLat);
+                const ptOnCurve = projectSunToScreenCompass(ptCenter, radiusPx, hPos.azimuthDeg, hPos.elevationDeg);
 
                 L.circleMarker(ptOnCurve, {
                     radius: 3.5,
@@ -1012,8 +1090,7 @@
                 ptCenter,
                 radiusPx,
                 sun.azimuthDeg,
-                sun.elevationDeg,
-                currentLat
+                sun.elevationDeg
             );
 
             L.polyline([center, sunCurrentPt], {
