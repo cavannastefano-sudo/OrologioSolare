@@ -120,7 +120,7 @@
             top: calc(100% + 6px);
             right: 0;
             z-index: 1500;
-            width: min(310px, calc(100vw - 16px));
+            width: min(320px, calc(100vw - 16px));
             background: var(--bg-card);
             border: 1px solid var(--border-subtle);
             border-radius: 12px;
@@ -186,6 +186,54 @@
             padding: 0 8px;
             font-size: 0.8rem;
             font-weight: 600;
+        }
+
+        .menu-pole-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+            transition: opacity 0.15s ease;
+        }
+
+        .menu-pole-box.disabled {
+            opacity: 0.48;
+        }
+
+        .menu-pole-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .menu-pole-hint {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            line-height: 1.25;
+        }
+
+        .shadow-slider {
+            width: 100%;
+            accent-color: var(--accent-red);
+            cursor: pointer;
+            height: 18px;
+        }
+
+        .shadow-slider:disabled {
+            cursor: not-allowed;
+        }
+
+        .shadow-len-readout {
+            color: var(--accent-gold);
+            font-weight: 700;
+            white-space: nowrap;
+            font-size: 0.73rem;
         }
 
         .menu-divider {
@@ -308,43 +356,6 @@
             margin-top: 2px;
             word-break: break-word;
             line-height: 1.25;
-        }
-
-        .shadow-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-top: 4px;
-            padding: 4px 8px;
-            background: var(--bg-input);
-            border: 1px solid var(--border-subtle);
-            border-radius: 8px;
-            font-size: 0.74rem;
-        }
-
-        .shadow-bar-label {
-            color: var(--text-muted);
-            white-space: nowrap;
-            font-weight: 600;
-        }
-
-        .shadow-bar-label strong {
-            color: var(--text-main);
-        }
-
-        .shadow-slider {
-            flex: 1 1 auto;
-            min-width: 70px;
-            accent-color: var(--accent-red);
-            cursor: pointer;
-            height: 16px;
-        }
-
-        .shadow-len-readout {
-            color: var(--accent-gold);
-            font-weight: 700;
-            white-space: nowrap;
         }
 
         .clock-row {
@@ -606,7 +617,7 @@
                 <span class="brand-name">SunClock24</span>
             </div>
 
-            <button type="button" class="menu-toggle-btn" onclick="toggleTopMenu(event)" aria-expanded="false" aria-controls="top-dropdown-menu" title="Menu">
+            <button type="button" class="menu-toggle-btn" onclick="toggleTopMenu(event)" aria-expanded="false" aria-controls="top-dropdown-menu" title="Menu e Impostazioni">
                 <i class="fa-solid fa-bars"></i>
             </button>
 
@@ -621,6 +632,15 @@
                     <select id="utc-select" class="utc-select" onchange="selectQuickOffset(this.value)">
                         <option value="">Seleziona un fuso UTC...</option>
                     </select>
+                </div>
+
+                <div id="menu-pole-box" class="menu-pole-box disabled">
+                    <div class="menu-pole-header">
+                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">10.0m</strong></label>
+                        <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
+                    </div>
+                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="50" step="0.5" value="10" disabled oninput="onPoleHeightChange(this.value)" />
+                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
                 </div>
 
                 <div class="menu-divider"></div>
@@ -650,12 +670,6 @@
             <div class="place-info">
                 <div id="selected-place" class="selected-title">Italia - Piacenza</div>
                 <div id="selected-coords" class="selected-meta">45.05°, 9.69° • Europe/Rome</div>
-
-                <div class="shadow-bar">
-                    <span class="shadow-bar-label">Paletto: <strong id="pole-height-val">10.0m</strong></span>
-                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="50" step="0.5" value="10" oninput="onPoleHeightChange(this.value)" />
-                    <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
-                </div>
 
                 <div class="clock-row">
                     <div id="selected-local-time" class="selected-clock">📅 --/--/---- ⏰ --:--:--</div>
@@ -765,6 +779,9 @@
             if (!menu) return;
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
+            if (isOpen && typeof syncPoleControlsState === 'function') {
+                syncPoleControlsState();
+            }
         }
 
         document.addEventListener('click', (e) => {
@@ -786,19 +803,38 @@
             ? savedPoleHeight
             : 10.0;
 
-        function syncPoleHeightUi() {
+        function syncPoleControlsState() {
+            const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
+            const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
             const valEl = document.getElementById('pole-height-val');
-            if (slider) slider.value = String(poleHeightMeters);
+            const hintEl = document.getElementById('menu-pole-hint');
+
             if (valEl) valEl.textContent = `${poleHeightMeters.toFixed(1)}m`;
+            if (slider) {
+                slider.value = String(poleHeightMeters);
+                slider.disabled = !sunActive;
+            }
+            if (box) {
+                box.classList.toggle('disabled', !sunActive);
+            }
+            if (hintEl) {
+                hintEl.innerHTML = sunActive
+                    ? 'Regola l\'altezza del pilastro centrale per calcolare la lunghezza dell\'ombra.'
+                    : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
+            }
         }
 
         function onPoleHeightChange(val) {
+            if (typeof showSun === 'undefined' || !showSun) {
+                syncPoleControlsState();
+                return;
+            }
             const num = parseFloat(val);
             if (Number.isNaN(num) || num <= 0) return;
             poleHeightMeters = num;
             safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
-            syncPoleHeightUi();
+            syncPoleControlsState();
             renderPoleAndShadowStick();
         }
 
@@ -994,6 +1030,15 @@
             layers: [initialLayer]
         });
 
+        // Linea dell'equatore (0°) su tutta la mappa
+        L.polyline([[0, -180], [0, 180]], {
+            color: '#facc15',
+            weight: 2.2,
+            opacity: 0.9,
+            dashArray: '8 5',
+            interactive: false
+        }).addTo(map);
+
         function safeInvalidateAndSun() {
             try {
                 map.invalidateSize({ pan: false });
@@ -1002,6 +1047,9 @@
             }
             if (typeof renderPoleAndShadowStick === 'function') {
                 try { renderPoleAndShadowStick(); } catch (e) {}
+            }
+            if (typeof renderMoonPositionMarker === 'function') {
+                try { renderMoonPositionMarker(); } catch (e) {}
             }
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 try { renderSunPositionOverlay(); } catch (e) {}
@@ -1104,10 +1152,86 @@
             return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
         }
 
-        // --- PALETTO CENTRALE + ASTA OMBRA SCURA IN DIREZIONE OPPOSTA AL SOLE ---
+        // --- POSIZIONE SUBLUNARE (LUNA SULLA MAPPA) ---
+        let moonMarker = null;
+
+        function getSublunarPoint(date) {
+            const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
+            const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
+            const M = ((134.963 + 13.064993 * daysSinceJ2000) % 360 + 360) % 360;
+            const F = ((93.272 + 13.229350 * daysSinceJ2000) % 360 + 360) % 360;
+
+            const lonEclRad = (
+                L +
+                6.289 * Math.sin(M * DEG2RAD) -
+                1.274 * Math.sin((2 * L - M) * DEG2RAD) +
+                0.658 * Math.sin(2 * L * DEG2RAD)
+            ) * DEG2RAD;
+            const latEclRad = 5.128 * Math.sin(F * DEG2RAD) * DEG2RAD;
+            const obliquityRad = 23.439 * DEG2RAD;
+
+            const sinDec = Math.sin(latEclRad) * Math.cos(obliquityRad) +
+                Math.cos(latEclRad) * Math.sin(obliquityRad) * Math.sin(lonEclRad);
+            const decRad = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+
+            const y = Math.sin(lonEclRad) * Math.cos(obliquityRad) - Math.tan(latEclRad) * Math.sin(obliquityRad);
+            const x = Math.cos(lonEclRad);
+            const raDeg = ((Math.atan2(y, x) * RAD2DEG) % 360 + 360) % 360;
+
+            const gmstDeg = ((280.46061837 + 360.98564736629 * daysSinceJ2000) % 360 + 360) % 360;
+            let moonLon = ((raDeg - gmstDeg + 540) % 360) - 180;
+            const moonLat = Math.max(-84.5, Math.min(84.5, decRad * RAD2DEG));
+
+            return { lat: moonLat, lon: moonLon };
+        }
+
+        function renderMoonPositionMarker() {
+            if (!map || !map._loaded) return;
+            const activeDate = getActiveDate();
+            const subMoon = getSublunarPoint(activeDate);
+            const ll = [subMoon.lat, subMoon.lon];
+
+            if (!moonMarker) {
+                moonMarker = L.circleMarker(ll, {
+                    radius: 8,
+                    color: '#0f172a',
+                    weight: 2,
+                    fillColor: '#f8fafc',
+                    fillOpacity: 0.96,
+                    interactive: true
+                })
+                    .bindTooltip(
+                        `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                        { direction: 'top' }
+                    )
+                    .addTo(map);
+            } else {
+                moonMarker.setLatLng(ll);
+                moonMarker.setTooltipContent(`🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`);
+            }
+        }
+
+        // --- PILASTRO CENTRALE + ASTA OMBRA SCURA (SOLO QUANDO IL TASTO SOLE È ATTIVO) ---
         let centerPoleMarker = null;
         let shadowStickLine = null;
         let shadowTipMarker = null;
+
+        function clearPoleAndShadowLayers() {
+            if (centerPoleMarker && map.hasLayer(centerPoleMarker)) {
+                map.removeLayer(centerPoleMarker);
+            }
+            centerPoleMarker = null;
+
+            if (shadowStickLine && map.hasLayer(shadowStickLine)) {
+                map.removeLayer(shadowStickLine);
+            }
+            shadowStickLine = null;
+
+            if (shadowTipMarker && map.hasLayer(shadowTipMarker)) {
+                map.removeLayer(shadowTipMarker);
+            }
+            shadowTipMarker = null;
+        }
 
         function offsetLatLonByMeters(lat, lon, northMeters, eastMeters) {
             const dLat = northMeters / 111320;
@@ -1116,10 +1240,18 @@
         }
 
         function renderPoleAndShadowStick() {
-            if (!map || !map._loaded) return;
-            if (typeof currentLat !== 'number' || typeof currentLon !== 'number' || Number.isNaN(currentLat) || Number.isNaN(currentLon)) return;
-
+            syncPoleControlsState();
             const readoutEl = document.getElementById('shadow-length-readout');
+
+            if (!showSun || !map || !map._loaded) {
+                clearPoleAndShadowLayers();
+                if (readoutEl) readoutEl.textContent = 'Ombra: --';
+                return;
+            }
+
+            if (typeof currentLat !== 'number' || typeof currentLon !== 'number' || Number.isNaN(currentLat) || Number.isNaN(currentLon)) {
+                return;
+            }
 
             const poleIcon = L.divIcon({
                 className: 'center-pole-icon',
@@ -1143,19 +1275,18 @@
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
 
             if (!sun || sun.elevationDeg <= 0.5) {
-                if (shadowStickLine) {
+                if (shadowStickLine && map.hasLayer(shadowStickLine)) {
                     map.removeLayer(shadowStickLine);
-                    shadowStickLine = null;
                 }
-                if (shadowTipMarker) {
+                shadowStickLine = null;
+                if (shadowTipMarker && map.hasLayer(shadowTipMarker)) {
                     map.removeLayer(shadowTipMarker);
-                    shadowTipMarker = null;
                 }
+                shadowTipMarker = null;
                 if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
                 return;
             }
 
-            // Lunghezza fisica dell'ombra in metri: h / tan(elevazione)
             const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
             const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
 
@@ -1165,12 +1296,10 @@
                     : `Ombra: ${realShadowMeters.toFixed(1)} m`;
             }
 
-            // Direzione opposta al sole (0 = Nord, 90 = Est, 180 = Sud, 270 = Ovest)
             const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
-
-            // Su scala urbana/locale (zoom >= 13) usiamo i metri reali; a zoom più lontano manteniamo un'asta ben visibile sullo schermo
             const currentZoom = map.getZoom();
             let tipLatLng;
+
             if (currentZoom >= 13) {
                 const clampedMeters = Math.min(realShadowMeters, 2500);
                 const northM = clampedMeters * Math.cos(shadowBearingRad);
@@ -1674,6 +1803,7 @@
             showSun = !showSun;
             safeSetStorage('sunclock_layer_sun', String(showSun));
             document.getElementById('btn-sun').classList.toggle('active', showSun);
+            syncPoleControlsState();
             safeInvalidateAndSun();
             if (showSun) {
                 if (!map.hasLayer(sunGroup)) {
@@ -1688,6 +1818,7 @@
 
         map.on('zoomend moveend', () => {
             try { renderPoleAndShadowStick(); } catch (e) {}
+            try { renderMoonPositionMarker(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -1720,9 +1851,10 @@
             }).addTo(gridGroup);
         }
         for (let lat = -75; lat <= 75; lat += 15) {
+            if (lat === 0) continue;
             L.polyline([[lat, -180], [lat, 180]], {
-                color: lat === 0 ? '#facc15' : '#94a3b8',
-                weight: lat === 0 ? 1.5 : 0.9,
+                color: '#94a3b8',
+                weight: 0.9,
                 opacity: 0.45
             }).addTo(gridGroup);
         }
@@ -2074,7 +2206,7 @@
 
         currentTz = safeResolveTzName(currentLat, currentLon);
         document.getElementById('selected-place').textContent = currentName;
-        syncPoleHeightUi();
+        syncPoleControlsState();
 
         const marker = L.circleMarker([currentLat, currentLon], {
             radius: 7,
@@ -2104,6 +2236,7 @@
                 syncClockVisualState();
                 refreshTimezoneAndOffsetDisplay();
                 renderPoleAndShadowStick();
+                renderMoonPositionMarker();
                 if (showSun) {
                     renderSunPositionOverlay();
                 }
@@ -2388,6 +2521,7 @@
 
         setTimeout(() => {
             try { renderPoleAndShadowStick(); } catch (e) {}
+            try { renderMoonPositionMarker(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
