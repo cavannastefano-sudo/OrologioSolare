@@ -296,6 +296,28 @@
             height: 100%;
         }
 
+        .night-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 900;
+            background: rgba(10, 15, 28, 0.88);
+            color: #93c5fd;
+            border: 1px solid rgba(147, 197, 253, 0.45);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            pointer-events: none;
+            display: none;
+        }
+
+        .night-badge.visible {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
         .under-map-toolbar {
             width: 100%;
             background: var(--bg-card);
@@ -671,6 +693,7 @@
         </header>
 
         <main class="map-stage">
+            <div id="night-badge" class="night-badge">🌙 Notte</div>
             <div id="map"></div>
         </main>
 
@@ -1172,6 +1195,19 @@
             return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
         }
 
+        function updateNightIndicator(lat, lon, activeDate) {
+            const sun = computeSolarPosition(lat, lon, activeDate);
+            const isNight = !sun || sun.elevationDeg <= 0;
+            const badge = document.getElementById('night-badge');
+            if (badge) {
+                badge.classList.toggle('visible', isNight);
+            }
+            const coordEl = document.getElementById('selected-coords');
+            if (coordEl) {
+                coordEl.textContent = `${Number(lat).toFixed(2)}°, ${Number(lon).toFixed(2)}° • ${currentTz}${isNight ? ' • 🌙 Notte' : ' • ☀️ Giorno'}`;
+            }
+        }
+
         function computeSolsticeShadowMeters(lat, lon, activeDate, isSummer) {
             const utcHours = activeDate.getUTCHours() + activeDate.getUTCMinutes() / 60 + activeDate.getUTCSeconds() / 3600;
             const solsticeDayOfYear = isSummer ? 172 : 355;
@@ -1329,9 +1365,8 @@
                 const eastM = clampedMeters * Math.sin(shadowBearingRad);
                 tipLatLng = offsetLatLonByMeters(currentLat, currentLon, northM, eastM);
             } else {
-                // Scala lineare proporzionale ai metri reali per far risaltare chiaramente estate vs inverno anche a zoom globale/medio
                 const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
-                const proportionalPx = Math.max(12, Math.min(160, 12 + realShadowMeters * 1.15));
+                const proportionalPx = Math.max(12, Math.min(110, 12 + realShadowMeters * 0.55));
                 const dx = proportionalPx * Math.sin(shadowBearingRad);
                 const dy = -proportionalPx * Math.cos(shadowBearingRad);
                 const tipPxPt = L.point(ptCenter.x + dx, ptCenter.y + dy);
@@ -2246,9 +2281,8 @@
             const dstActive = isDstActiveForCoords(currentLat, currentLon);
             const effectiveOffset = stdOffset + (dstActive ? 1 : 0);
             const offEl = document.getElementById('selected-offset');
-            const coordEl = document.getElementById('selected-coords');
             if (offEl) offEl.textContent = formatOffsetText(effectiveOffset, dstActive, stdOffset);
-            if (coordEl) coordEl.textContent = `${Number(currentLat).toFixed(2)}°, ${Number(currentLon).toFixed(2)}° • ${currentTz}`;
+            updateNightIndicator(currentLat, currentLon, getActiveDate());
         }
 
         function updateSelectedClock() {
