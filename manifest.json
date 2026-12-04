@@ -1,6 +1,6 @@
 {
   "name": "SunClock24-Map",
-  "short_name": "Sunclock",
+  "short_name": "Sunclock-Map",
   "start_url": "./world.html",
   "scope": "./",
   "display": "standalone",
