@@ -1312,6 +1312,12 @@
             return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
         }
 
+        function projectMoonContinuousToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg) {
+            const clampedElev = Math.max(-35, Math.min(90, elevationDeg));
+            const radialFraction = Math.max(0.05, Math.min(1.08, 1 - (clampedElev / 90)));
+            return pointFromScreenPolar(ptCenter, radiusPx, radialFraction, azimuthDeg);
+        }
+
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
 
@@ -1336,20 +1342,21 @@
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
             const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
+            // 720 campioni su 24 ore (+/- 12h, un punto ogni 2 minuti) con proiezione continua senza tagli
             const baseMs = activeDate.getTime();
             const arcCoords = [];
-            const steps = 120;
+            const steps = 720;
             for (let i = 0; i <= steps; i++) {
                 const offsetHours = -12 + (24 * i) / steps;
                 const p = computeLunarPositionAtDate(currentLat, currentLon, new Date(baseMs + offsetHours * 3600000));
-                arcCoords.push(projectSunToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
+                arcCoords.push(projectMoonContinuousToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
             }
 
             if (arcCoords.length > 1) {
                 L.polyline(arcCoords, {
                     color: '#fde68a',
-                    weight: 2.2,
-                    opacity: 0.9,
+                    weight: 2.4,
+                    opacity: 0.94,
                     lineCap: 'round',
                     lineJoin: 'round',
                     interactive: false
