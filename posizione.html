@@ -149,17 +149,17 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Segnali visivi quando data/ora sono simulate */
+        /* Segnali visivi allineati alla pagina principale quando data/ora sono simulate */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
             border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(127, 29, 29, 0.45) !important;
+            background: rgba(0, 0, 0, 0.35) !important;
             text-shadow: none !important;
         }
 
         .header-box.is-simulated {
             border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(127, 29, 29, 0.45) !important;
+            background: rgba(0, 0, 0, 0.35) !important;
         }
 
         #date-display-btn.is-simulated {
@@ -176,7 +176,7 @@
         }
 
         #strip-clock-readout {
-            background: rgba(15, 23, 42, 0.9);
+            background: rgba(0, 0, 0, 0.35);
             color: #39ff14;
             border: 1px solid rgba(148, 163, 184, 0.4);
             border-radius: 6px;
@@ -192,14 +192,14 @@
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         #strip-clock-readout:hover {
-            background: #1e293b;
+            background: rgba(0, 0, 0, 0.5);
             border-color: rgba(57, 255, 20, 0.55);
         }
 
         #strip-clock-readout.is-simulated {
             color: #ff4d4d !important;
             border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(127, 29, 29, 0.55) !important;
+            background: rgba(0, 0, 0, 0.35) !important;
         }
 
         .strip-today-date-badge {
@@ -230,18 +230,31 @@
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 2px 6px;
-            border-radius: 5px;
-            background: rgba(153, 27, 27, 0.65);
-            border: 1px solid #f87171;
-            color: #fecaca;
-            font-size: 0.62rem;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #2b2d31;
+            border: 1px solid #52525b;
+            color: #f8fafc;
+            font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.2px;
             line-height: 1.1;
             white-space: nowrap;
             flex: 0 1 auto;
             min-width: 0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+            text-shadow: none !important;
+            -webkit-text-stroke: 0px transparent !important;
+        }
+        .sim-inline-badge::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ef4444;
+            box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+            flex-shrink: 0;
         }
         .sim-inline-badge.visible {
             display: inline-flex;
@@ -882,7 +895,7 @@
 
     <div class="top-action-bar">
         <a href="index.html" class="home-btn">🏠 Home</a>
-        <span id="sim-inline-badge" class="sim-inline-badge" title="Simulazione data e ora attiva">⏱️ Sim. attiva</span>
+        <span id="sim-inline-badge" class="sim-inline-badge" title="Simulazione data e ora attiva">Sim. attiva</span>
         <label class="dst-container" id="manual-dst-box">
             <input type="checkbox" id="chk-dst" onchange="toggleDST()" style="width: 16px; height: 16px; cursor: pointer;">
             <span>☀️ Ora Legale (+1h)</span>
@@ -1511,7 +1524,7 @@
             }
         }
 
-        function applyNowOrTodayAction(syncStrip = false) {
+        function exitSimulationToLive(syncStrip = false) {
             if (syncStrip) {
                 isProgrammaticScroll = true;
                 clearTimeout(scrollEndTimer);
@@ -1557,8 +1570,28 @@
             }
         }
 
+        function applyNowOrTodayAction(syncStrip = false) {
+            exitSimulationToLive(syncStrip);
+        }
+
         function goToTodayOnStrip() {
-            applyNowOrTodayAction(true);
+            const nowEff = getEffectiveDate();
+            const isAlreadyToday =
+                selectedDate.getUTCFullYear() === nowEff.getUTCFullYear() &&
+                selectedDate.getUTCMonth() === nowEff.getUTCMonth() &&
+                selectedDate.getUTCDate() === nowEff.getUTCDate();
+
+            if (isCustomTime) {
+                exitSimulationToLive(true);
+                return;
+            }
+
+            if (isAlreadyToday) {
+                exitSimulationToLive(true);
+                return;
+            }
+
+            applyStripDateChange(nowEff.getUTCFullYear(), nowEff.getUTCMonth(), nowEff.getUTCDate(), true);
         }
 
         function onYearSelectChanged(val) {
