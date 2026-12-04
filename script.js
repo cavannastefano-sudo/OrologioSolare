@@ -74,7 +74,46 @@ if (urlParams.has('dst')) {
     localStorage.setItem('sunclock_dst', urlParams.get('dst'));
 }
 
-// --- SINCRONIZZAZIONE STATO E COLORI POSIZIONE SIMULATA (BADGE + BORDO OROLOGIO + TASTO ADESSO) ---
+// --- CONTROLLO USCITA AUTOMATICA DA SIMULAZIONE QUANDO SI ARRIVA SU OGGI ---
+function isSameCalendarDayAsRealToday(d) {
+    if (!(d instanceof Date) || Number.isNaN(d.getTime())) return false;
+    const realToday = getEffectiveDate();
+    return (
+        d.getUTCFullYear() === realToday.getUTCFullYear() &&
+        d.getUTCMonth() === realToday.getUTCMonth() &&
+        d.getUTCDate() === realToday.getUTCDate()
+    );
+}
+
+function exitSimulationIfDateIsToday(candidateDate = selectedDate, smoothScroll = false) {
+    if (!isCustomTime) return false;
+    if (!isSameCalendarDayAsRealToday(candidateDate)) return false;
+
+    isCustomTime = false;
+    customTimeOffsetMs = 0;
+    dstOverrideState = null;
+    lastUpdateMs = performance.now();
+    selectedDate = getEffectiveDate();
+
+    syncManualDstCheckbox(getCurrentDstState());
+    updateInputsVal();
+    syncSimulationVisualState();
+
+    if (isTimezoneOnlyMode) {
+        applyTimezonePreset();
+    } else {
+        updateSunClock(cachedLat, cachedLon);
+    }
+
+    if (isStripOpen) {
+        ensureYearStripBuilt(selectedDate.getUTCFullYear());
+        syncStripToSelectedDate(smoothScroll);
+    }
+    adaptBottomPanelHeight(true);
+    return true;
+}
+
+// --- SINCRONIZZAZIONE STATO E COLORI POSIZIONE SIMULATA (BADGE + BORDO OROLOGIO + DATA/ORA + TASTO ADESSO) ---
 function syncSimulationVisualState() {
     const simulated = Boolean(isCustomTime);
     try {
@@ -109,11 +148,24 @@ function syncSimulationVisualState() {
             canvasEl.style.borderRadius = '50%';
             canvasEl.style.boxShadow = '0 0 0 3px #ff3b4e, 0 0 20px rgba(255, 59, 78, 0.75)';
         }
-        if (clockEl) clockEl.style.color = '#ff4d5e';
-        if (dateBtn) dateBtn.style.color = '#ff4d5e';
+        if (clockEl) {
+            clockEl.style.color = '#ff4d5e';
+            clockEl.style.border = '2px solid #ff3b4e';
+            clockEl.style.backgroundColor = 'rgba(20, 6, 10, 0.55)';
+            clockEl.style.boxShadow = '0 0 10px rgba(255, 59, 78, 0.45)';
+        }
+        if (dateBtn) {
+            dateBtn.style.color = '#ff4d5e';
+            dateBtn.style.border = '2px solid #ff3b4e';
+            dateBtn.style.borderRadius = '5px';
+            dateBtn.style.backgroundColor = 'rgba(20, 6, 10, 0.55)';
+            dateBtn.style.boxShadow = '0 0 10px rgba(255, 59, 78, 0.45)';
+        }
         if (stripClockEl) {
             stripClockEl.style.color = '#ff4d5e';
-            stripClockEl.style.borderColor = '#ff3b4e';
+            stripClockEl.style.border = '2px solid #ff3b4e';
+            stripClockEl.style.backgroundColor = 'rgba(20, 6, 10, 0.75)';
+            stripClockEl.style.boxShadow = '0 0 8px rgba(255, 59, 78, 0.4)';
         }
         if (nowBtn) {
             nowBtn.style.color = '#090d16';
@@ -133,11 +185,24 @@ function syncSimulationVisualState() {
             canvasEl.style.borderRadius = '';
             canvasEl.style.boxShadow = '';
         }
-        if (clockEl) clockEl.style.color = '#39ff14';
-        if (dateBtn) dateBtn.style.color = '#39ff14';
+        if (clockEl) {
+            clockEl.style.color = '#39ff14';
+            clockEl.style.border = '';
+            clockEl.style.backgroundColor = '';
+            clockEl.style.boxShadow = '';
+        }
+        if (dateBtn) {
+            dateBtn.style.color = '#39ff14';
+            dateBtn.style.border = '';
+            dateBtn.style.borderRadius = '';
+            dateBtn.style.backgroundColor = '';
+            dateBtn.style.boxShadow = '';
+        }
         if (stripClockEl) {
             stripClockEl.style.color = '#39ff14';
-            stripClockEl.style.borderColor = '#38bdf8';
+            stripClockEl.style.border = '1px solid #38bdf8';
+            stripClockEl.style.backgroundColor = '#0f172a';
+            stripClockEl.style.boxShadow = '';
         }
         if (nowBtn) {
             nowBtn.style.color = '#39ff14';
@@ -1929,6 +1994,11 @@ function syncStripToSelectedDate(smooth = false) {
 function commitDateFromStrip(y, m, d, heavy = false) {
     dstOverrideState = null;
     selectedDate.setUTCFullYear(y, m, d);
+
+    if (exitSimulationIfDateIsToday(selectedDate, false)) {
+        return;
+    }
+
     isCustomTime = true;
     lastUpdateMs = performance.now();
     syncMonthSelectorValue(m);
@@ -1962,6 +2032,13 @@ function commitDateFromStrip(y, m, d, heavy = false) {
 }
 
 function applyStripDateChange(y, m, d, smoothScroll = false) {
+    const candidate = new Date(selectedDate.getTime());
+    candidate.setUTCFullYear(y, m, d);
+
+    if (exitSimulationIfDateIsToday(candidate, smoothScroll)) {
+        return;
+    }
+
     commitDateFromStrip(y, m, d, true);
     if (isStripOpen) {
         ensureYearStripBuilt(y);
@@ -2002,9 +2079,16 @@ if (stripViewportEl) {
                 const m = parseInt(closestTick.dataset.month, 10);
                 syncMonthSelectorValue(m);
 
+                const y = parseInt(closestTick.dataset.year, 10);
+                const d = parseInt(closestTick.dataset.day, 10);
+                const tickDate = new Date(Date.UTC(y, m, d, 12, 0, 0));
+
+                if (isCustomTime && isSameCalendarDayAsRealToday(tickDate)) {
+                    exitSimulationIfDateIsToday(tickDate, false);
+                    return;
+                }
+
                 if (closestTick.dataset.dayKey !== getDayKey(selectedDate)) {
-                    const y = parseInt(closestTick.dataset.year, 10);
-                    const d = parseInt(closestTick.dataset.day, 10);
                     commitDateFromStrip(y, m, d, false);
                 }
             }
