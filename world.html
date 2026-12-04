@@ -12,7 +12,13 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
-    <script src="https://unpkg.com/suncalc@1.9.0/suncalc.js"></script>
+    <script type="module">
+        import * as SunCalc3 from 'https://esm.sh/suncalc3@1.5.1';
+        window.SunCalc3 = SunCalc3;
+        if (typeof window.onSunCalc3Ready === 'function') {
+            window.onSunCalc3Ready();
+        }
+    </script>
 
     <style>
         :root {
@@ -1261,7 +1267,7 @@
             return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
         }
 
-        // --- COORDINATE LUNARI E POSIZIONE SULLA BUSSOLA (SOLO SUNCALC) ---
+        // --- COORDINATE LUNARI E POSIZIONE SULLA BUSSOLA ---
         function getSublunarPoint(date) {
             const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
             const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
@@ -1293,10 +1299,10 @@
         }
 
         function computeLunarPositionAtDate(lat, lon, date) {
-            const sc = window.SunCalc;
-            if (sc && typeof sc.getMoonPosition === 'function') {
+            const sc3 = window.SunCalc3;
+            if (sc3 && typeof sc3.getMoonPosition === 'function') {
                 try {
-                    const moon = sc.getMoonPosition(date, lat, lon);
+                    const moon = sc3.getMoonPosition(date, lat, lon);
                     if (moon && typeof moon.azimuth === 'number' && typeof moon.altitude === 'number') {
                         const azimuthDeg = ((180 + moon.azimuth * RAD2DEG) % 360 + 360) % 360;
                         const elevationDeg = moon.altitude * RAD2DEG;
@@ -1312,11 +1318,11 @@
             return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
         }
 
-        function projectMoonContinuousToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg) {
-            const clampedElev = Math.max(-35, Math.min(90, elevationDeg));
-            const radialFraction = Math.max(0.05, Math.min(1.08, 1 - (clampedElev / 90)));
-            return pointFromScreenPolar(ptCenter, radiusPx, radialFraction, azimuthDeg);
-        }
+        window.onSunCalc3Ready = function () {
+            if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
+                renderSunPositionOverlay();
+            }
+        };
 
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
@@ -1341,27 +1347,6 @@
 
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
             const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
-
-            // 720 campioni su 24 ore (+/- 12h, un punto ogni 2 minuti) con proiezione continua senza tagli
-            const baseMs = activeDate.getTime();
-            const arcCoords = [];
-            const steps = 720;
-            for (let i = 0; i <= steps; i++) {
-                const offsetHours = -12 + (24 * i) / steps;
-                const p = computeLunarPositionAtDate(currentLat, currentLon, new Date(baseMs + offsetHours * 3600000));
-                arcCoords.push(projectMoonContinuousToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
-            }
-
-            if (arcCoords.length > 1) {
-                L.polyline(arcCoords, {
-                    color: '#fde68a',
-                    weight: 2.4,
-                    opacity: 0.94,
-                    lineCap: 'round',
-                    lineJoin: 'round',
-                    interactive: false
-                }).addTo(sunGroup);
-            }
 
             L.polyline([center, moonPt], {
                 color: '#fde68a',
