@@ -1292,18 +1292,8 @@
             return { lat: moonLat, lon: moonLon, decRad, raDeg, gmstDeg };
         }
 
-        function computeLunarPositionForUtcHours(lat, lon, utcHours, dayOfYear) {
-            const year = getActiveDate().getUTCFullYear();
-            const d = new Date(Date.UTC(year, 0, 1) + (dayOfYear - 1) * 86400000 + utcHours * 3600000);
-            const sub = getSublunarPoint(d);
-            const localSiderealDeg = ((sub.gmstDeg + lon) % 360 + 360) % 360;
-            const haDeg = ((localSiderealDeg - sub.raDeg + 540) % 360) - 180;
-            const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
-            return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
-        }
-
-        function computeLunarPosition(lat, lon, activeDate) {
-            const sub = getSublunarPoint(activeDate);
+        function computeLunarPositionAtDate(lat, lon, date) {
+            const sub = getSublunarPoint(date);
             const localSiderealDeg = ((sub.gmstDeg + lon) % 360 + 360) % 360;
             const haDeg = ((localSiderealDeg - sub.raDeg + 540) % 360) - 180;
             const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
@@ -1363,42 +1353,58 @@
         function appendMoonCompassAndBandToSunLayer(center, ptCenter, radiusPx, activeDate) {
             if (!showMoonCompassAndBand) return;
 
-            const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
-            const subMoon = getSublunarPoint(activeDate);
-            const todayDayOfYear = getDayOfYearUTC(activeDate);
+            const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
+            const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
-            // Fascia luminosa di giorno lunare (campionamento su 24h per trovare l'arco sopra l'orizzonte)
-            const upPoints = [];
-            for (let i = 0; i <= 144; i++) {
-                const h = (24 * i) / 144;
-                const pos = computeLunarPositionForUtcHours(currentLat, currentLon, h, todayDayOfYear);
-                if (pos.isUp) {
-                    upPoints.push(projectSunToScreenCompass(ptCenter, radiusPx, pos.azimuthDeg, pos.elevationDeg));
+            // Campiona la traiettoria lunare centrata sull'istante attivo (-12h .. +12h) senza salti di giorno giuliano
+            const baseMs = activeDate.getTime();
+            const samples = [];
+            const totalSteps = 192;
+            for (let i = 0; i <= totalSteps; i++) {
+                const frac = i / totalSteps - 0.5; // da -0.5 (-12h) a +0.5 (+12h)
+                const sampleDate = new Date(baseMs + frac * 24 * 3600000);
+                const p = computeLunarPositionAtDate(currentLat, currentLon, sampleDate);
+                if (p.elevationDeg >= 0) {
+                    const pt = projectSunToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg);
+                    samples.push({ az: p.azimuthDeg, pt });
                 }
             }
 
-            if (upPoints.length > 1) {
-                L.polyline(upPoints, {
+            if (samples.length > 1) {
+                // Ordina lungo l'arco in modo continuo per evitare salti tra sorgere e tramonto
+                let maxGap = -1;
+                let splitIdx = 0;
+                for (let i = 0; i < samples.length - 1; i++) {
+                    const diff = Math.abs(((samples[i + 1].az - samples[i].az + 540) % 360) - 180);
+                    if (diff > maxGap) {
+                        maxGap = diff;
+                        splitIdx = i + 1;
+                    }
+                }
+                const ordered = maxGap > 45
+                    ? [...samples.slice(splitIdx), ...samples.slice(0, splitIdx)]
+                    : samples;
+                const arcCoords = ordered.map(s => s.pt);
+
+                L.polyline(arcCoords, {
                     color: '#e6cf9c',
                     weight: 6,
-                    opacity: 0.24,
+                    opacity: 0.22,
                     lineCap: 'round',
+                    lineJoin: 'round',
                     interactive: false
                 }).addTo(sunGroup);
 
-                L.polyline(upPoints, {
+                L.polyline(arcCoords, {
                     color: '#f5ebd1',
                     weight: 1.8,
                     opacity: 0.78,
                     dashArray: '4 4',
+                    lineCap: 'round',
+                    lineJoin: 'round',
                     interactive: false
                 }).addTo(sunGroup);
             }
-
-            const localSiderealDeg = ((subMoon.gmstDeg + currentLon) % 360 + 360) % 360;
-            const haDeg = ((localSiderealDeg - subMoon.raDeg + 540) % 360) - 180;
-            const moonPos = computeBodyFromHourAngle(latRad, subMoon.decRad, haDeg * DEG2RAD);
-            const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
             L.polyline([center, moonPt], {
                 color: moonPos.isUp ? '#f5ebd1' : '#94a3b8',
