@@ -87,11 +87,11 @@
             font-size: 1.15rem;
             font-weight: bold;
             color: #39ff14;
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(15, 23, 42, 0.78);
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            border: 1.5px solid #000000;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
             letter-spacing: 0.5px;
             white-space: nowrap;
             text-shadow: none;
@@ -99,20 +99,20 @@
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         #digital-clock:hover {
-            background: rgba(15, 23, 42, 0.65);
+            background: rgba(15, 23, 42, 0.92);
             border-color: rgba(57, 255, 20, 0.55);
         }
 
         .header-box {
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(15, 23, 42, 0.78);
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
+            border: 1.5px solid #000000;
             display: flex;
             align-items: center;
             gap: 6px;
             box-sizing: border-box;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
@@ -149,36 +149,36 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Segnali visivi allineati alla pagina principale quando data/ora sono simulate */
+        /* Segnali visivi quando data/ora sono simulate */
         #digital-clock.is-simulated {
-            color: #ff4d4d !important;
-            border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(0, 0, 0, 0.35) !important;
+            color: #ff5c5c !important;
+            border-color: #000000 !important;
+            background: rgba(15, 23, 42, 0.9) !important;
             text-shadow: none !important;
         }
 
         .header-box.is-simulated {
-            border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(0, 0, 0, 0.35) !important;
+            border-color: #000000 !important;
+            background: rgba(15, 23, 42, 0.9) !important;
         }
 
         #date-display-btn.is-simulated {
-            color: #ff4d4d !important;
+            color: #ff5c5c !important;
             text-shadow: none !important;
         }
 
         #btn-now.is-simulated {
             background: #facc15 !important;
             color: #0f172a !important;
-            border-color: #fde047 !important;
+            border-color: #000000 !important;
             text-shadow: none !important;
             box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
         }
 
         #strip-clock-readout {
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(15, 23, 42, 0.78);
             color: #39ff14;
-            border: 1px solid rgba(148, 163, 184, 0.4);
+            border: 1.5px solid #000000;
             border-radius: 6px;
             padding: 3px 10px;
             font-size: 0.92rem;
@@ -192,14 +192,14 @@
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         #strip-clock-readout:hover {
-            background: rgba(0, 0, 0, 0.5);
+            background: rgba(15, 23, 42, 0.92);
             border-color: rgba(57, 255, 20, 0.55);
         }
 
         #strip-clock-readout.is-simulated {
-            color: #ff4d4d !important;
-            border-color: rgba(248, 113, 113, 0.75) !important;
-            background: rgba(0, 0, 0, 0.35) !important;
+            color: #ff5c5c !important;
+            border-color: #000000 !important;
+            background: rgba(15, 23, 42, 0.9) !important;
         }
 
         .strip-today-date-badge {
@@ -233,8 +233,8 @@
             gap: 5px;
             padding: 3px 9px;
             border-radius: 999px;
-            background: #2b2d31;
-            border: 1px solid #52525b;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1.5px solid #000000;
             color: #f8fafc;
             font-size: 0.72rem;
             font-weight: 700;
@@ -243,7 +243,7 @@
             white-space: nowrap;
             flex: 0 1 auto;
             min-width: 0;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
         }
@@ -317,10 +317,10 @@
             display: flex;
             align-items: center;
             gap: 6px;
-            background: rgba(0,0,0,0.3);
+            background: rgba(15, 23, 42, 0.78);
             padding: 4px 8px;
             border-radius: 6px;
-            border: 2px solid #334155;
+            border: 1.5px solid #000000;
             box-shadow: 0 4px 12px rgba(0,0,0,0.8);
             font-size: 0.85rem;
             color: #facc15;
@@ -471,7 +471,7 @@
 
         .info-panel-box {
             width: 100%;
-            background: rgba(0,0,0,0.25);
+            background: rgba(15, 23, 42, 0.72);
             padding: 10px 10px;
             border-radius: 6px;
             font-size: 1.05rem;
@@ -814,8 +814,15 @@
         .timeline-tick.is-today {
             border-color: #39ff14;
         }
+        /* Selezione giorno rossa nella barra temporale, tranne quando è Oggi selezionato che diventa verde */
         .timeline-tick.active {
-            background: rgba(20, 83, 45, 0.88);
+            background: rgba(153, 27, 27, 0.9);
+            border: 2px solid #ef4444;
+            box-shadow: inset 0 0 0 1px #fca5a5;
+            color: #fecaca;
+        }
+        .timeline-tick.active.is-today {
+            background: rgba(20, 83, 45, 0.9);
             border: 2px solid #39ff14;
             box-shadow: inset 0 0 0 1px #facc15;
             color: #39ff14;
@@ -1093,6 +1100,15 @@
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
 
+        function isSameDayAsToday(year, month, day) {
+            const nowEff = getEffectiveDate();
+            return (
+                year === nowEff.getUTCFullYear() &&
+                month === nowEff.getUTCMonth() &&
+                day === nowEff.getUTCDate()
+            );
+        }
+
         function formatTodayDateStr() {
             const nowEff = getEffectiveDate();
             const d = String(nowEff.getUTCDate()).padStart(2, '0');
@@ -1147,8 +1163,8 @@
         function resolveIncomingSimulationData() {
             const simParam = urlParams.get('sim');
             const tsParam = urlParams.get('ts');
-            const dateParam = urlParams.get('date'); // YYYY-MM-DD
-            const timeParam = urlParams.get('time'); // HH:MM:SS
+            const dateParam = urlParams.get('date');
+            const timeParam = urlParams.get('time');
 
             if (simParam === 'false' || simParam === '0') {
                 return null;
@@ -1575,23 +1591,7 @@
         }
 
         function goToTodayOnStrip() {
-            const nowEff = getEffectiveDate();
-            const isAlreadyToday =
-                selectedDate.getUTCFullYear() === nowEff.getUTCFullYear() &&
-                selectedDate.getUTCMonth() === nowEff.getUTCMonth() &&
-                selectedDate.getUTCDate() === nowEff.getUTCDate();
-
-            if (isCustomTime) {
-                exitSimulationToLive(true);
-                return;
-            }
-
-            if (isAlreadyToday) {
-                exitSimulationToLive(true);
-                return;
-            }
-
-            applyStripDateChange(nowEff.getUTCFullYear(), nowEff.getUTCMonth(), nowEff.getUTCDate(), true);
+            exitSimulationToLive(true);
         }
 
         function onYearSelectChanged(val) {
@@ -1733,6 +1733,11 @@
         }
 
         function applyStripDateChange(y, m, d, smoothScroll = false) {
+            if (isSameDayAsToday(y, m, d)) {
+                exitSimulationToLive(true);
+                return;
+            }
+
             selectedDate.setUTCFullYear(y, m, d);
             isCustomTime = true;
             lastUpdateMs = performance.now();
@@ -1791,6 +1796,24 @@
                         if (closestTick.dataset.dayKey !== getDayKey(selectedDate)) {
                             const y = parseInt(closestTick.dataset.year, 10);
                             const d = parseInt(closestTick.dataset.day, 10);
+
+                            if (isSameDayAsToday(y, m, d)) {
+                                isCustomTime = false;
+                                customTimeOffsetMs = 0;
+                                if (startedWithAutoDst) {
+                                    dstOverrideState = null;
+                                    userTouchedDst = false;
+                                }
+                                lastUpdateMs = performance.now();
+                                updateTimeForLocation();
+                                syncManualDstCheckbox(getCurrentDstState());
+                                updateDstModeIndicator();
+                                syncSimulationVisualIndicators();
+                                persistSimulationStateForMap();
+                                updateInputsVal();
+                                updateSunClock(cachedLat, cachedLon);
+                                return;
+                            }
 
                             selectedDate.setUTCFullYear(y, m, d);
                             isCustomTime = true;
