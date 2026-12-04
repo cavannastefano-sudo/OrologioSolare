@@ -1326,38 +1326,6 @@
 
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
-            const moonTermLine = [];
-
-            for (let lon = -180; lon <= 180; lon += 2) {
-                moonTermLine.push([getTerminatorLatAtLon(lon, subMoon.lat, subMoon.lon), lon]);
-            }
-
-            const northOpposite = !isPointInNight(85, subMoon.lon, subMoon.lat, subMoon.lon);
-            const poleLat = northOpposite ? 85 : -85;
-
-            const moonShadowPolyPts = [
-                [poleLat, -180],
-                ...moonTermLine,
-                [poleLat, 180]
-            ];
-
-            L.polygon(moonShadowPolyPts, {
-                color: '#d8be8a',
-                weight: 1.3,
-                opacity: 0.72,
-                dashArray: '5 4',
-                fillColor: '#e6cf9c',
-                fillOpacity: 0.16,
-                interactive: false
-            }).addTo(sunGroup);
-
-            L.polyline(moonTermLine, {
-                color: '#e5cf9b',
-                weight: 1.5,
-                opacity: 0.75,
-                dashArray: '3 5',
-                interactive: false
-            }).addTo(sunGroup);
 
             L.circleMarker([subMoon.lat, subMoon.lon], {
                 radius: 8,
@@ -1379,36 +1347,6 @@
 
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
             const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
-
-            // 720 campioni su 24 ore (+/- 12h, un punto ogni 2 minuti) con linea continua senza spazietti
-            const baseMs = activeDate.getTime();
-            const arcCoords = [];
-            const steps = 720;
-            for (let i = 0; i <= steps; i++) {
-                const offsetHours = -12 + (24 * i) / steps;
-                const p = computeLunarPositionAtDate(currentLat, currentLon, new Date(baseMs + offsetHours * 3600000));
-                arcCoords.push(projectSunToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
-            }
-
-            if (arcCoords.length > 1) {
-                L.polyline(arcCoords, {
-                    color: '#f5ebd1',
-                    weight: 6,
-                    opacity: 0.2,
-                    lineCap: 'round',
-                    lineJoin: 'round',
-                    interactive: false
-                }).addTo(sunGroup);
-
-                L.polyline(arcCoords, {
-                    color: '#fde68a',
-                    weight: 2.1,
-                    opacity: 0.92,
-                    lineCap: 'round',
-                    lineJoin: 'round',
-                    interactive: false
-                }).addTo(sunGroup);
-            }
 
             L.polyline([center, moonPt], {
                 color: '#fde68a',
