@@ -74,7 +74,7 @@ if (urlParams.has('dst')) {
     localStorage.setItem('sunclock_dst', urlParams.get('dst'));
 }
 
-// --- SINCRONIZZAZIONE STATO E COLORI POSIZIONE SIMULATA (SENZA TASTO HOME) ---
+// --- SINCRONIZZAZIONE STATO E COLORI POSIZIONE SIMULATA (BADGE + BORDO OROLOGIO + TASTO ADESSO) ---
 function syncSimulationVisualState() {
     const simulated = Boolean(isCustomTime);
     try {
@@ -85,6 +85,9 @@ function syncSimulationVisualState() {
         document.body.classList.toggle('is-simulated', simulated);
     }
 
+    const badgeEl = document.getElementById('sim-active-badge');
+    const clockFaceEl = document.getElementById('clock-face');
+    const canvasEl = document.getElementById('clockCanvas');
     const clockEl = document.getElementById('digital-clock');
     const dateBtn = document.getElementById('date-display-btn');
     const stripClockEl = document.getElementById('strip-clock-readout');
@@ -93,22 +96,43 @@ function syncSimulationVisualState() {
     const sunriseEl = document.getElementById('txt-sunrise');
     const sunsetEl = document.getElementById('txt-sunset');
 
+    if (badgeEl) {
+        badgeEl.style.display = simulated ? 'inline-flex' : 'none';
+    }
+
     if (simulated) {
-        if (clockEl) clockEl.style.color = '#ff2e4c';
-        if (dateBtn) dateBtn.style.color = '#ff2e4c';
+        if (clockFaceEl) {
+            clockFaceEl.style.borderColor = '#ff3b4e';
+            clockFaceEl.style.boxShadow = '0 0 0 2px rgba(255, 59, 78, 0.45), 0 0 22px rgba(255, 59, 78, 0.75)';
+        }
+        if (canvasEl) {
+            canvasEl.style.borderRadius = '50%';
+            canvasEl.style.boxShadow = '0 0 0 3px #ff3b4e, 0 0 20px rgba(255, 59, 78, 0.75)';
+        }
+        if (clockEl) clockEl.style.color = '#ff4d5e';
+        if (dateBtn) dateBtn.style.color = '#ff4d5e';
         if (stripClockEl) {
-            stripClockEl.style.color = '#ff2e4c';
-            stripClockEl.style.borderColor = '#ff2e4c';
+            stripClockEl.style.color = '#ff4d5e';
+            stripClockEl.style.borderColor = '#ff3b4e';
         }
         if (nowBtn) {
-            nowBtn.style.color = '#ff6b81';
-            nowBtn.style.borderColor = 'rgba(255, 46, 76, 0.7)';
-            nowBtn.style.backgroundColor = 'rgba(255, 46, 76, 0.22)';
+            nowBtn.style.color = '#090d16';
+            nowBtn.style.borderColor = '#fef08a';
+            nowBtn.style.backgroundColor = '#facc15';
+            nowBtn.style.boxShadow = '0 0 12px rgba(250, 204, 21, 0.45)';
         }
         if (locEl) locEl.style.color = '#ff6b81';
         if (sunriseEl) sunriseEl.style.color = '#ff6b81';
         if (sunsetEl) sunsetEl.style.color = '#ff6b81';
     } else {
+        if (clockFaceEl) {
+            clockFaceEl.style.borderColor = '';
+            clockFaceEl.style.boxShadow = '';
+        }
+        if (canvasEl) {
+            canvasEl.style.borderRadius = '';
+            canvasEl.style.boxShadow = '';
+        }
         if (clockEl) clockEl.style.color = '#39ff14';
         if (dateBtn) dateBtn.style.color = '#39ff14';
         if (stripClockEl) {
@@ -119,6 +143,7 @@ function syncSimulationVisualState() {
             nowBtn.style.color = '#39ff14';
             nowBtn.style.borderColor = 'rgba(57, 255, 20, 0.35)';
             nowBtn.style.backgroundColor = 'rgba(57, 255, 20, 0.15)';
+            nowBtn.style.boxShadow = '';
         }
         if (locEl) locEl.style.color = '';
         if (sunriseEl) sunriseEl.style.color = '';
