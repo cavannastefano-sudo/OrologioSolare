@@ -212,6 +212,19 @@
             font-weight: 700;
         }
 
+        .menu-pole-compare {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 0.69rem;
+            color: var(--text-muted);
+        }
+
+        .menu-pole-compare span strong {
+            color: var(--text-main);
+        }
+
         .menu-pole-hint {
             font-size: 0.68rem;
             color: var(--text-muted);
@@ -636,10 +649,14 @@
 
                 <div id="menu-pole-box" class="menu-pole-box disabled">
                     <div class="menu-pole-header">
-                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">10.0m</strong></label>
+                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">20.0m</strong></label>
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
-                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="50" step="0.5" value="10" disabled oninput="onPoleHeightChange(this.value)" />
+                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
+                    <div class="menu-pole-compare">
+                        <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
+                        <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
+                    </div>
                     <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
                 </div>
 
@@ -801,7 +818,13 @@
         const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
         let poleHeightMeters = (!Number.isNaN(savedPoleHeight) && savedPoleHeight >= 1 && savedPoleHeight <= 100)
             ? savedPoleHeight
-            : 10.0;
+            : 20.0;
+
+        function formatShadowMetersText(meters) {
+            if (meters === null || typeof meters === 'undefined' || Number.isNaN(meters)) return '--';
+            if (meters <= 0) return 'Notte';
+            return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters.toFixed(1)} m`;
+        }
 
         function syncPoleControlsState() {
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
@@ -820,7 +843,7 @@
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale per calcolare la lunghezza dell\'ombra.'
+                    ? 'Regola l\'altezza del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -1048,9 +1071,6 @@
             if (typeof renderPoleAndShadowStick === 'function') {
                 try { renderPoleAndShadowStick(); } catch (e) {}
             }
-            if (typeof renderMoonPositionMarker === 'function') {
-                try { renderMoonPositionMarker(); } catch (e) {}
-            }
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -1152,9 +1172,15 @@
             return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
         }
 
-        // --- POSIZIONE SUBLUNARE (LUNA SULLA MAPPA) ---
-        let moonMarker = null;
+        function computeSolsticeShadowMeters(lat, lon, activeDate, isSummer) {
+            const utcHours = activeDate.getUTCHours() + activeDate.getUTCMinutes() / 60 + activeDate.getUTCSeconds() / 3600;
+            const solsticeDayOfYear = isSummer ? 172 : 355;
+            const pos = computeSolarPositionForUtcHours(lat, lon, utcHours, solsticeDayOfYear);
+            if (!pos || pos.elevationDeg <= 0.5) return 0;
+            return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
+        }
 
+        // --- POSIZIONE SUBLUNARE (SOLO MARCATORE LUNA DENTRO IL LAYER SOLE) ---
         function getSublunarPoint(date) {
             const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
             const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
@@ -1185,30 +1211,21 @@
             return { lat: moonLat, lon: moonLon };
         }
 
-        function renderMoonPositionMarker() {
-            if (!map || !map._loaded) return;
-            const activeDate = getActiveDate();
+        function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
-            const ll = [subMoon.lat, subMoon.lon];
-
-            if (!moonMarker) {
-                moonMarker = L.circleMarker(ll, {
-                    radius: 8,
-                    color: '#0f172a',
-                    weight: 2,
-                    fillColor: '#f8fafc',
-                    fillOpacity: 0.96,
-                    interactive: true
-                })
-                    .bindTooltip(
-                        `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
-                        { direction: 'top' }
-                    )
-                    .addTo(map);
-            } else {
-                moonMarker.setLatLng(ll);
-                moonMarker.setTooltipContent(`🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`);
-            }
+            L.circleMarker([subMoon.lat, subMoon.lon], {
+                radius: 8,
+                color: '#0f172a',
+                weight: 2,
+                fillColor: '#f8fafc',
+                fillOpacity: 0.96,
+                interactive: false
+            })
+                .bindTooltip(
+                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                    { direction: 'top' }
+                )
+                .addTo(sunGroup);
         }
 
         // --- PILASTRO CENTRALE + ASTA OMBRA SCURA (SOLO QUANDO IL TASTO SOLE È ATTIVO) ---
@@ -1242,10 +1259,14 @@
         function renderPoleAndShadowStick() {
             syncPoleControlsState();
             const readoutEl = document.getElementById('shadow-length-readout');
+            const summerEl = document.getElementById('summer-shadow-ref');
+            const winterEl = document.getElementById('winter-shadow-ref');
 
             if (!showSun || !map || !map._loaded) {
                 clearPoleAndShadowLayers();
                 if (readoutEl) readoutEl.textContent = 'Ombra: --';
+                if (summerEl) summerEl.textContent = '--';
+                if (winterEl) winterEl.textContent = '--';
                 return;
             }
 
@@ -1273,6 +1294,10 @@
 
             const activeDate = getActiveDate();
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
+            const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
+            if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
+            if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
 
             if (!sun || sun.elevationDeg <= 0.5) {
                 if (shadowStickLine && map.hasLayer(shadowStickLine)) {
@@ -1291,25 +1316,24 @@
             const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
 
             if (readoutEl) {
-                readoutEl.textContent = realShadowMeters >= 1000
-                    ? `Ombra: ${(realShadowMeters / 1000).toFixed(2)} km`
-                    : `Ombra: ${realShadowMeters.toFixed(1)} m`;
+                readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
             }
 
             const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
             const currentZoom = map.getZoom();
             let tipLatLng;
 
-            if (currentZoom >= 13) {
-                const clampedMeters = Math.min(realShadowMeters, 2500);
+            if (currentZoom >= 12) {
+                const clampedMeters = Math.min(realShadowMeters, 4000);
                 const northM = clampedMeters * Math.cos(shadowBearingRad);
                 const eastM = clampedMeters * Math.sin(shadowBearingRad);
                 tipLatLng = offsetLatLonByMeters(currentLat, currentLon, northM, eastM);
             } else {
+                // Scala lineare proporzionale ai metri reali per far risaltare chiaramente estate vs inverno anche a zoom globale/medio
                 const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
-                const visualLenPx = Math.max(36, Math.min(130, 28 + Math.log10(1 + realShadowMeters) * 28));
-                const dx = visualLenPx * Math.sin(shadowBearingRad);
-                const dy = -visualLenPx * Math.cos(shadowBearingRad);
+                const proportionalPx = Math.max(12, Math.min(160, 12 + realShadowMeters * 1.15));
+                const dx = proportionalPx * Math.sin(shadowBearingRad);
+                const dy = -proportionalPx * Math.cos(shadowBearingRad);
                 const tipPxPt = L.point(ptCenter.x + dx, ptCenter.y + dy);
                 const ll = map.containerPointToLatLng(tipPxPt);
                 tipLatLng = [ll.lat, ll.lng];
@@ -1530,6 +1554,7 @@
             const sub = getSubsolarPoint(activeDate);
 
             appendNightTerminatorToSunLayer(activeDate);
+            appendMoonMarkerToSunLayer(activeDate);
 
             const summerSolsticeLat = 23.439;
             L.polyline(buildFullWidthHorizontalLine(summerSolsticeLat), {
@@ -1811,6 +1836,7 @@
                 }
                 renderSunPositionOverlay();
             } else {
+                sunGroup.clearLayers();
                 map.removeLayer(sunGroup);
             }
             renderPoleAndShadowStick();
@@ -1818,7 +1844,6 @@
 
         map.on('zoomend moveend', () => {
             try { renderPoleAndShadowStick(); } catch (e) {}
-            try { renderMoonPositionMarker(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -2236,7 +2261,6 @@
                 syncClockVisualState();
                 refreshTimezoneAndOffsetDisplay();
                 renderPoleAndShadowStick();
-                renderMoonPositionMarker();
                 if (showSun) {
                     renderSunPositionOverlay();
                 }
@@ -2521,7 +2545,6 @@
 
         setTimeout(() => {
             try { renderPoleAndShadowStick(); } catch (e) {}
-            try { renderMoonPositionMarker(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
