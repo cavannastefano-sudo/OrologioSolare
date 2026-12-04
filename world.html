@@ -310,6 +310,43 @@
             line-height: 1.25;
         }
 
+        .shadow-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 4px;
+            padding: 4px 8px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 0.74rem;
+        }
+
+        .shadow-bar-label {
+            color: var(--text-muted);
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .shadow-bar-label strong {
+            color: var(--text-main);
+        }
+
+        .shadow-slider {
+            flex: 1 1 auto;
+            min-width: 70px;
+            accent-color: var(--accent-red);
+            cursor: pointer;
+            height: 16px;
+        }
+
+        .shadow-len-readout {
+            color: var(--accent-gold);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
         .clock-row {
             display: flex;
             align-items: center;
@@ -486,45 +523,24 @@
             pointer-events: none;
         }
 
-        .red-point-pole-wrap {
+        .center-pole-pin {
             position: relative;
-            width: 20px;
-            height: 30px;
-            transform: translate(-10px, -24px);
+            width: 14px;
+            height: 14px;
+            transform: translate(-7px, -7px);
             pointer-events: none;
         }
 
-        .red-point-pole-stem {
+        .center-pole-core {
             position: absolute;
-            left: 9px;
+            left: 2px;
             top: 2px;
-            width: 2px;
-            height: 19px;
-            background: #ffffff;
-            box-shadow: 0 0 4px #000000;
-        }
-
-        .red-point-pole-cap {
-            position: absolute;
-            left: 6px;
-            top: 0px;
-            width: 8px;
-            height: 5px;
-            border-radius: 2px;
-            background: #ff2e4c;
-            border: 1px solid #ffffff;
-        }
-
-        .red-point-pole-base {
-            position: absolute;
-            left: 5px;
-            top: 17px;
             width: 10px;
             height: 10px;
             border-radius: 50%;
             background: #ff1e38;
             border: 2px solid #ffffff;
-            box-shadow: 0 0 6px rgba(255, 30, 56, 0.95);
+            box-shadow: 0 0 6px rgba(15, 23, 42, 0.75);
         }
 
         @media (max-width: 820px) {
@@ -634,6 +650,12 @@
             <div class="place-info">
                 <div id="selected-place" class="selected-title">Italia - Piacenza</div>
                 <div id="selected-coords" class="selected-meta">45.05°, 9.69° • Europe/Rome</div>
+
+                <div class="shadow-bar">
+                    <span class="shadow-bar-label">Paletto: <strong id="pole-height-val">10.0m</strong></span>
+                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="50" step="0.5" value="10" oninput="onPoleHeightChange(this.value)" />
+                    <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
+                </div>
 
                 <div class="clock-row">
                     <div id="selected-local-time" class="selected-clock">📅 --/--/---- ⏰ --:--:--</div>
@@ -758,6 +780,27 @@
         let simulatedDate = new Date();
         let geocodeAbortController = null;
         let geocodeRequestSeq = 0;
+
+        const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
+        let poleHeightMeters = (!Number.isNaN(savedPoleHeight) && savedPoleHeight >= 1 && savedPoleHeight <= 100)
+            ? savedPoleHeight
+            : 10.0;
+
+        function syncPoleHeightUi() {
+            const slider = document.getElementById('pole-height-slider');
+            const valEl = document.getElementById('pole-height-val');
+            if (slider) slider.value = String(poleHeightMeters);
+            if (valEl) valEl.textContent = `${poleHeightMeters.toFixed(1)}m`;
+        }
+
+        function onPoleHeightChange(val) {
+            const num = parseFloat(val);
+            if (Number.isNaN(num) || num <= 0) return;
+            poleHeightMeters = num;
+            safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
+            syncPoleHeightUi();
+            renderPoleAndShadowStick();
+        }
 
         function formatLocalDateTimeInput(d) {
             const yyyy = d.getFullYear();
@@ -957,8 +1000,8 @@
             } catch (e) {
                 try { map.invalidateSize(); } catch (e2) {}
             }
-            if (typeof renderRedPointPoleAndPointerShadow === 'function') {
-                try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
+            if (typeof renderPoleAndShadowStick === 'function') {
+                try { renderPoleAndShadowStick(); } catch (e) {}
             }
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 try { renderSunPositionOverlay(); } catch (e) {}
@@ -1061,97 +1104,115 @@
             return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
         }
 
-        // --- PALETTO CENTRALE SULLA PUNTA ROSSA + OMBRA A PUNTALE NERO/GRIGIO SCURO ---
-        let redPoleMarker = null;
-        let pointerShadowPolygon = null;
+        // --- PALETTO CENTRALE + ASTA OMBRA SCURA IN DIREZIONE OPPOSTA AL SOLE ---
+        let centerPoleMarker = null;
+        let shadowStickLine = null;
+        let shadowTipMarker = null;
 
-        function renderRedPointPoleAndPointerShadow() {
+        function offsetLatLonByMeters(lat, lon, northMeters, eastMeters) {
+            const dLat = northMeters / 111320;
+            const dLon = eastMeters / (111320 * Math.cos(lat * DEG2RAD));
+            return [lat + dLat, lon + dLon];
+        }
+
+        function renderPoleAndShadowStick() {
             if (!map || !map._loaded) return;
             if (typeof currentLat !== 'number' || typeof currentLon !== 'number' || Number.isNaN(currentLat) || Number.isNaN(currentLon)) return;
 
+            const readoutEl = document.getElementById('shadow-length-readout');
+
             const poleIcon = L.divIcon({
-                className: 'red-point-pole-icon',
-                html: `
-                    <div class="red-point-pole-wrap">
-                        <div class="red-point-pole-cap"></div>
-                        <div class="red-point-pole-stem"></div>
-                        <div class="red-point-pole-base"></div>
-                    </div>
-                `,
-                iconSize: [20, 30],
+                className: 'center-pole-icon',
+                html: `<div class="center-pole-pin"><div class="center-pole-core"></div></div>`,
+                iconSize: [14, 14],
                 iconAnchor: [0, 0]
             });
 
-            if (!redPoleMarker) {
-                redPoleMarker = L.marker([currentLat, currentLon], {
+            if (!centerPoleMarker) {
+                centerPoleMarker = L.marker([currentLat, currentLon], {
                     icon: poleIcon,
                     interactive: false,
                     zIndexOffset: 950
                 }).addTo(map);
             } else {
-                redPoleMarker.setLatLng([currentLat, currentLon]);
-                redPoleMarker.setIcon(poleIcon);
+                centerPoleMarker.setLatLng([currentLat, currentLon]);
+                centerPoleMarker.setIcon(poleIcon);
             }
 
             const activeDate = getActiveDate();
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
 
-            // Se il sole è sotto o rasente l'orizzonte (< 1°), rimuove l'ombra
-            if (!sun || sun.elevationDeg <= 1) {
-                if (pointerShadowPolygon) {
-                    map.removeLayer(pointerShadowPolygon);
-                    pointerShadowPolygon = null;
+            if (!sun || sun.elevationDeg <= 0.5) {
+                if (shadowStickLine) {
+                    map.removeLayer(shadowStickLine);
+                    shadowStickLine = null;
                 }
+                if (shadowTipMarker) {
+                    map.removeLayer(shadowTipMarker);
+                    shadowTipMarker = null;
+                }
+                if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
                 return;
             }
 
-            // Direzione opposta al sole in gradi (0 = Nord, 90 = Est, 180 = Sud, 270 = Ovest)
-            const shadowBearingDeg = (sun.azimuthDeg + 180) % 360;
-            const perpBearingDeg = (shadowBearingDeg + 90) % 360;
+            // Lunghezza fisica dell'ombra in metri: h / tan(elevazione)
+            const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
+            const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
 
-            // Lunghezza del puntale in pixel sullo schermo: più lungo con sole basso, più corto a mezzogiorno
-            const elevRad = Math.max(2, Math.min(89, sun.elevationDeg)) * DEG2RAD;
-            const poleHeightPx = 28;
-            const rawLenPx = poleHeightPx / Math.tan(elevRad);
-            const pointerLenPx = Math.max(24, Math.min(130, rawLenPx));
+            if (readoutEl) {
+                readoutEl.textContent = realShadowMeters >= 1000
+                    ? `Ombra: ${(realShadowMeters / 1000).toFixed(2)} km`
+                    : `Ombra: ${realShadowMeters.toFixed(1)} m`;
+            }
 
-            const baseHalfWidthPx = Math.max(5, Math.min(14, pointerLenPx * 0.14));
-            const shoulderDistPx = pointerLenPx * 0.68;
-            const shoulderHalfWidthPx = baseHalfWidthPx * 1.35;
+            // Direzione opposta al sole (0 = Nord, 90 = Est, 180 = Sud, 270 = Ovest)
+            const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
 
-            const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
+            // Su scala urbana/locale (zoom >= 13) usiamo i metri reali; a zoom più lontano manteniamo un'asta ben visibile sullo schermo
+            const currentZoom = map.getZoom();
+            let tipLatLng;
+            if (currentZoom >= 13) {
+                const clampedMeters = Math.min(realShadowMeters, 2500);
+                const northM = clampedMeters * Math.cos(shadowBearingRad);
+                const eastM = clampedMeters * Math.sin(shadowBearingRad);
+                tipLatLng = offsetLatLonByMeters(currentLat, currentLon, northM, eastM);
+            } else {
+                const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
+                const visualLenPx = Math.max(36, Math.min(130, 28 + Math.log10(1 + realShadowMeters) * 28));
+                const dx = visualLenPx * Math.sin(shadowBearingRad);
+                const dy = -visualLenPx * Math.cos(shadowBearingRad);
+                const tipPxPt = L.point(ptCenter.x + dx, ptCenter.y + dy);
+                const ll = map.containerPointToLatLng(tipPxPt);
+                tipLatLng = [ll.lat, ll.lng];
+            }
 
-            const toLatLngFromPx = (alongPx, acrossPx) => {
-                const alongRad = shadowBearingDeg * DEG2RAD;
-                const acrossRad = perpBearingDeg * DEG2RAD;
-                const dx = alongPx * Math.sin(alongRad) + acrossPx * Math.sin(acrossRad);
-                const dy = -(alongPx * Math.cos(alongRad) + acrossPx * Math.cos(acrossRad));
-                const ll = map.containerPointToLatLng(L.point(ptCenter.x + dx, ptCenter.y + dy));
-                return [ll.lat, ll.lng];
-            };
-
-            const pointerLatLngs = [
-                toLatLngFromPx(0, -baseHalfWidthPx),
-                toLatLngFromPx(shoulderDistPx, -shoulderHalfWidthPx),
-                toLatLngFromPx(pointerLenPx, 0),
-                toLatLngFromPx(shoulderDistPx, shoulderHalfWidthPx),
-                toLatLngFromPx(0, baseHalfWidthPx)
-            ];
-
-            const pointerStyle = {
-                color: '#090d16',
-                weight: 1.5,
-                opacity: 0.95,
-                fillColor: '#111827',
-                fillOpacity: 0.85,
+            const stickCoords = [[currentLat, currentLon], tipLatLng];
+            const stickStyle = {
+                color: '#1e293b',
+                weight: 4,
+                opacity: 0.92,
+                lineCap: 'round',
                 interactive: false
             };
 
-            if (!pointerShadowPolygon) {
-                pointerShadowPolygon = L.polygon(pointerLatLngs, pointerStyle).addTo(map);
+            if (!shadowStickLine) {
+                shadowStickLine = L.polyline(stickCoords, stickStyle).addTo(map);
             } else {
-                pointerShadowPolygon.setLatLngs(pointerLatLngs);
-                pointerShadowPolygon.setStyle(pointerStyle);
+                shadowStickLine.setLatLngs(stickCoords);
+                shadowStickLine.setStyle(stickStyle);
+            }
+
+            if (!shadowTipMarker) {
+                shadowTipMarker = L.circleMarker(tipLatLng, {
+                    radius: 3.5,
+                    color: '#0f172a',
+                    weight: 1.5,
+                    fillColor: '#1e293b',
+                    fillOpacity: 0.95,
+                    interactive: false
+                }).addTo(map);
+            } else {
+                shadowTipMarker.setLatLng(tipLatLng);
             }
         }
 
@@ -1622,11 +1683,11 @@
             } else {
                 map.removeLayer(sunGroup);
             }
-            renderRedPointPoleAndPointerShadow();
+            renderPoleAndShadowStick();
         }
 
         map.on('zoomend moveend', () => {
-            try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
+            try { renderPoleAndShadowStick(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -2013,6 +2074,7 @@
 
         currentTz = safeResolveTzName(currentLat, currentLon);
         document.getElementById('selected-place').textContent = currentName;
+        syncPoleHeightUi();
 
         const marker = L.circleMarker([currentLat, currentLon], {
             radius: 7,
@@ -2041,7 +2103,7 @@
                 }
                 syncClockVisualState();
                 refreshTimezoneAndOffsetDisplay();
-                renderRedPointPoleAndPointerShadow();
+                renderPoleAndShadowStick();
                 if (showSun) {
                     renderSunPositionOverlay();
                 }
@@ -2325,7 +2387,7 @@
         }
 
         setTimeout(() => {
-            try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
+            try { renderPoleAndShadowStick(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
