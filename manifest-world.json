@@ -1,8 +1,9 @@
 {
+  "id": "./world.html",
   "name": "SunClock24-Map",
   "short_name": "Sunclock-Map",
   "start_url": "./world.html",
-  "scope": "./",
+  "scope": "./world.html",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
