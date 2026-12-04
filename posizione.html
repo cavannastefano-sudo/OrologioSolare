@@ -202,30 +202,6 @@
             background: rgba(15, 23, 42, 0.88) !important;
         }
 
-        .strip-today-date-badge {
-            display: none;
-            align-items: center;
-            gap: 4px;
-            background: rgba(15, 23, 42, 0.9);
-            color: #e2e8f0;
-            border: 1px solid rgba(148, 163, 184, 0.45);
-            border-radius: 6px;
-            padding: 3px 8px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            line-height: 1.25;
-            white-space: nowrap;
-            text-shadow: none !important;
-            -webkit-text-stroke: 0px transparent !important;
-        }
-        .strip-today-date-badge.visible {
-            display: inline-flex;
-        }
-        .strip-today-date-badge strong {
-            color: #39ff14;
-            font-weight: 700;
-        }
-
         .sim-inline-badge {
             display: none;
             align-items: center;
@@ -991,7 +967,6 @@
                 </div>
 
                 <div id="strip-clock-bar" class="strip-clock-bar">
-                    <span id="strip-today-date-badge" class="strip-today-date-badge">Oggi: <strong id="strip-today-date-val">--/--/----</strong></span>
                     <button type="button" id="strip-time-prev" class="strip-year-step" onclick="changeHour(-1)" title="Un'ora indietro">&lt;</button>
                     <div id="strip-clock-readout" onclick="const t = document.getElementById('input-time'); if (t && typeof t.showPicker === 'function') t.showPicker();" title="Imposta ora">00:00:00</div>
                     <button type="button" id="strip-time-next" class="strip-year-step" onclick="changeHour(1)" title="Un'ora in avanti">&gt;</button>
@@ -1108,14 +1083,6 @@
             );
         }
 
-        function formatTodayDateStr() {
-            const nowEff = getEffectiveDate();
-            const d = String(nowEff.getUTCDate()).padStart(2, '0');
-            const m = String(nowEff.getUTCMonth() + 1).padStart(2, '0');
-            const y = nowEff.getUTCFullYear();
-            return `${d}/${m}/${y}`;
-        }
-
         function syncSimulationVisualIndicators() {
             const simActive = Boolean(isCustomTime);
             const simInlineBadge = document.getElementById('sim-inline-badge');
@@ -1125,8 +1092,6 @@
             const nowBtn = document.getElementById('btn-now');
             const stripClock = document.getElementById('strip-clock-readout');
             const clockFace = document.getElementById('clock-face');
-            const stripTodayBadge = document.getElementById('strip-today-date-badge');
-            const stripTodayVal = document.getElementById('strip-today-date-val');
 
             if (simInlineBadge) simInlineBadge.classList.toggle('visible', simActive);
             if (clockEl) clockEl.classList.toggle('is-simulated', simActive);
@@ -1135,13 +1100,6 @@
             if (nowBtn) nowBtn.classList.toggle('is-simulated', simActive);
             if (stripClock) stripClock.classList.toggle('is-simulated', simActive);
             if (clockFace) clockFace.classList.toggle('is-simulated', simActive);
-
-            if (stripTodayBadge) {
-                stripTodayBadge.classList.toggle('visible', simActive);
-                if (simActive && stripTodayVal) {
-                    stripTodayVal.textContent = formatTodayDateStr();
-                }
-            }
         }
 
         function persistSimulationStateForMap() {
@@ -2167,11 +2125,6 @@
             document.getElementById('input-date').value = `${year}-${month}-${day}`;
             document.getElementById('date-display-btn').innerText = `${day}/${month}/${year}`;
             document.getElementById('input-time').value = `${hours}:${minutes}`;
-
-            if (isCustomTime) {
-                const stripTodayVal = document.getElementById('strip-today-date-val');
-                if (stripTodayVal) stripTodayVal.textContent = formatTodayDateStr();
-            }
         }
 
         function onDateChanged(val) {
