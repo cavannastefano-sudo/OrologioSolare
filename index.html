@@ -132,7 +132,7 @@
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
-            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
         }
         #digital-clock:hover {
             background: rgba(0,0,0,0.5);
@@ -174,15 +174,16 @@
 
         #date-display-btn {
             background: none;
-            border: none;
+            border: 2px solid transparent;
+            border-radius: 5px;
             color: #39ff14;
             font-size: 1.15rem;
             font-weight: bold;
             cursor: pointer;
-            padding: 0;
+            padding: 1px 5px;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
-            transition: color 0.18s ease;
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
         }
         #date-display-btn:hover {
             color: #70ff33;
@@ -205,13 +206,15 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Colori e bordo rosso quando la simulazione è attiva */
+        /* Colori e bordo rosso su data, ora e riquadri quando la simulazione è attiva */
         body.is-simulated #digital-clock,
         body.is-simulated #date-display-btn {
             color: #ff4d5e;
+            border: 2px solid rgba(255, 59, 78, 0.88);
+            background: rgba(20, 6, 10, 0.55);
+            box-shadow: 0 0 10px rgba(255, 59, 78, 0.35);
             text-shadow: -1px -1px 0 #3b0712, 1px -1px 0 #3b0712, -1px 1px 0 #3b0712, 1px 1px 0 #3b0712, 0 0 8px var(--sim-glow);
         }
-        body.is-simulated #digital-clock,
         body.is-simulated .header-box {
             border-color: rgba(255, 59, 78, 0.78);
             box-shadow: 0 4px 14px rgba(255, 59, 78, 0.28);
@@ -1107,7 +1110,9 @@
     <script src="script.js"></script>
 
     <script>
-        (function syncSimulatedTimeColors() {
+        (function syncSimulatedTimeColorsAndTodayExit() {
+            let isExitingToToday = false;
+
             const readSimFlag = () => {
                 if (typeof isCustomTime !== 'undefined') return Boolean(isCustomTime);
                 if (typeof isSimulatedTime !== 'undefined') return Boolean(isSimulatedTime);
@@ -1117,6 +1122,101 @@
                     return localStorage.getItem('sunclock_is_sim') === 'true';
                 } catch (e) {
                     return false;
+                }
+            };
+
+            const getCurrentSimulatedDateObj = () => {
+                const candidates = [
+                    window.simulatedDate,
+                    window.simDate,
+                    window.currentDate,
+                    window.activeDate,
+                    window.clockDate,
+                    window.selectedDate
+                ];
+                for (let i = 0; i < candidates.length; i++) {
+                    const c = candidates[i];
+                    if (c instanceof Date && !Number.isNaN(c.getTime())) return c;
+                    if (typeof c === 'number' && Number.isFinite(c)) {
+                        const d = new Date(c);
+                        if (!Number.isNaN(d.getTime())) return d;
+                    }
+                    if (typeof c === 'string' && c.trim()) {
+                        const d = new Date(c);
+                        if (!Number.isNaN(d.getTime())) return d;
+                    }
+                }
+
+                try {
+                    const tsRaw = localStorage.getItem('sunclock_sim_ts');
+                    if (tsRaw) {
+                        const tsNum = parseInt(tsRaw, 10);
+                        if (!Number.isNaN(tsNum) && Number.isFinite(tsNum)) {
+                            const d = new Date(tsNum);
+                            if (!Number.isNaN(d.getTime())) return d;
+                        }
+                    }
+                } catch (e) {}
+
+                const dateBtn = document.getElementById('date-display-btn');
+                const clockEl = document.getElementById('digital-clock');
+                if (dateBtn && clockEl) {
+                    const dMatch = (dateBtn.textContent || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                    const tMatch = (clockEl.textContent || '').trim().match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
+                    if (dMatch && tMatch) {
+                        const dd = parseInt(dMatch[1], 10);
+                        const mm = parseInt(dMatch[2], 10) - 1;
+                        const yyyy = parseInt(dMatch[3], 10);
+                        const hh = parseInt(tMatch[1], 10);
+                        const mi = parseInt(tMatch[2], 10);
+                        const ss = tMatch[3] ? parseInt(tMatch[3], 10) : 0;
+                        const parsed = new Date(yyyy, mm, dd, hh, mi, ss);
+                        if (!Number.isNaN(parsed.getTime())) return parsed;
+                    }
+                }
+
+                return null;
+            };
+
+            const isSameCalendarDayAsToday = (d) => {
+                if (!(d instanceof Date) || Number.isNaN(d.getTime())) return false;
+                const now = new Date();
+                return (
+                    d.getFullYear() === now.getFullYear() &&
+                    d.getMonth() === now.getMonth() &&
+                    d.getDate() === now.getDate()
+                );
+            };
+
+            const exitSimulationToLiveNow = () => {
+                if (isExitingToToday) return;
+                if (!readSimFlag()) return;
+                isExitingToToday = true;
+                try {
+                    if (typeof resetToNow === 'function' && !resetToNow._simColorHooked) {
+                        resetToNow();
+                    } else if (typeof resetToNow === 'function' && resetToNow._orig) {
+                        resetToNow._orig();
+                    } else {
+                        try {
+                            localStorage.setItem('sunclock_is_sim', 'false');
+                            localStorage.removeItem('sunclock_sim_ts');
+                            localStorage.removeItem('sunclock_sim_datetime');
+                        } catch (e) {}
+                    }
+                } finally {
+                    setTimeout(() => {
+                        isExitingToToday = false;
+                        applySimClass();
+                    }, 60);
+                }
+            };
+
+            const checkManualBarLandedOnToday = () => {
+                if (!readSimFlag()) return;
+                const simDate = getCurrentSimulatedDateObj();
+                if (simDate && isSameCalendarDayAsToday(simDate)) {
+                    exitSimulationToLiveNow();
                 }
             };
 
@@ -1132,6 +1232,7 @@
                     applySimClass();
                     return res;
                 };
+                wrapped._orig = orig;
                 wrapped._simColorHooked = true;
                 window[name] = wrapped;
             };
@@ -1151,12 +1252,63 @@
                 applySimClass();
             };
 
+            let manualBarInteractionActive = false;
+            let scrollSettleTimer = null;
+
+            const markManualBarInteraction = () => {
+                manualBarInteractionActive = true;
+                clearTimeout(scrollSettleTimer);
+                scrollSettleTimer = setTimeout(() => {
+                    if (manualBarInteractionActive) {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }
+                }, 140);
+            };
+
             const viewport = document.getElementById('timeline-viewport');
             if (viewport) {
-                viewport.addEventListener('scroll', () => setTimeout(applySimClass, 0), { passive: true });
-                viewport.addEventListener('touchend', () => setTimeout(applySimClass, 30), { passive: true });
-                viewport.addEventListener('mouseup', () => setTimeout(applySimClass, 30));
+                viewport.addEventListener('pointerdown', () => {
+                    manualBarInteractionActive = true;
+                }, { passive: true });
+                viewport.addEventListener('touchstart', () => {
+                    manualBarInteractionActive = true;
+                }, { passive: true });
+                viewport.addEventListener('mousedown', () => {
+                    manualBarInteractionActive = true;
+                });
+                viewport.addEventListener('wheel', markManualBarInteraction, { passive: true });
+                viewport.addEventListener('scroll', () => {
+                    applySimClass();
+                    if (manualBarInteractionActive) {
+                        markManualBarInteraction();
+                    }
+                }, { passive: true });
+                viewport.addEventListener('touchend', () => {
+                    setTimeout(() => {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }, 80);
+                }, { passive: true });
+                viewport.addEventListener('mouseup', () => {
+                    setTimeout(() => {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }, 80);
+                });
             }
+
+            ['strip-cursor-left', 'strip-cursor-right', 'select-strip-year'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('change', () => setTimeout(checkManualBarLandedOnToday, 50));
+                el.addEventListener('mouseup', () => setTimeout(checkManualBarLandedOnToday, 80));
+                el.addEventListener('touchend', () => setTimeout(checkManualBarLandedOnToday, 80), { passive: true });
+            });
+
+            document.querySelectorAll('.year-mini-btn').forEach((btn) => {
+                btn.addEventListener('click', () => setTimeout(checkManualBarLandedOnToday, 50));
+            });
 
             hookAll();
             setTimeout(hookAll, 120);
