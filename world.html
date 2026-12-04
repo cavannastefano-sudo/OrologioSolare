@@ -1216,7 +1216,7 @@
             return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
         }
 
-        // --- POSIZIONE SUBLUNARE (SOLO MARCATORE LUNA DENTRO IL LAYER SOLE) ---
+        // --- POSIZIONE SUBLUNARE + OMBREGGIATURA LUNARE SULLA TERRA (DENTRO IL LAYER SOLE) ---
         function getSublunarPoint(date) {
             const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
             const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
@@ -1249,6 +1249,19 @@
 
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
+
+            // Ombreggiatura / proiezione lunare sulla superficie terrestre intorno al punto sublunare
+            L.circle([subMoon.lat, subMoon.lon], {
+                radius: 1850000,
+                color: '#cbd5e1',
+                weight: 1.4,
+                opacity: 0.78,
+                dashArray: '4 4',
+                fillColor: '#0f172a',
+                fillOpacity: 0.34,
+                interactive: false
+            }).addTo(sunGroup);
+
             L.circleMarker([subMoon.lat, subMoon.lon], {
                 radius: 8,
                 color: '#0f172a',
@@ -1258,7 +1271,7 @@
                 interactive: false
             })
                 .bindTooltip(
-                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                    `🌕 Luna e ombra: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -2570,11 +2583,15 @@
         if (useExplicitUrlCoords) {
             map.setView([currentLat, currentLon], 6);
             handleMapClick(currentLat, currentLon, false, Boolean(startupParams.get('city')), currentName);
-        } else if (loadedFromHome) {
+        } else if (loadedFromHome && startupMode === 'manual') {
             map.setView([currentLat, currentLon], 6);
             handleMapClick(currentLat, currentLon, false, true, currentName);
         } else {
-            handleMapClick(currentLat, currentLon, false, false, currentName);
+            map.setView([currentLat, currentLon], loadedFromHome ? 6 : 5);
+            handleMapClick(currentLat, currentLon, false, loadedFromHome, currentName);
+            if (startupMode !== 'manual') {
+                triggerBrowserGeolocation(null, document.getElementById('status-msg'), true);
+            }
         }
 
         setTimeout(() => {
