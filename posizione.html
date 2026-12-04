@@ -82,35 +82,37 @@
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
+        /* Grafica pulita e uniforme per data e ora */
         #digital-clock {
             font-size: 1.15rem;
             font-weight: bold;
             color: #39ff14;
-            background: rgba(0,0,0,0.3);
-            padding: 3px 6px;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 4px 8px;
             border-radius: 6px;
-            border: 2px solid #334155;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
             letter-spacing: 0.5px;
             white-space: nowrap;
-            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            text-shadow: none;
             cursor: pointer;
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
         #digital-clock:hover {
-            background: rgba(0,0,0,0.5);
+            background: rgba(15, 23, 42, 0.65);
+            border-color: rgba(57, 255, 20, 0.55);
         }
 
         .header-box {
-            background: rgba(0,0,0,0.25);
-            padding: 6px 10px;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 4px 8px;
             border-radius: 6px;
-            border: 2px solid #334155;
+            border: 1px solid rgba(148, 163, 184, 0.35);
             display: flex;
             align-items: center;
             gap: 6px;
             box-sizing: border-box;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
@@ -123,7 +125,7 @@
             cursor: pointer;
             padding: 0;
             white-space: nowrap;
-            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            text-shadow: none;
             transition: color 0.2s ease;
         }
         #date-display-btn:hover {
@@ -131,16 +133,16 @@
         }
 
         #btn-now {
-            background: rgba(57, 255, 20, 0.15);
+            background: rgba(57, 255, 20, 0.16);
             color: #39ff14;
-            border: none;
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-size: 1.15rem;
+            border: 1px solid rgba(57, 255, 20, 0.35);
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-size: 0.95rem;
             font-weight: bold;
             cursor: pointer;
             white-space: nowrap;
-            text-shadow: 0 0 8px rgba(57,255,20,0.6);
+            text-shadow: none;
             transition: all 0.2s ease;
         }
         #btn-now:hover {
@@ -150,32 +152,78 @@
         /* Segnali visivi quando data/ora sono simulate */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
-            border-color: #ef4444 !important;
+            border-color: rgba(248, 113, 113, 0.75) !important;
             background: rgba(127, 29, 29, 0.45) !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 8px rgba(239, 68, 68, 0.85) !important;
+            text-shadow: none !important;
         }
 
         .header-box.is-simulated {
-            border-color: #ef4444 !important;
+            border-color: rgba(248, 113, 113, 0.75) !important;
             background: rgba(127, 29, 29, 0.45) !important;
         }
 
         #date-display-btn.is-simulated {
             color: #ff4d4d !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 8px rgba(239, 68, 68, 0.85) !important;
+            text-shadow: none !important;
         }
 
         #btn-now.is-simulated {
             background: #facc15 !important;
             color: #0f172a !important;
+            border-color: #fde047 !important;
             text-shadow: none !important;
-            box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+            box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+        }
+
+        #strip-clock-readout {
+            background: rgba(15, 23, 42, 0.9);
+            color: #39ff14;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            border-radius: 6px;
+            padding: 3px 10px;
+            font-size: 0.92rem;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            line-height: 1.25;
+            white-space: nowrap;
+            text-shadow: none !important;
+            -webkit-text-stroke: 0px transparent !important;
+            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+        }
+        #strip-clock-readout:hover {
+            background: #1e293b;
+            border-color: rgba(57, 255, 20, 0.55);
         }
 
         #strip-clock-readout.is-simulated {
             color: #ff4d4d !important;
-            border-color: #ef4444 !important;
+            border-color: rgba(248, 113, 113, 0.75) !important;
             background: rgba(127, 29, 29, 0.55) !important;
+        }
+
+        .strip-today-date-badge {
+            display: none;
+            align-items: center;
+            gap: 4px;
+            background: rgba(15, 23, 42, 0.9);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: nowrap;
+            text-shadow: none !important;
+            -webkit-text-stroke: 0px transparent !important;
+        }
+        .strip-today-date-badge.visible {
+            display: inline-flex;
+        }
+        .strip-today-date-badge strong {
+            color: #39ff14;
+            font-weight: 700;
         }
 
         .sim-inline-badge {
@@ -677,30 +725,13 @@
 
         .strip-clock-bar {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: center;
             gap: 6px;
             width: 100%;
             box-sizing: border-box;
             margin-top: 2px;
-        }
-
-        #strip-clock-readout {
-            background: #0f172a;
-            color: #39ff14;
-            border: 1px solid #38bdf8;
-            border-radius: 6px;
-            padding: 3px 10px;
-            font-size: 0.92rem;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-            cursor: pointer;
-            line-height: 1.25;
-            text-shadow: none !important;
-            -webkit-text-stroke: 0px transparent !important;
-        }
-        #strip-clock-readout:hover {
-            background: #1e293b;
         }
 
         .strip-center-cursor {
@@ -941,6 +972,7 @@
                 </div>
 
                 <div id="strip-clock-bar" class="strip-clock-bar">
+                    <span id="strip-today-date-badge" class="strip-today-date-badge">Oggi: <strong id="strip-today-date-val">--/--/----</strong></span>
                     <button type="button" id="strip-time-prev" class="strip-year-step" onclick="changeHour(-1)" title="Un'ora indietro">&lt;</button>
                     <div id="strip-clock-readout" onclick="const t = document.getElementById('input-time'); if (t && typeof t.showPicker === 'function') t.showPicker();" title="Imposta ora">00:00:00</div>
                     <button type="button" id="strip-time-next" class="strip-year-step" onclick="changeHour(1)" title="Un'ora in avanti">&gt;</button>
@@ -1048,6 +1080,14 @@
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
 
+        function formatTodayDateStr() {
+            const nowEff = getEffectiveDate();
+            const d = String(nowEff.getUTCDate()).padStart(2, '0');
+            const m = String(nowEff.getUTCMonth() + 1).padStart(2, '0');
+            const y = nowEff.getUTCFullYear();
+            return `${d}/${m}/${y}`;
+        }
+
         function syncSimulationVisualIndicators() {
             const simActive = Boolean(isCustomTime);
             const simInlineBadge = document.getElementById('sim-inline-badge');
@@ -1057,6 +1097,8 @@
             const nowBtn = document.getElementById('btn-now');
             const stripClock = document.getElementById('strip-clock-readout');
             const clockFace = document.getElementById('clock-face');
+            const stripTodayBadge = document.getElementById('strip-today-date-badge');
+            const stripTodayVal = document.getElementById('strip-today-date-val');
 
             if (simInlineBadge) simInlineBadge.classList.toggle('visible', simActive);
             if (clockEl) clockEl.classList.toggle('is-simulated', simActive);
@@ -1065,6 +1107,13 @@
             if (nowBtn) nowBtn.classList.toggle('is-simulated', simActive);
             if (stripClock) stripClock.classList.toggle('is-simulated', simActive);
             if (clockFace) clockFace.classList.toggle('is-simulated', simActive);
+
+            if (stripTodayBadge) {
+                stripTodayBadge.classList.toggle('visible', simActive);
+                if (simActive && stripTodayVal) {
+                    stripTodayVal.textContent = formatTodayDateStr();
+                }
+            }
         }
 
         function persistSimulationStateForMap() {
@@ -1562,6 +1611,7 @@
                     btn.classList.add('active');
                     btn.innerText = '✕ Dati';
                 }
+                syncSimulationVisualIndicators();
                 populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                 ensureYearStripBuilt(selectedDate.getUTCFullYear());
                 syncStripToSelectedDate(false);
@@ -2062,6 +2112,11 @@
             document.getElementById('input-date').value = `${year}-${month}-${day}`;
             document.getElementById('date-display-btn').innerText = `${day}/${month}/${year}`;
             document.getElementById('input-time').value = `${hours}:${minutes}`;
+
+            if (isCustomTime) {
+                const stripTodayVal = document.getElementById('strip-today-date-val');
+                if (stripTodayVal) stripTodayVal.textContent = formatTodayDateStr();
+            }
         }
 
         function onDateChanged(val) {
