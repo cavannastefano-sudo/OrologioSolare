@@ -1335,27 +1335,6 @@
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
             const moonPt = projectMoonContinuousToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
-            const baseMs = activeDate.getTime();
-            const arcCoords = [];
-            const steps = 720;
-            for (let i = 0; i <= steps; i++) {
-                const offsetHours = -12 + (24 * i) / steps;
-                const p = computeLunarPositionAtDate(currentLat, currentLon, new Date(baseMs + offsetHours * 3600000));
-                arcCoords.push(projectMoonContinuousToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
-            }
-
-            if (arcCoords.length > 1) {
-                L.polyline(arcCoords, {
-                    color: moonPos.isUp ? '#fde68a' : '#64748b',
-                    weight: 2.3,
-                    opacity: moonPos.isUp ? 0.94 : 0.68,
-                    dashArray: moonPos.isUp ? null : '5 4',
-                    lineCap: 'round',
-                    lineJoin: 'round',
-                    interactive: false
-                }).addTo(sunGroup);
-            }
-
             L.polyline([center, moonPt], {
                 color: moonPos.isUp ? '#fde68a' : '#475569',
                 weight: 2.2,
