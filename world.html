@@ -1216,7 +1216,7 @@
             return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
         }
 
-        // --- POSIZIONE SUBLUNARE + OMBREGGIATURA LUNARE SULLA TERRA (DENTRO IL LAYER SOLE) ---
+        // --- POSIZIONE SUBLUNARE + OMBREGGIATURA LUNARE CALCOLATA COME IL SOLE (TONO VINTAGE CHIARO) ---
         function getSublunarPoint(date) {
             const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
             const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
@@ -1249,29 +1249,50 @@
 
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
+            const moonTermLine = [];
 
-            // Ombreggiatura / proiezione lunare sulla superficie terrestre intorno al punto sublunare
-            L.circle([subMoon.lat, subMoon.lon], {
-                radius: 1850000,
-                color: '#cbd5e1',
-                weight: 1.4,
-                opacity: 0.78,
-                dashArray: '4 4',
-                fillColor: '#0f172a',
-                fillOpacity: 0.34,
+            for (let lon = -180; lon <= 180; lon += 2) {
+                moonTermLine.push([getTerminatorLatAtLon(lon, subMoon.lat, subMoon.lon), lon]);
+            }
+
+            // Emisfero opposto al punto sublunare calcolato esattamente come per il Sole, con tinta vintage chiara
+            const northOpposite = !isPointInNight(85, subMoon.lon, subMoon.lat, subMoon.lon);
+            const poleLat = northOpposite ? 85 : -85;
+
+            const moonShadowPolyPts = [
+                [poleLat, -180],
+                ...moonTermLine,
+                [poleLat, 180]
+            ];
+
+            L.polygon(moonShadowPolyPts, {
+                color: '#d8be8a',
+                weight: 1.3,
+                opacity: 0.72,
+                dashArray: '5 4',
+                fillColor: '#e6cf9c',
+                fillOpacity: 0.16,
+                interactive: false
+            }).addTo(sunGroup);
+
+            L.polyline(moonTermLine, {
+                color: '#e5cf9b',
+                weight: 1.5,
+                opacity: 0.75,
+                dashArray: '3 5',
                 interactive: false
             }).addTo(sunGroup);
 
             L.circleMarker([subMoon.lat, subMoon.lon], {
                 radius: 8,
-                color: '#0f172a',
+                color: '#785a28',
                 weight: 2,
-                fillColor: '#f8fafc',
+                fillColor: '#f5ebd1',
                 fillOpacity: 0.96,
                 interactive: false
             })
                 .bindTooltip(
-                    `🌕 Luna e ombra: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
