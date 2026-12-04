@@ -12,13 +12,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
-    <script type="module">
-        import * as SunCalc3 from 'https://esm.sh/suncalc3@1.5.1';
-        window.SunCalc3 = SunCalc3;
-        if (typeof window.onSunCalc3Ready === 'function') {
-            window.onSunCalc3Ready();
-        }
-    </script>
+    <script src="https://unpkg.com/suncalc@1.9.0/suncalc.js"></script>
 
     <style>
         :root {
@@ -1267,7 +1261,7 @@
             return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
         }
 
-        // --- COORDINATE LUNARI E POSIZIONE SULLA BUSSOLA ---
+        // --- COORDINATE LUNARI E POSIZIONE SULLA BUSSOLA (SOLO SUNCALC) ---
         function getSublunarPoint(date) {
             const daysSinceJ2000 = (date.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
             const L = ((218.316 + 13.176396 * daysSinceJ2000) % 360 + 360) % 360;
@@ -1299,10 +1293,10 @@
         }
 
         function computeLunarPositionAtDate(lat, lon, date) {
-            const sc3 = window.SunCalc3;
-            if (sc3 && typeof sc3.getMoonPosition === 'function') {
+            const sc = window.SunCalc;
+            if (sc && typeof sc.getMoonPosition === 'function') {
                 try {
-                    const moon = sc3.getMoonPosition(date, lat, lon);
+                    const moon = sc.getMoonPosition(date, lat, lon);
                     if (moon && typeof moon.azimuth === 'number' && typeof moon.altitude === 'number') {
                         const azimuthDeg = ((180 + moon.azimuth * RAD2DEG) % 360 + 360) % 360;
                         const elevationDeg = moon.altitude * RAD2DEG;
@@ -1318,25 +1312,27 @@
             return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
         }
 
-        window.onSunCalc3Ready = function () {
-            if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
-                renderSunPositionOverlay();
-            }
-        };
+        function projectMoonContinuousToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg) {
+            const clampedElev = Math.max(-35, Math.min(90, elevationDeg));
+            const radialFraction = Math.max(0.05, Math.min(1.08, 1 - (clampedElev / 90)));
+            return pointFromScreenPolar(ptCenter, radiusPx, radialFraction, azimuthDeg);
+        }
 
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
+            const moonLocal = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
+            const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
 
             L.circleMarker([subMoon.lat, subMoon.lon], {
                 radius: 8,
-                color: '#785a28',
+                color: moonIsUp ? '#785a28' : '#1e293b',
                 weight: 2,
-                fillColor: '#f5ebd1',
-                fillOpacity: 0.96,
+                fillColor: moonIsUp ? '#f5ebd1' : '#334155',
+                fillOpacity: moonIsUp ? 0.96 : 0.78,
                 interactive: false
             })
                 .bindTooltip(
-                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°${moonIsUp ? '' : ' (Sotto orizzonte qui)'}`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -1346,22 +1342,46 @@
             if (!showMoonCompassAndBand) return;
 
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
-            const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
+            const moonPt = projectMoonContinuousToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
+            // Linea continua lunare (720 campioni su 24 ore, senza pezzi saltati scorrendo il tempo)
+            const baseMs = activeDate.getTime();
+            const arcCoords = [];
+            const steps = 720;
+            for (let i = 0; i <= steps; i++) {
+                const offsetHours = -12 + (24 * i) / steps;
+                const p = computeLunarPositionAtDate(currentLat, currentLon, new Date(baseMs + offsetHours * 3600000));
+                arcCoords.push(projectMoonContinuousToScreenCompass(ptCenter, radiusPx, p.azimuthDeg, p.elevationDeg));
+            }
+
+            if (arcCoords.length > 1) {
+                L.polyline(arcCoords, {
+                    color: moonPos.isUp ? '#fde68a' : '#64748b',
+                    weight: 2.3,
+                    opacity: moonPos.isUp ? 0.94 : 0.68,
+                    dashArray: moonPos.isUp ? null : '5 4',
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
+            // Raggio dal centro alla Luna: più scuro/spento se sotto l'orizzonte
             L.polyline([center, moonPt], {
-                color: '#fde68a',
+                color: moonPos.isUp ? '#fde68a' : '#475569',
                 weight: 2.2,
-                opacity: 0.9,
+                opacity: moonPos.isUp ? 0.9 : 0.68,
                 dashArray: moonPos.isUp ? null : '3 4',
                 interactive: false
             }).addTo(sunGroup);
 
+            // Marcatore Luna: chiaro e dorato sopra l'orizzonte, scuro e spento sotto l'orizzonte
             L.circleMarker(moonPt, {
                 radius: 7.5,
-                color: '#785a28',
+                color: moonPos.isUp ? '#785a28' : '#0f172a',
                 weight: 2,
-                fillColor: '#fef3c7',
-                fillOpacity: 1,
+                fillColor: moonPos.isUp ? '#fef3c7' : '#334155',
+                fillOpacity: moonPos.isUp ? 1 : 0.85,
                 interactive: false
             })
                 .bindTooltip(
