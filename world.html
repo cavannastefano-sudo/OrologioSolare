@@ -486,6 +486,47 @@
             pointer-events: none;
         }
 
+        .red-point-pole-wrap {
+            position: relative;
+            width: 20px;
+            height: 30px;
+            transform: translate(-10px, -24px);
+            pointer-events: none;
+        }
+
+        .red-point-pole-stem {
+            position: absolute;
+            left: 9px;
+            top: 2px;
+            width: 2px;
+            height: 19px;
+            background: #ffffff;
+            box-shadow: 0 0 4px #000000;
+        }
+
+        .red-point-pole-cap {
+            position: absolute;
+            left: 6px;
+            top: 0px;
+            width: 8px;
+            height: 5px;
+            border-radius: 2px;
+            background: #ff2e4c;
+            border: 1px solid #ffffff;
+        }
+
+        .red-point-pole-base {
+            position: absolute;
+            left: 5px;
+            top: 17px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff1e38;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 6px rgba(255, 30, 56, 0.95);
+        }
+
         @media (max-width: 820px) {
             .app-frame {
                 padding: 18px 6px 1px 6px;
@@ -916,6 +957,9 @@
             } catch (e) {
                 try { map.invalidateSize(); } catch (e2) {}
             }
+            if (typeof renderRedPointPoleAndPointerShadow === 'function') {
+                try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
+            }
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -1015,6 +1059,100 @@
             const n = getDayOfYearUTC(date);
             const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600 + date.getUTCMilliseconds() / 3600000;
             return computeSolarPositionForUtcHours(lat, lon, utcHours, n);
+        }
+
+        // --- PALETTO CENTRALE SULLA PUNTA ROSSA + OMBRA A PUNTALE NERO/GRIGIO SCURO ---
+        let redPoleMarker = null;
+        let pointerShadowPolygon = null;
+
+        function renderRedPointPoleAndPointerShadow() {
+            if (!map || !map._loaded) return;
+            if (typeof currentLat !== 'number' || typeof currentLon !== 'number' || Number.isNaN(currentLat) || Number.isNaN(currentLon)) return;
+
+            const poleIcon = L.divIcon({
+                className: 'red-point-pole-icon',
+                html: `
+                    <div class="red-point-pole-wrap">
+                        <div class="red-point-pole-cap"></div>
+                        <div class="red-point-pole-stem"></div>
+                        <div class="red-point-pole-base"></div>
+                    </div>
+                `,
+                iconSize: [20, 30],
+                iconAnchor: [0, 0]
+            });
+
+            if (!redPoleMarker) {
+                redPoleMarker = L.marker([currentLat, currentLon], {
+                    icon: poleIcon,
+                    interactive: false,
+                    zIndexOffset: 950
+                }).addTo(map);
+            } else {
+                redPoleMarker.setLatLng([currentLat, currentLon]);
+                redPoleMarker.setIcon(poleIcon);
+            }
+
+            const activeDate = getActiveDate();
+            const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+
+            // Se il sole è sotto o rasente l'orizzonte (< 1°), rimuove l'ombra
+            if (!sun || sun.elevationDeg <= 1) {
+                if (pointerShadowPolygon) {
+                    map.removeLayer(pointerShadowPolygon);
+                    pointerShadowPolygon = null;
+                }
+                return;
+            }
+
+            // Direzione opposta al sole in gradi (0 = Nord, 90 = Est, 180 = Sud, 270 = Ovest)
+            const shadowBearingDeg = (sun.azimuthDeg + 180) % 360;
+            const perpBearingDeg = (shadowBearingDeg + 90) % 360;
+
+            // Lunghezza del puntale in pixel sullo schermo: più lungo con sole basso, più corto a mezzogiorno
+            const elevRad = Math.max(2, Math.min(89, sun.elevationDeg)) * DEG2RAD;
+            const poleHeightPx = 28;
+            const rawLenPx = poleHeightPx / Math.tan(elevRad);
+            const pointerLenPx = Math.max(24, Math.min(130, rawLenPx));
+
+            const baseHalfWidthPx = Math.max(5, Math.min(14, pointerLenPx * 0.14));
+            const shoulderDistPx = pointerLenPx * 0.68;
+            const shoulderHalfWidthPx = baseHalfWidthPx * 1.35;
+
+            const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
+
+            const toLatLngFromPx = (alongPx, acrossPx) => {
+                const alongRad = shadowBearingDeg * DEG2RAD;
+                const acrossRad = perpBearingDeg * DEG2RAD;
+                const dx = alongPx * Math.sin(alongRad) + acrossPx * Math.sin(acrossRad);
+                const dy = -(alongPx * Math.cos(alongRad) + acrossPx * Math.cos(acrossRad));
+                const ll = map.containerPointToLatLng(L.point(ptCenter.x + dx, ptCenter.y + dy));
+                return [ll.lat, ll.lng];
+            };
+
+            const pointerLatLngs = [
+                toLatLngFromPx(0, -baseHalfWidthPx),
+                toLatLngFromPx(shoulderDistPx, -shoulderHalfWidthPx),
+                toLatLngFromPx(pointerLenPx, 0),
+                toLatLngFromPx(shoulderDistPx, shoulderHalfWidthPx),
+                toLatLngFromPx(0, baseHalfWidthPx)
+            ];
+
+            const pointerStyle = {
+                color: '#090d16',
+                weight: 1.5,
+                opacity: 0.95,
+                fillColor: '#111827',
+                fillOpacity: 0.85,
+                interactive: false
+            };
+
+            if (!pointerShadowPolygon) {
+                pointerShadowPolygon = L.polygon(pointerLatLngs, pointerStyle).addTo(map);
+            } else {
+                pointerShadowPolygon.setLatLngs(pointerLatLngs);
+                pointerShadowPolygon.setStyle(pointerStyle);
+            }
         }
 
         function getSunriseSunsetAzimuths(lat, decl) {
@@ -1484,9 +1622,11 @@
             } else {
                 map.removeLayer(sunGroup);
             }
+            renderRedPointPoleAndPointerShadow();
         }
 
         map.on('zoomend moveend', () => {
+            try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
@@ -1901,6 +2041,7 @@
                 }
                 syncClockVisualState();
                 refreshTimezoneAndOffsetDisplay();
+                renderRedPointPoleAndPointerShadow();
                 if (showSun) {
                     renderSunPositionOverlay();
                 }
@@ -2183,11 +2324,12 @@
             handleMapClick(currentLat, currentLon, false, false, currentName);
         }
 
-        if (showSun) {
-            setTimeout(() => {
+        setTimeout(() => {
+            try { renderRedPointPoleAndPointerShadow(); } catch (e) {}
+            if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
-            }, 180);
-        }
+            }
+        }, 180);
 
         setInterval(() => {
             if (isLiveClock) {
