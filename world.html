@@ -188,6 +188,28 @@
             font-weight: 600;
         }
 
+        .menu-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 7px 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .menu-toggle-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-gold);
+            cursor: pointer;
+        }
+
         .menu-pole-box {
             display: flex;
             flex-direction: column;
@@ -669,6 +691,11 @@
                     </select>
                 </div>
 
+                <label class="menu-toggle-row" for="toggle-moon-compass">
+                    <span>🌕 Luna su bussola e fascia</span>
+                    <input id="toggle-moon-compass" type="checkbox" onchange="onMoonCompassToggle(this.checked)" />
+                </label>
+
                 <div id="menu-pole-box" class="menu-pole-box disabled">
                     <div class="menu-pole-header">
                         <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">20.0m</strong></label>
@@ -838,6 +865,23 @@
         let geocodeAbortController = null;
         let geocodeRequestSeq = 0;
 
+        const savedMoonCompass = safeGetStorage('sunclock_moon_compass');
+        let showMoonCompassAndBand = savedMoonCompass === null ? true : (savedMoonCompass === 'true');
+
+        function syncMoonCompassCheckbox() {
+            const cb = document.getElementById('toggle-moon-compass');
+            if (cb) cb.checked = Boolean(showMoonCompassAndBand);
+        }
+
+        function onMoonCompassToggle(checked) {
+            showMoonCompassAndBand = Boolean(checked);
+            safeSetStorage('sunclock_moon_compass', String(showMoonCompassAndBand));
+            syncMoonCompassCheckbox();
+            if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
+                renderSunPositionOverlay();
+            }
+        }
+
         const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
         let poleHeightMeters = (!Number.isNaN(savedPoleHeight) && savedPoleHeight >= 1 && savedPoleHeight <= 100)
             ? savedPoleHeight
@@ -850,6 +894,7 @@
         }
 
         function syncPoleControlsState() {
+            syncMoonCompassCheckbox();
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
@@ -1150,10 +1195,10 @@
             return { decl, eqTime };
         }
 
-        function computeSunFromHourAngle(latRad, decl, haRad) {
+        function computeBodyFromHourAngle(latRad, declRad, haRad) {
             const cosZenith = Math.max(-1, Math.min(1,
-                Math.sin(latRad) * Math.sin(decl) +
-                Math.cos(latRad) * Math.cos(decl) * Math.cos(haRad)
+                Math.sin(latRad) * Math.sin(declRad) +
+                Math.cos(latRad) * Math.cos(declRad) * Math.cos(haRad)
             ));
             const zenithRad = Math.acos(cosZenith);
             const elevationDeg = 90 - zenithRad * RAD2DEG;
@@ -1162,7 +1207,7 @@
             let azimuthDeg = 180;
             if (sinZenith > 1e-6 && Math.cos(latRad) > 1e-6) {
                 const cosAz = Math.max(-1, Math.min(1,
-                    (Math.sin(latRad) * cosZenith - Math.sin(decl)) /
+                    (Math.sin(latRad) * cosZenith - Math.sin(declRad)) /
                     (Math.cos(latRad) * sinZenith)
                 ));
                 const azAbs = Math.acos(cosAz) * RAD2DEG;
@@ -1173,7 +1218,11 @@
                     : ((180 - haRad * RAD2DEG) % 360 + 360) % 360;
             }
 
-            return { azimuthDeg, elevationDeg };
+            return { azimuthDeg, elevationDeg, isUp: elevationDeg > 0 };
+        }
+
+        function computeSunFromHourAngle(latRad, decl, haRad) {
+            return computeBodyFromHourAngle(latRad, decl, haRad);
         }
 
         function computeSolarPositionForUtcHours(lat, lon, utcHours, dayOfYear) {
@@ -1182,11 +1231,7 @@
             const timeOffsetMin = eqTime + 4 * lon;
             const trueSolarTimeMin = ((utcHours * 60 + timeOffsetMin) % 1440 + 1440) % 1440;
             const haDeg = trueSolarTimeMin / 4 - 180;
-            const res = computeSunFromHourAngle(latRad, decl, haDeg * DEG2RAD);
-            return {
-                ...res,
-                isUp: res.elevationDeg > 0
-            };
+            return computeSunFromHourAngle(latRad, decl, haDeg * DEG2RAD);
         }
 
         function computeSolarPosition(lat, lon, date) {
@@ -1244,7 +1289,25 @@
             let moonLon = ((raDeg - gmstDeg + 540) % 360) - 180;
             const moonLat = Math.max(-84.5, Math.min(84.5, decRad * RAD2DEG));
 
-            return { lat: moonLat, lon: moonLon };
+            return { lat: moonLat, lon: moonLon, decRad, raDeg, gmstDeg };
+        }
+
+        function computeLunarPositionForUtcHours(lat, lon, utcHours, dayOfYear) {
+            const year = getActiveDate().getUTCFullYear();
+            const d = new Date(Date.UTC(year, 0, 1) + (dayOfYear - 1) * 86400000 + utcHours * 3600000);
+            const sub = getSublunarPoint(d);
+            const localSiderealDeg = ((sub.gmstDeg + lon) % 360 + 360) % 360;
+            const haDeg = ((localSiderealDeg - sub.raDeg + 540) % 360) - 180;
+            const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
+            return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
+        }
+
+        function computeLunarPosition(lat, lon, activeDate) {
+            const sub = getSublunarPoint(activeDate);
+            const localSiderealDeg = ((sub.gmstDeg + lon) % 360 + 360) % 360;
+            const haDeg = ((localSiderealDeg - sub.raDeg + 540) % 360) - 180;
+            const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
+            return computeBodyFromHourAngle(latRad, sub.decRad, haDeg * DEG2RAD);
         }
 
         function appendMoonMarkerToSunLayer(activeDate) {
@@ -1255,7 +1318,6 @@
                 moonTermLine.push([getTerminatorLatAtLon(lon, subMoon.lat, subMoon.lon), lon]);
             }
 
-            // Emisfero opposto al punto sublunare calcolato esattamente come per il Sole, con tinta vintage chiara
             const northOpposite = !isPointInNight(85, subMoon.lon, subMoon.lat, subMoon.lon);
             const poleLat = northOpposite ? 85 : -85;
 
@@ -1293,6 +1355,69 @@
             })
                 .bindTooltip(
                     `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°`,
+                    { direction: 'top' }
+                )
+                .addTo(sunGroup);
+        }
+
+        function appendMoonCompassAndBandToSunLayer(center, ptCenter, radiusPx, activeDate) {
+            if (!showMoonCompassAndBand) return;
+
+            const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
+            const subMoon = getSublunarPoint(activeDate);
+            const todayDayOfYear = getDayOfYearUTC(activeDate);
+
+            // Fascia luminosa di giorno lunare (campionamento su 24h per trovare l'arco sopra l'orizzonte)
+            const upPoints = [];
+            for (let i = 0; i <= 144; i++) {
+                const h = (24 * i) / 144;
+                const pos = computeLunarPositionForUtcHours(currentLat, currentLon, h, todayDayOfYear);
+                if (pos.isUp) {
+                    upPoints.push(projectSunToScreenCompass(ptCenter, radiusPx, pos.azimuthDeg, pos.elevationDeg));
+                }
+            }
+
+            if (upPoints.length > 1) {
+                L.polyline(upPoints, {
+                    color: '#e6cf9c',
+                    weight: 6,
+                    opacity: 0.24,
+                    lineCap: 'round',
+                    interactive: false
+                }).addTo(sunGroup);
+
+                L.polyline(upPoints, {
+                    color: '#f5ebd1',
+                    weight: 1.8,
+                    opacity: 0.78,
+                    dashArray: '4 4',
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
+            const localSiderealDeg = ((subMoon.gmstDeg + currentLon) % 360 + 360) % 360;
+            const haDeg = ((localSiderealDeg - subMoon.raDeg + 540) % 360) - 180;
+            const moonPos = computeBodyFromHourAngle(latRad, subMoon.decRad, haDeg * DEG2RAD);
+            const moonPt = projectSunToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
+
+            L.polyline([center, moonPt], {
+                color: moonPos.isUp ? '#f5ebd1' : '#94a3b8',
+                weight: 2,
+                opacity: moonPos.isUp ? 0.85 : 0.45,
+                dashArray: moonPos.isUp ? null : '3 4',
+                interactive: false
+            }).addTo(sunGroup);
+
+            L.circleMarker(moonPt, {
+                radius: 7,
+                color: '#785a28',
+                weight: 1.8,
+                fillColor: moonPos.isUp ? '#f5ebd1' : '#cbd5e1',
+                fillOpacity: 0.95,
+                interactive: false
+            })
+                .bindTooltip(
+                    `🌕 Luna • Azimut: ${moonPos.azimuthDeg.toFixed(1)}° • Altitudine: ${moonPos.elevationDeg.toFixed(1)}°${moonPos.isUp ? '' : ' (Sotto orizzonte)'}`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -1623,7 +1748,9 @@
             const sub = getSubsolarPoint(activeDate);
 
             appendNightTerminatorToSunLayer(activeDate);
-            appendMoonMarkerToSunLayer(activeDate);
+            if (showMoonCompassAndBand) {
+                appendMoonMarkerToSunLayer(activeDate);
+            }
 
             const summerSolsticeLat = 23.439;
             L.polyline(buildFullWidthHorizontalLine(summerSolsticeLat), {
@@ -1891,6 +2018,8 @@
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
+
+            appendMoonCompassAndBandToSunLayer(center, ptCenter, radiusPx, activeDate);
         }
 
         function toggleSunLayer() {
