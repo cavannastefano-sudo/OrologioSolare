@@ -361,7 +361,7 @@
             background: var(--compass-uniform-blue);
             align-items: center;
             justify-content: center;
-            padding: 2px;
+            padding: 4px;
         }
 
         #compass-view-layer.active {
@@ -369,11 +369,14 @@
         }
 
         #compass-view-canvas {
-            width: min(99vw, 96vh, 820px);
-            height: min(99vw, 96vh, 820px);
+            --compass-size: min(92vw, 68vh, 760px);
+            width: var(--compass-size);
+            height: var(--compass-size);
+            aspect-ratio: 1 / 1;
             max-width: 100%;
             max-height: 100%;
             display: block;
+            flex: 0 0 auto;
         }
 
         .under-map-toolbar {
@@ -673,8 +676,9 @@
             }
 
             #compass-view-canvas {
-                width: min(99vw, 66vh, 620px);
-                height: min(99vw, 66vh, 620px);
+                --compass-size: min(94vw, 60vh, 520px);
+                width: var(--compass-size);
+                height: var(--compass-size);
             }
 
             .under-map-toolbar {
@@ -931,7 +935,6 @@
         const savedMoonCompass = safeGetStorage('sunclock_moon_compass');
         let showMoonCompassAndBand = savedMoonCompass === null ? true : (savedMoonCompass === 'true');
 
-        // Default su false dopo svuotamento cache: la pagina parte pulita su Mappa Chiara senza livelli attivi
         let compassReplacesMap = safeGetStorage('sunclock_compass_replaces_map') === 'true';
 
         function clamp01(v) {
