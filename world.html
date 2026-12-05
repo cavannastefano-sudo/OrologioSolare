@@ -2131,9 +2131,9 @@
             const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
 
             L.circleMarker([subMoon.lat, subMoon.lon], {
-                radius: 13.5,
+                radius: 8.5,
                 color: moonIsUp ? '#785a28' : '#1e293b',
-                weight: 2.5,
+                weight: 2,
                 fillColor: moonIsUp ? '#f5ebd1' : '#334155',
                 fillOpacity: moonIsUp ? 0.96 : 0.78,
                 interactive: false
@@ -2153,16 +2153,16 @@
 
             L.polyline([center, moonPt], {
                 color: moonPos.isUp ? '#fde68a' : '#475569',
-                weight: 2.8,
+                weight: 2.2,
                 opacity: moonPos.isUp ? 0.92 : 0.72,
                 dashArray: moonPos.isUp ? null : '3 4',
                 interactive: false
             }).addTo(sunGroup);
 
             L.circleMarker(moonPt, {
-                radius: 13.5,
+                radius: 8.5,
                 color: moonPos.isUp ? '#b45309' : '#0f172a',
-                weight: 2.5,
+                weight: 2,
                 fillColor: moonPos.isUp ? '#fef3c7' : '#334155',
                 fillOpacity: moonPos.isUp ? 1 : 0.85,
                 interactive: false
@@ -2547,9 +2547,9 @@
             }).addTo(sunGroup);
 
             L.circleMarker([currentSunLat, sub.lon], {
-                radius: 14,
+                radius: 9,
                 color: '#ffffff',
-                weight: 2.6,
+                weight: 2,
                 fillColor: '#ef4444',
                 fillOpacity: 1,
                 interactive: false
@@ -2806,15 +2806,15 @@
 
             L.polyline([center, sunCurrentPt], {
                 color: sun.isUp ? '#ef4444' : '#cbd5e1',
-                weight: 3.4,
+                weight: 2.8,
                 opacity: 0.96,
                 interactive: false
             }).addTo(sunGroup);
 
             L.circleMarker(sunCurrentPt, {
-                radius: sun.isUp ? 14 : 13,
+                radius: sun.isUp ? 9.5 : 8.5,
                 color: '#ffffff',
-                weight: 2.5,
+                weight: 2,
                 fillColor: sun.isUp ? '#ef4444' : '#64748b',
                 fillOpacity: 1,
                 interactive: false
