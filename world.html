@@ -1067,6 +1067,7 @@
                 }
             }
 
+            // Fallback: spingi radialmente dal centro della bussola finché esce dai cardinali
             const dirX = (px - cx) || 1;
             const dirY = (py - cy) || -1;
             const len = Math.hypot(dirX, dirY) || 1;
@@ -1290,23 +1291,15 @@
                 ctx.closePath();
                 ctx.fillStyle = mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
                 ctx.fill();
-            } else if (todayArc.pts.length > 1 && todayArc.azPts.length > 1) {
-                const startAz = todayArc.azPts[0];
-                const endAz = todayArc.azPts[todayArc.azPts.length - 1];
-                const spanDeg = ((endAz - startAz + 360) % 360) || 180;
-                const outerRimPts = [];
-                const rimSteps = 48;
-                for (let i = 0; i <= rimSteps; i++) {
-                    const az = (startAz + (spanDeg * i) / rimSteps) % 360;
+            } else if (todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => {
                     const rad = azToRad(az);
-                    outerRimPts.push({ x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR });
-                }
-
-                const sectorPoly = [...todayArc.pts, ...outerRimPts.reverse()];
+                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
+                });
                 ctx.beginPath();
-                sectorPoly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
+                ctx.moveTo(cx, cy);
+                outerSectorPts.forEach((pt) => {
+                    ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
                 ctx.fillStyle = mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
@@ -2845,13 +2838,9 @@
                     fillOpacity: 0.24,
                     interactive: false
                 }).addTo(sunGroup);
-            } else if (!todayArc.isPolarNight && todayArc.points && todayArc.points.length > 1 && todayArc.azPts && todayArc.azPts.length > 1) {
-                const startAz = todayArc.azPts[0];
-                const endAz = todayArc.azPts[todayArc.azPts.length - 1];
-                const outerRimPts = buildScreenHorizonArc(ptCenter, radiusPx, startAz, endAz, 36);
-                const sectorPoly = [...todayArc.points, ...outerRimPts.reverse()];
-
-                L.polygon(sectorPoly, {
+            } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
+                L.polygon([center, ...outerSectorPts], {
                     color: '#14b8a6',
                     weight: 1.2,
                     opacity: 0.72,
