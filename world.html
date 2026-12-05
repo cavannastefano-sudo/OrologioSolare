@@ -1023,6 +1023,74 @@
             };
         }
 
+        function boxesOverlap(a, b, pad = 0) {
+            return !(
+                a.x + a.w + pad <= b.x ||
+                a.x - pad >= b.x + b.w ||
+                a.y + a.h + pad <= b.y ||
+                a.y - pad >= b.y + b.h
+            );
+        }
+
+        function resolveHourLabelPosition(ctx, labelTxt, px, py, cx, cy, innerR, cardinalBoxes, placedBoxes, w, h) {
+            const metrics = ctx.measureText(labelTxt);
+            const fontMatch = ctx.font.match(/(\d+)px/);
+            const fontPx = fontMatch ? parseInt(fontMatch[1], 10) : 28;
+            const boxW = metrics.width + 10;
+            const boxH = fontPx + 6;
+
+            const candidates = [
+                { dx: 18, dy: 0 },
+                { dx: 0, dy: -22 },
+                { dx: 0, dy: 22 },
+                { dx: -18, dy: 0 },
+                { dx: 24, dy: -16 },
+                { dx: 24, dy: 16 },
+                { dx: -24, dy: -16 },
+                { dx: -24, dy: 16 },
+                { dx: 36, dy: 0 },
+                { dx: -36, dy: 0 },
+                { dx: 0, dy: -36 },
+                { dx: 0, dy: 36 }
+            ];
+
+            for (let i = 0; i < candidates.length; i++) {
+                const tx = px + candidates[i].dx;
+                const ty = py + candidates[i].dy;
+                const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
+                const inBounds = box.x >= 6 && box.x + box.w <= w - 6 && box.y >= 6 && box.y + box.h <= h - 6;
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                if (inBounds && !hitsCardinal && !hitsHour) {
+                    placedBoxes.push(box);
+                    return { x: tx, y: ty };
+                }
+            }
+
+            // Fallback: spingi radialmente dal centro della bussola finché esce dai cardinali
+            const dirX = (px - cx) || 1;
+            const dirY = (py - cy) || -1;
+            const len = Math.hypot(dirX, dirY) || 1;
+            const ux = dirX / len;
+            const uy = dirY / len;
+
+            for (let step = 12; step <= innerR * 0.65; step += 6) {
+                const tx = px + ux * step;
+                const ty = py + uy * step;
+                const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                if (!hitsCardinal && !hitsHour) {
+                    placedBoxes.push(box);
+                    return { x: tx, y: ty };
+                }
+            }
+
+            const fallbackBox = { x: px - boxW / 2, y: py - 24 - boxH / 2, w: boxW, h: boxH };
+            placedBoxes.push(fallbackBox);
+            return { x: px, y: py - 24 };
+        }
+
         function drawCompassViewLayer() {
             const canvas = document.getElementById('compass-view-canvas');
             if (!canvas || typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
@@ -1061,7 +1129,7 @@
             const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
             const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
             const tickStroke = mixHex('#0f2912', '#86efac', nf);
-            const degreeText = '#fef08a';
+            const degreeText = '#ffffff';
             const degreeStroke = '#0f172a';
             const cardinalText = '#ffffff';
             const cardinalStroke = '#0f172a';
@@ -1272,9 +1340,28 @@
                 ctx.stroke();
             }
 
+            const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
+            ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const cardinalsCanvas = [
+                { txt: 'N', x: cx, y: cy - innerR * 0.72 },
+                { txt: 'S', x: cx, y: cy + innerR * 0.72 },
+                { txt: 'E', x: cx + innerR * 0.72, y: cy },
+                { txt: 'W', x: cx - innerR * 0.72, y: cy }
+            ];
+            const cardinalBoxes = cardinalsCanvas.map((c) => {
+                const m = ctx.measureText(c.txt);
+                const bw = m.width + 8;
+                const bh = cardinalFontPx + 6;
+                return { x: c.x - bw / 2, y: c.y - bh / 2, w: bw, h: bh };
+            });
+
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
             const hourFontPx = Math.max(26, Math.round(innerR * 0.088));
+            const placedHourBoxes = [];
+
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
@@ -1289,58 +1376,44 @@
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
+                const labelTxt = String(localHour);
                 ctx.save();
                 ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
                 ctx.fillStyle = '#fef08a';
                 ctx.strokeStyle = '#0f172a';
                 ctx.lineWidth = 5.5;
-                const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                let tx = px;
-                let ty = py - 18;
-                if (localHour === 12) {
-                    ctx.textAlign = 'left';
-                    ctx.textBaseline = 'middle';
-                    tx = px + 18;
-                    ty = py;
-                } else if (localHour === 9) {
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    tx = px;
-                    ty = py - 12;
-                } else if (localHour === 18) {
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'middle';
-                    tx = px - 16;
-                    ty = py;
-                } else if (localHour < 12) {
-                    ctx.textAlign = 'left';
-                    ctx.textBaseline = 'bottom';
-                    tx = px + 12;
-                    ty = py - 10;
-                } else {
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'bottom';
-                    tx = px - 12;
-                    ty = py - 10;
-                }
-                ctx.strokeText(labelTxt, tx, ty);
-                ctx.fillText(labelTxt, tx, ty);
+
+                const pos = resolveHourLabelPosition(
+                    ctx,
+                    labelTxt,
+                    px,
+                    py,
+                    cx,
+                    cy,
+                    innerR,
+                    cardinalBoxes,
+                    placedHourBoxes,
+                    w,
+                    h
+                );
+
+                ctx.strokeText(labelTxt, pos.x, pos.y);
+                ctx.fillText(labelTxt, pos.x, pos.y);
                 ctx.restore();
             });
 
-            const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
             ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
             ctx.strokeStyle = cardinalStroke;
             ctx.lineWidth = 5.5;
             ctx.fillStyle = cardinalText;
-            const drawCardinal = (txt, x, y) => {
-                ctx.strokeText(txt, x, y);
-                ctx.fillText(txt, x, y);
-            };
-            drawCardinal('N', cx, cy - innerR * 0.72);
-            drawCardinal('S', cx, cy + innerR * 0.72);
-            drawCardinal('E', cx + innerR * 0.72, cy);
-            drawCardinal('W', cx - innerR * 0.72, cy);
+            cardinalsCanvas.forEach((c) => {
+                ctx.strokeText(c.txt, c.x, c.y);
+                ctx.fillText(c.txt, c.x, c.y);
+            });
 
             ctx.restore();
 
@@ -2874,9 +2947,9 @@
                     interactive: false,
                     icon: L.divIcon({
                         className: 'sun-hour-label',
-                        html: `${String(localHour).padStart(2, '0')}:00`,
-                        iconSize: [44, 18],
-                        iconAnchor: [22, -6]
+                        html: String(localHour),
+                        iconSize: [28, 18],
+                        iconAnchor: [14, -6]
                     })
                 }).addTo(sunGroup);
             });
