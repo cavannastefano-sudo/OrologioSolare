@@ -82,7 +82,7 @@
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
-        /* Stile originale identico alla seconda immagine in modalità normale */
+        /* Stile originale in modalità normale */
         #digital-clock {
             font-size: 1.15rem;
             font-weight: bold;
@@ -96,7 +96,7 @@
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
-            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+            transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         .header-box {
@@ -109,7 +109,7 @@
             gap: 6px;
             box-sizing: border-box;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
-            transition: border-color 0.2s ease, background-color 0.2s ease;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         #date-display-btn {
@@ -142,17 +142,17 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Solo in modalità simulazione */
+        /* Modalità simulazione: sfondo invariato, bordi rossi su tutto */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
-            border: 2px solid #000000 !important;
-            background: rgba(15, 23, 42, 0.88) !important;
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
             text-shadow: none !important;
         }
 
         .header-box.is-simulated {
-            border: 2px solid #000000 !important;
-            background: rgba(15, 23, 42, 0.88) !important;
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
         }
 
         #date-display-btn.is-simulated {
@@ -163,9 +163,9 @@
         #btn-now.is-simulated {
             background: #facc15 !important;
             color: #0f172a !important;
-            border-color: #fde047 !important;
+            border: 1px solid #ef4444 !important;
             text-shadow: none !important;
-            box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
         }
 
         #strip-clock-readout {
@@ -181,13 +181,13 @@
             line-height: 1.25;
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
-            transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+            transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         #strip-clock-readout.is-simulated {
             color: #ff4d4d !important;
-            border: 2px solid #000000 !important;
-            background: rgba(15, 23, 42, 0.88) !important;
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65) !important;
             text-shadow: none !important;
         }
 
@@ -198,8 +198,8 @@
             gap: 5px;
             padding: 3px 9px;
             border-radius: 999px;
-            background: #2b2d31;
-            border: 1px solid #52525b;
+            background: rgba(24, 24, 27, 0.9);
+            border: 1.5px solid #ef4444;
             color: #f8fafc;
             font-size: 0.72rem;
             font-weight: 700;
@@ -208,7 +208,7 @@
             white-space: nowrap;
             flex: 0 1 auto;
             min-width: 0;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
         }
@@ -242,7 +242,7 @@
             padding: 4px 10px;
             border-radius: 6px;
             background: rgba(127, 29, 29, 0.55);
-            border: 1px solid rgba(248, 113, 113, 0.75);
+            border: 1px solid #ef4444;
             color: #fecaca;
             font-size: 0.78rem;
             font-weight: 600;
@@ -271,11 +271,16 @@
             gap: 4px;
             white-space: nowrap;
             flex-shrink: 0;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .home-btn:hover {
             background: #0284c7;
             color: #ffffff;
             border-color: #e0f2fe;
+        }
+        .home-btn.is-simulated {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6) !important;
         }
 
         .dst-container {
@@ -292,6 +297,11 @@
             cursor: pointer;
             white-space: nowrap;
             flex-shrink: 0;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .dst-container.is-simulated {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6) !important;
         }
 
         .dst-mode-dot {
@@ -324,8 +334,8 @@
             transition: border-color 0.25s ease, box-shadow 0.25s ease;
         }
         #clock-face.is-simulated {
-            border-color: #ef4444;
-            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.45);
+            border: 4px solid #ef4444 !important;
+            box-shadow: 0 0 22px rgba(239, 68, 68, 0.75), 0 10px 30px rgba(0,0,0,0.8) !important;
         }
         
         #clockCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
@@ -451,6 +461,23 @@
             display: flex;
             flex-direction: column;
             justify-content: center;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .info-panel-box.is-simulated {
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0,0,0,0.8) !important;
+        }
+
+        .info-panel-box.is-simulated .strip-stage,
+        .info-panel-box.is-simulated .strip-sun-bar,
+        .info-panel-box.is-simulated .strip-year-select,
+        .info-panel-box.is-simulated .strip-year-step,
+        .info-panel-box.is-simulated .strip-today-btn,
+        .info-panel-box.is-simulated .strip-side-cursor,
+        .info-panel-box.is-simulated .panel-strip-toggle-btn {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 6px rgba(239, 68, 68, 0.45);
         }
 
         .moon-header-trigger {
@@ -463,6 +490,9 @@
             padding-bottom: 6px;
             padding-left: 26px;
             cursor: pointer;
+        }
+        .info-panel-box.is-simulated .moon-header-trigger {
+            border-bottom-color: rgba(239, 68, 68, 0.65);
         }
         .moon-header-trigger:hover {
             opacity: 0.92;
@@ -836,6 +866,10 @@
             width: 92%; max-width: 380px; max-height: 88vh; overflow-y: auto;
             border: 1px solid #475569; box-shadow: 0 10px 25px rgba(0,0,0,0.5); box-sizing: border-box; color: #f8fafc;
         }
+        .modal-content.is-simulated {
+            border: 2px solid #ef4444 !important;
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.65), 0 10px 25px rgba(0,0,0,0.5) !important;
+        }
         .moon-modal-content {
             background: #0f172a; border-color: #1e293b;
         }
@@ -865,7 +899,7 @@
 <body>
 
     <div class="top-action-bar">
-        <a href="index.html" class="home-btn">🏠 Home</a>
+        <a href="index.html" id="btn-home" class="home-btn">🏠 Home</a>
         <span id="sim-inline-badge" class="sim-inline-badge" title="Simulazione data e ora attiva">Sim. attiva</span>
         <label class="dst-container" id="manual-dst-box">
             <input type="checkbox" id="chk-dst" onchange="toggleDST()" style="width: 16px; height: 16px; cursor: pointer;">
@@ -914,7 +948,7 @@
     </div>
 
     <div id="bottom-panels-container">
-        <div class="info-panel-box">
+        <div id="main-info-panel" class="info-panel-box">
             <div class="moon-header-trigger" onclick="toggleMoonModal(true)" title="Apri dettaglio lunare">
                 <canvas id="moon-canvas" width="24" height="24"></canvas>
                 <span id="moon-phase-name" style="font-size: 0.95rem; color: #facc15; font-weight: bold;">Caricamento...</span>
@@ -1081,6 +1115,9 @@
             const nowBtn = document.getElementById('btn-now');
             const stripClock = document.getElementById('strip-clock-readout');
             const clockFace = document.getElementById('clock-face');
+            const mainInfoPanel = document.getElementById('main-info-panel');
+            const homeBtn = document.getElementById('btn-home');
+            const dstBox = document.getElementById('manual-dst-box');
 
             if (simInlineBadge) simInlineBadge.classList.toggle('visible', simActive);
             if (clockEl) clockEl.classList.toggle('is-simulated', simActive);
@@ -1089,6 +1126,13 @@
             if (nowBtn) nowBtn.classList.toggle('is-simulated', simActive);
             if (stripClock) stripClock.classList.toggle('is-simulated', simActive);
             if (clockFace) clockFace.classList.toggle('is-simulated', simActive);
+            if (mainInfoPanel) mainInfoPanel.classList.toggle('is-simulated', simActive);
+            if (homeBtn) homeBtn.classList.toggle('is-simulated', simActive);
+            if (dstBox) dstBox.classList.toggle('is-simulated', simActive);
+
+            document.querySelectorAll('.modal-content').forEach(mc => {
+                mc.classList.toggle('is-simulated', simActive);
+            });
         }
 
         function persistSimulationStateForMap() {
