@@ -1034,8 +1034,8 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            const outerR = minSide * 0.468;
-            const innerR = outerR * 0.815;
+            const outerR = minSide * 0.466;
+            const innerR = outerR * 0.795;
             const maxOuterDrawR = minSide * 0.494;
 
             const activeDate = getActiveDate();
@@ -1097,30 +1097,31 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            // Numeri dei gradi lungo il bordo: grandi e leggibili (ogni 15° per non accavallarsi)
-            const degreeFontPx = Math.max(18, Math.round(outerR * 0.056));
+            // Numeri dei gradi lungo il bordo: molto grandi (ogni 30° per non sovrapporsi)
+            const degreeFontPx = Math.max(24, Math.round(outerR * 0.074));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             for (let deg = 0; deg < 360; deg += 5) {
                 const rad = azToRad(deg);
+                const isMajor30 = deg % 30 === 0;
                 const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const tickLen = isMajor15 ? 13 : (isMajor10 ? 9 : 5);
+                const tickLen = isMajor30 ? 15 : (isMajor15 ? 11 : (isMajor10 ? 8 : 5));
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                 ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor15 ? 2.2 : (isMajor10 ? 1.6 : 1.1);
+                ctx.lineWidth = isMajor30 ? 2.5 : (isMajor15 ? 1.8 : 1.1);
                 ctx.stroke();
 
-                if (isMajor15) {
+                if (isMajor30) {
                     const labelR = (outerR + innerR) / 2;
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                     ctx.rotate(rad + Math.PI / 2);
                     ctx.fillStyle = degreeText;
-                    ctx.font = `800 ${degreeFontPx}px system-ui, sans-serif`;
+                    ctx.font = `900 ${degreeFontPx}px system-ui, sans-serif`;
                     ctx.fillText(String(deg), 0, 0);
                     ctx.restore();
                 }
@@ -1267,10 +1268,10 @@
                 ctx.stroke();
             }
 
-            // Numeri delle ore grandi e ben leggibili come sulla mappa
+            // Numeri delle ore molto grandi e ben visibili
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
-            const hourFontPx = Math.max(20, Math.round(innerR * 0.068));
+            const hourFontPx = Math.max(26, Math.round(innerR * 0.088));
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
@@ -1281,25 +1282,25 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+                ctx.arc(px, py, 8, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
-                ctx.font = `800 ${hourFontPx}px system-ui, sans-serif`;
+                ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
                 ctx.fillStyle = mixHex('#fef08a', '#0f172a', nf);
                 ctx.strokeStyle = mixHex('#0f172a', '#fef08a', nf);
-                ctx.lineWidth = 4.2;
+                ctx.lineWidth = 5;
                 const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                const tx = px + (localHour <= 12 ? 20 : -36);
-                const ty = py - 12;
+                const tx = px + (localHour <= 12 ? 22 : -48);
+                const ty = py - 14;
                 ctx.strokeText(labelTxt, tx, ty);
                 ctx.fillText(labelTxt, tx, ty);
             });
 
-            // Punti cardinali grandi ma equilibrati rispetto al resto del quadrante
-            const cardinalFontPx = Math.max(20, Math.round(innerR * 0.095));
+            // Punti cardinali grandi e ben leggibili
+            const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
             ctx.fillStyle = cardinalText;
-            ctx.font = `800 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
             ctx.fillText('N', cx, cy - innerR * 0.72);
             ctx.fillText('S', cx, cy + innerR * 0.72);
             ctx.fillText('E', cx + innerR * 0.72, cy);
@@ -1326,16 +1327,16 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = Math.max(15, Math.round(innerR * 0.05));
+                    const badgeFontPx = Math.max(18, Math.round(innerR * 0.06));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
-                        const padX = 8;
+                        const padX = 9;
                         const boxW = metrics.width + padX * 2;
-                        const boxH = badgeFontPx + 10;
+                        const boxH = badgeFontPx + 11;
                         ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.5;
@@ -1383,7 +1384,7 @@
                 ctx.restore();
             }
 
-            // Luna più grande (stessi colori)
+            // Luna ancora più grande (stessi colori)
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
@@ -1395,21 +1396,21 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(mx, my);
                 ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.95)' : 'rgba(148, 163, 184, 0.65)';
-                ctx.lineWidth = 2.8;
+                ctx.lineWidth = 3.2;
                 ctx.setLineDash([5, 3]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
                 ctx.beginPath();
-                ctx.arc(mx, my, 17, 0, Math.PI * 2);
+                ctx.arc(mx, my, 23, 0, Math.PI * 2);
                 ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
                 ctx.fill();
-                ctx.lineWidth = 3.0;
+                ctx.lineWidth = 3.6;
                 ctx.strokeStyle = moonPos.isUp ? '#d97706' : '#cbd5e1';
                 ctx.stroke();
             }
 
-            // Sole più grande (stessi colori)
+            // Sole ancora più grande (stessi colori)
             if (sunNow) {
                 const sunR = projectElevToRadius(sunNow.elevationDeg);
                 const sunRad = azToRad(sunNow.azimuthDeg);
@@ -1420,14 +1421,14 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(sx, sy);
                 ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(248, 113, 113, 0.65)';
-                ctx.lineWidth = 3.6;
+                ctx.lineWidth = 4.2;
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.arc(sx, sy, sunNow.isUp ? 20 : 17.5, 0, Math.PI * 2);
+                ctx.arc(sx, sy, sunNow.isUp ? 27 : 23, 0, Math.PI * 2);
                 ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
                 ctx.fill();
-                ctx.lineWidth = 3.2;
+                ctx.lineWidth = 3.8;
                 ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#fca5a5';
                 ctx.stroke();
             }
