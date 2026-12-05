@@ -361,7 +361,7 @@
             background: var(--compass-uniform-blue);
             align-items: center;
             justify-content: center;
-            padding: 4px;
+            padding: 1px;
         }
 
         #compass-view-layer.active {
@@ -369,7 +369,7 @@
         }
 
         #compass-view-canvas {
-            --compass-size: min(92vw, 68vh, 760px);
+            --compass-size: min(96vw, 72vh, 800px);
             width: var(--compass-size);
             height: var(--compass-size);
             aspect-ratio: 1 / 1;
@@ -670,13 +670,13 @@
             }
 
             .map-stage {
-                height: 65vh;
-                min-height: 400px;
+                height: 67vh;
+                min-height: 410px;
                 border-radius: 12px;
             }
 
             #compass-view-canvas {
-                --compass-size: min(94vw, 60vh, 520px);
+                --compass-size: min(98vw, 66vh, 560px);
                 width: var(--compass-size);
                 height: var(--compass-size);
             }
@@ -1023,6 +1023,74 @@
             };
         }
 
+        function boxesOverlap(a, b, pad = 0) {
+            return !(
+                a.x + a.w + pad <= b.x ||
+                a.x - pad >= b.x + b.w ||
+                a.y + a.h + pad <= b.y ||
+                a.y - pad >= b.y + b.h
+            );
+        }
+
+        function resolveHourLabelPosition(ctx, labelTxt, px, py, cx, cy, innerR, cardinalBoxes, placedBoxes, w, h) {
+            const metrics = ctx.measureText(labelTxt);
+            const fontMatch = ctx.font.match(/(\d+)px/);
+            const fontPx = fontMatch ? parseInt(fontMatch[1], 10) : 28;
+            const boxW = metrics.width + 10;
+            const boxH = fontPx + 6;
+
+            const candidates = [
+                { dx: 18, dy: 0 },
+                { dx: 0, dy: -22 },
+                { dx: 0, dy: 22 },
+                { dx: -18, dy: 0 },
+                { dx: 24, dy: -16 },
+                { dx: 24, dy: 16 },
+                { dx: -24, dy: -16 },
+                { dx: -24, dy: 16 },
+                { dx: 36, dy: 0 },
+                { dx: -36, dy: 0 },
+                { dx: 0, dy: -36 },
+                { dx: 0, dy: 36 }
+            ];
+
+            for (let i = 0; i < candidates.length; i++) {
+                const tx = px + candidates[i].dx;
+                const ty = py + candidates[i].dy;
+                const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
+                const inBounds = box.x >= 6 && box.x + box.w <= w - 6 && box.y >= 6 && box.y + box.h <= h - 6;
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                if (inBounds && !hitsCardinal && !hitsHour) {
+                    placedBoxes.push(box);
+                    return { x: tx, y: ty };
+                }
+            }
+
+            // Fallback: spingi radialmente dal centro della bussola finché esce dai cardinali
+            const dirX = (px - cx) || 1;
+            const dirY = (py - cy) || -1;
+            const len = Math.hypot(dirX, dirY) || 1;
+            const ux = dirX / len;
+            const uy = dirY / len;
+
+            for (let step = 12; step <= innerR * 0.65; step += 6) {
+                const tx = px + ux * step;
+                const ty = py + uy * step;
+                const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                if (!hitsCardinal && !hitsHour) {
+                    placedBoxes.push(box);
+                    return { x: tx, y: ty };
+                }
+            }
+
+            const fallbackBox = { x: px - boxW / 2, y: py - 24 - boxH / 2, w: boxW, h: boxH };
+            placedBoxes.push(fallbackBox);
+            return { x: px, y: py - 24 };
+        }
+
         function drawCompassViewLayer() {
             const canvas = document.getElementById('compass-view-canvas');
             if (!canvas || typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
@@ -1034,9 +1102,9 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            const outerR = minSide * 0.468;
-            const innerR = outerR * 0.815;
-            const maxOuterDrawR = minSide * 0.494;
+            const outerR = minSide * 0.488;
+            const innerR = outerR * 0.825;
+            const maxOuterDrawR = minSide * 0.496;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1061,8 +1129,10 @@
             const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
             const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
             const tickStroke = mixHex('#0f2912', '#86efac', nf);
-            const degreeText = mixHex('#081c0a', '#bbf7d0', nf);
-            const cardinalText = mixHex('#0b240e', '#dcfce7', nf);
+            const degreeText = '#ffffff';
+            const degreeStroke = '#0f172a';
+            const cardinalText = '#ffffff';
+            const cardinalStroke = '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1097,30 +1167,33 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            // Numeri dei gradi lungo il bordo: grandi e leggibili (ogni 15° per non accavallarsi)
-            const degreeFontPx = Math.max(18, Math.round(outerR * 0.056));
+            const degreeFontPx = Math.max(24, Math.round(outerR * 0.074));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             for (let deg = 0; deg < 360; deg += 5) {
                 const rad = azToRad(deg);
+                const isMajor30 = deg % 30 === 0;
                 const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const tickLen = isMajor15 ? 13 : (isMajor10 ? 9 : 5);
+                const tickLen = isMajor30 ? 14 : (isMajor15 ? 10 : (isMajor10 ? 7 : 4));
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                 ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor15 ? 2.2 : (isMajor10 ? 1.6 : 1.1);
+                ctx.lineWidth = isMajor30 ? 2.5 : (isMajor15 ? 1.8 : 1.1);
                 ctx.stroke();
 
-                if (isMajor15) {
+                if (isMajor30) {
                     const labelR = (outerR + innerR) / 2;
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                     ctx.rotate(rad + Math.PI / 2);
+                    ctx.font = `900 ${degreeFontPx}px system-ui, sans-serif`;
+                    ctx.strokeStyle = degreeStroke;
+                    ctx.lineWidth = 4.5;
+                    ctx.strokeText(String(deg), 0, 0);
                     ctx.fillStyle = degreeText;
-                    ctx.font = `800 ${degreeFontPx}px system-ui, sans-serif`;
                     ctx.fillText(String(deg), 0, 0);
                     ctx.restore();
                 }
@@ -1267,10 +1340,28 @@
                 ctx.stroke();
             }
 
-            // Numeri delle ore grandi e ben leggibili come sulla mappa
+            const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
+            ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const cardinalsCanvas = [
+                { txt: 'N', x: cx, y: cy - innerR * 0.72 },
+                { txt: 'S', x: cx, y: cy + innerR * 0.72 },
+                { txt: 'E', x: cx + innerR * 0.72, y: cy },
+                { txt: 'W', x: cx - innerR * 0.72, y: cy }
+            ];
+            const cardinalBoxes = cardinalsCanvas.map((c) => {
+                const m = ctx.measureText(c.txt);
+                const bw = m.width + 8;
+                const bh = cardinalFontPx + 6;
+                return { x: c.x - bw / 2, y: c.y - bh / 2, w: bw, h: bh };
+            });
+
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
-            const hourFontPx = Math.max(20, Math.round(innerR * 0.068));
+            const hourFontPx = Math.max(26, Math.round(innerR * 0.088));
+            const placedHourBoxes = [];
+
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
@@ -1281,29 +1372,48 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+                ctx.arc(px, py, 8, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
-                ctx.font = `800 ${hourFontPx}px system-ui, sans-serif`;
-                ctx.fillStyle = mixHex('#fef08a', '#0f172a', nf);
-                ctx.strokeStyle = mixHex('#0f172a', '#fef08a', nf);
-                ctx.lineWidth = 4.2;
-                const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                const tx = px + (localHour <= 12 ? 20 : -36);
-                const ty = py - 12;
-                ctx.strokeText(labelTxt, tx, ty);
-                ctx.fillText(labelTxt, tx, ty);
+                const labelTxt = String(localHour);
+                ctx.save();
+                ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#fef08a';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 5.5;
+
+                const pos = resolveHourLabelPosition(
+                    ctx,
+                    labelTxt,
+                    px,
+                    py,
+                    cx,
+                    cy,
+                    innerR,
+                    cardinalBoxes,
+                    placedHourBoxes,
+                    w,
+                    h
+                );
+
+                ctx.strokeText(labelTxt, pos.x, pos.y);
+                ctx.fillText(labelTxt, pos.x, pos.y);
+                ctx.restore();
             });
 
-            // Punti cardinali grandi ma equilibrati rispetto al resto del quadrante
-            const cardinalFontPx = Math.max(20, Math.round(innerR * 0.095));
+            ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.strokeStyle = cardinalStroke;
+            ctx.lineWidth = 5.5;
             ctx.fillStyle = cardinalText;
-            ctx.font = `800 ${cardinalFontPx}px system-ui, sans-serif`;
-            ctx.fillText('N', cx, cy - innerR * 0.72);
-            ctx.fillText('S', cx, cy + innerR * 0.72);
-            ctx.fillText('E', cx + innerR * 0.72, cy);
-            ctx.fillText('W', cx - innerR * 0.72, cy);
+            cardinalsCanvas.forEach((c) => {
+                ctx.strokeText(c.txt, c.x, c.y);
+                ctx.fillText(c.txt, c.x, c.y);
+            });
 
             ctx.restore();
 
@@ -1326,16 +1436,16 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = Math.max(15, Math.round(innerR * 0.05));
+                    const badgeFontPx = Math.max(18, Math.round(innerR * 0.06));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
-                        const padX = 8;
+                        const padX = 9;
                         const boxW = metrics.width + padX * 2;
-                        const boxH = badgeFontPx + 10;
+                        const boxH = badgeFontPx + 11;
                         ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.5;
@@ -1354,7 +1464,6 @@
                 }
             }
 
-            // Ombra proiettata dall'obelisco centrale nella direzione opposta al Sole
             if (sunNow && sunNow.elevationDeg > 0.5) {
                 const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
                 const shadowRad = azToRad(shadowAzDeg);
@@ -1383,7 +1492,6 @@
                 ctx.restore();
             }
 
-            // Luna più grande (stessi colori)
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
@@ -1395,21 +1503,20 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(mx, my);
                 ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.95)' : 'rgba(148, 163, 184, 0.65)';
-                ctx.lineWidth = 2.8;
+                ctx.lineWidth = 3.2;
                 ctx.setLineDash([5, 3]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
                 ctx.beginPath();
-                ctx.arc(mx, my, 17, 0, Math.PI * 2);
+                ctx.arc(mx, my, 23, 0, Math.PI * 2);
                 ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
                 ctx.fill();
-                ctx.lineWidth = 3.0;
+                ctx.lineWidth = 3.6;
                 ctx.strokeStyle = moonPos.isUp ? '#d97706' : '#cbd5e1';
                 ctx.stroke();
             }
 
-            // Sole più grande (stessi colori)
             if (sunNow) {
                 const sunR = projectElevToRadius(sunNow.elevationDeg);
                 const sunRad = azToRad(sunNow.azimuthDeg);
@@ -1420,19 +1527,18 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(sx, sy);
                 ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(248, 113, 113, 0.65)';
-                ctx.lineWidth = 3.6;
+                ctx.lineWidth = 4.2;
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.arc(sx, sy, sunNow.isUp ? 20 : 17.5, 0, Math.PI * 2);
+                ctx.arc(sx, sy, sunNow.isUp ? 27 : 23, 0, Math.PI * 2);
                 ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
                 ctx.fill();
-                ctx.lineWidth = 3.2;
+                ctx.lineWidth = 3.8;
                 ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#fca5a5';
                 ctx.stroke();
             }
 
-            // Obelisco centrale (gnomone) al centro del quadrante
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
             ctx.beginPath();
@@ -2841,9 +2947,9 @@
                     interactive: false,
                     icon: L.divIcon({
                         className: 'sun-hour-label',
-                        html: `${String(localHour).padStart(2, '0')}:00`,
-                        iconSize: [44, 18],
-                        iconAnchor: [22, -6]
+                        html: String(localHour),
+                        iconSize: [28, 18],
+                        iconAnchor: [14, -6]
                     })
                 }).addTo(sunGroup);
             });
