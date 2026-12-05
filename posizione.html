@@ -477,7 +477,7 @@
         .info-panel-box.is-simulated #panel-standard-body,
         .info-panel-box.is-simulated #location-text,
         .info-panel-box.is-simulated .info-grid,
-        .info-panel-box.is-simulated .info-grid span {
+        .info-panel-box.is-simulated .info-grid > div:not(.moon-grid-item) > span {
             color: #ff4d4d !important;
             text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
@@ -524,8 +524,9 @@
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
-        /* Dati della luna lasciati sempre bianchi come nella prima immagine */
-        .moon-grid-item {
+        /* Dati e orari della luna sempre bianchi, anche in simulazione */
+        .moon-grid-item,
+        .info-panel-box.is-simulated .moon-grid-item {
             color: #ffffff !important;
             font-size: 0.82rem;
             font-weight: bold !important;
@@ -534,7 +535,8 @@
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
         }
-        .moon-grid-item span {
+        .moon-grid-item span,
+        .info-panel-box.is-simulated .moon-grid-item span {
             color: #ffffff !important;
             font-size: 0.95rem !important;
             font-weight: bold !important;
@@ -635,7 +637,7 @@
             border: 1px solid #334155;
             font-size: 0.85rem;
             font-weight: bold;
-            color: #e2e8f0;
+            color: #ffffff;
             line-height: 1.25;
         }
         .moon-modal-rise-set-bar span {
