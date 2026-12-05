@@ -24,6 +24,7 @@
             --accent-green: #22c55e;
             --accent-red: #ff2e4c;
             --accent-blue: #3b82f6;
+            --compass-uniform-blue: #1e3a8a;
             --text-main: #f1f5f9;
             --text-muted: #94a3b8;
         }
@@ -338,7 +339,30 @@
             height: 100%;
         }
 
-        /* Solo la barra dei livelli mappa è senza rettangolo contenitore */
+        /* Livello bussola dentro .map-stage (sostituisce la mappa quando attivo da menù + tasto Sole) */
+        #compass-view-layer {
+            display: none;
+            position: absolute;
+            inset: 0;
+            z-index: 650;
+            background: var(--compass-uniform-blue);
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+
+        #compass-view-layer.active {
+            display: flex;
+        }
+
+        #compass-view-canvas {
+            width: min(86vw, 440px);
+            height: min(86vw, 440px);
+            max-width: 100%;
+            max-height: 100%;
+            display: block;
+        }
+
         .under-map-toolbar {
             width: 100%;
             padding: 2px 0;
@@ -689,6 +713,11 @@
                     </select>
                 </div>
 
+                <label class="menu-toggle-row" for="toggle-compass-replaces-map">
+                    <span>🧭 Bussola al posto della mappa (su Sole)</span>
+                    <input id="toggle-compass-replaces-map" type="checkbox" onchange="onCompassReplacesMapToggle(this.checked)" />
+                </label>
+
                 <label class="menu-toggle-row" for="toggle-moon-compass">
                     <span>🌕 Luna su bussola e fascia</span>
                     <input id="toggle-moon-compass" type="checkbox" onchange="onMoonCompassToggle(this.checked)" />
@@ -719,6 +748,9 @@
 
         <main class="map-stage">
             <div id="map"></div>
+            <div id="compass-view-layer" aria-label="Livello bussola solare">
+                <canvas id="compass-view-canvas" width="520" height="520"></canvas>
+            </div>
         </main>
 
         <div class="under-map-toolbar" aria-label="Livelli mappa">
@@ -865,6 +897,194 @@
         const savedMoonCompass = safeGetStorage('sunclock_moon_compass');
         let showMoonCompassAndBand = savedMoonCompass === null ? true : (savedMoonCompass === 'true');
 
+        const savedCompassReplacesMap = safeGetStorage('sunclock_compass_replaces_map');
+        let compassReplacesMap = savedCompassReplacesMap === null ? true : (savedCompassReplacesMap === 'true');
+
+        function syncCompassReplacesMapCheckbox() {
+            const cb = document.getElementById('toggle-compass-replaces-map');
+            if (cb) cb.checked = Boolean(compassReplacesMap);
+        }
+
+        function drawCompassViewLayer() {
+            const canvas = document.getElementById('compass-view-canvas');
+            if (!canvas || typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const outerR = Math.min(w, h) * 0.45;
+            const innerR = outerR * 0.84;
+            const UNIFORM_BLUE = '#1e3a8a';
+
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = UNIFORM_BLUE;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+            ctx.clip();
+
+            const stripeCount = 10;
+            const stripeW = (outerR * 2) / stripeCount;
+            for (let i = 0; i < stripeCount; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#4ea846' : '#5bb852';
+                ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
+            }
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+            ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
+            ctx.fillStyle = 'rgba(34, 94, 34, 0.35)';
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(15, 45, 18, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - innerR);
+            ctx.lineTo(cx, cy + innerR);
+            ctx.moveTo(cx - innerR, cy);
+            ctx.lineTo(cx + innerR, cy);
+            ctx.stroke();
+
+            const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (let deg = 0; deg < 360; deg += 2) {
+                const rad = azToRad(deg);
+                const isMajor10 = deg % 10 === 0;
+                const isMajor5 = deg % 5 === 0;
+                const tickLen = isMajor10 ? 10 : (isMajor5 ? 6 : 3.5);
+
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
+                ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
+                ctx.strokeStyle = '#0f2912';
+                ctx.lineWidth = isMajor10 ? 1.7 : 1;
+                ctx.stroke();
+
+                if (isMajor10) {
+                    const labelR = (outerR + innerR) / 2;
+                    ctx.save();
+                    ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
+                    ctx.rotate(rad + Math.PI / 2);
+                    ctx.fillStyle = '#081c0a';
+                    ctx.font = '600 12px system-ui, sans-serif';
+                    ctx.fillText(String(deg), 0, 0);
+                    ctx.restore();
+                }
+            }
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(15, 45, 18, 0.5)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#0b240e';
+            ctx.font = '700 26px system-ui, sans-serif';
+            ctx.fillText('N', cx, cy - innerR * 0.72);
+            ctx.fillText('S', cx, cy + innerR * 0.72);
+            ctx.fillText('E', cx + innerR * 0.72, cy);
+            ctx.fillText('O', cx - innerR * 0.72, cy);
+
+            const activeDate = getActiveDate();
+            const arcPts = [];
+            for (let hr = 0; hr <= 24; hr += 0.25) {
+                const sample = new Date(
+                    activeDate.getFullYear(),
+                    activeDate.getMonth(),
+                    activeDate.getDate(),
+                    Math.floor(hr),
+                    (hr % 1) * 60,
+                    0
+                );
+                const pos = computeSolarPosition(currentLat, currentLon, sample);
+                const elevNorm = Math.max(0, Math.min(1, 0.5 + pos.elevationDeg / 180));
+                const rPos = innerR * (0.95 - elevNorm * 0.65);
+                const rad = azToRad(pos.azimuthDeg);
+                arcPts.push({ x: cx + Math.cos(rad) * rPos, y: cy + Math.sin(rad) * rPos });
+            }
+
+            if (arcPts.length > 1) {
+                ctx.beginPath();
+                arcPts.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '700 10px system-ui, sans-serif';
+            for (let hr = 6; hr <= 20; hr += 2) {
+                const sample = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate(), hr, 0, 0);
+                const pos = computeSolarPosition(currentLat, currentLon, sample);
+                if (pos.elevationDeg > -3) {
+                    const elevNorm = Math.max(0, Math.min(1, 0.5 + pos.elevationDeg / 180));
+                    const rPos = innerR * (0.95 - elevNorm * 0.65);
+                    const rad = azToRad(pos.azimuthDeg);
+                    const px = cx + Math.cos(rad) * rPos;
+                    const py = cy + Math.sin(rad) * rPos;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fffbeb';
+                    ctx.fill();
+                    ctx.fillText(String(hr), px + 8, py - 3);
+                }
+            }
+
+            const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
+            const sunElevNorm = Math.max(0, Math.min(1, 0.5 + sunNow.elevationDeg / 180));
+            const sunR = innerR * (0.95 - sunElevNorm * 0.65);
+            const sunRad = azToRad(sunNow.azimuthDeg);
+            const sunX = cx + Math.cos(sunRad) * sunR;
+            const sunY = cy + Math.sin(sunRad) * sunR;
+
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 10.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fef08a';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#f97316';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function syncCompassLayerVisibility() {
+            const layer = document.getElementById('compass-view-layer');
+            const isSunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
+            const shouldShow = Boolean(isSunActive && compassReplacesMap);
+            if (layer) {
+                layer.classList.toggle('active', shouldShow);
+            }
+            if (shouldShow) {
+                drawCompassViewLayer();
+            }
+        }
+
+        function onCompassReplacesMapToggle(checked) {
+            compassReplacesMap = Boolean(checked);
+            safeSetStorage('sunclock_compass_replaces_map', String(compassReplacesMap));
+            syncCompassReplacesMapCheckbox();
+            syncCompassLayerVisibility();
+            if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
+                renderSunPositionOverlay();
+            }
+        }
+
         function syncMoonCompassCheckbox() {
             const cb = document.getElementById('toggle-moon-compass');
             if (cb) cb.checked = Boolean(showMoonCompassAndBand);
@@ -891,6 +1111,7 @@
         }
 
         function syncPoleControlsState() {
+            syncCompassReplacesMapCheckbox();
             syncMoonCompassCheckbox();
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const box = document.getElementById('menu-pole-box');
@@ -1138,6 +1359,7 @@
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
+            syncCompassLayerVisibility();
         }
 
         window.addEventListener('resize', safeInvalidateAndSun);
@@ -1961,6 +2183,7 @@
             safeSetStorage('sunclock_layer_sun', String(showSun));
             document.getElementById('btn-sun').classList.toggle('active', showSun);
             syncPoleControlsState();
+            syncCompassLayerVisibility();
             safeInvalidateAndSun();
             if (showSun) {
                 if (!map.hasLayer(sunGroup)) {
@@ -2025,6 +2248,7 @@
             sunGroup.addTo(map);
             document.getElementById('btn-sun').classList.add('active');
         }
+        syncCompassLayerVisibility();
 
         fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_time_zones.geojson')
             .then(res => {
@@ -2395,6 +2619,7 @@
                 if (showSun) {
                     renderSunPositionOverlay();
                 }
+                syncCompassLayerVisibility();
             } catch (e) {}
         }
 
@@ -2683,6 +2908,7 @@
             if (showSun) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
+            syncCompassLayerVisibility();
         }, 180);
 
         setInterval(() => {
