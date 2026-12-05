@@ -1061,10 +1061,9 @@
             const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
             const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
             const tickStroke = mixHex('#0f2912', '#86efac', nf);
-            // Colori ad alto contrasto dedicati ai gradi e ai cardinali
-            const degreeText = '#ffffff';
+            const degreeText = '#fef08a';
             const degreeStroke = '#0f172a';
-            const cardinalText = '#fde047';
+            const cardinalText = '#ffffff';
             const cardinalStroke = '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
@@ -1290,18 +1289,43 @@
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
+                ctx.save();
                 ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
                 ctx.fillStyle = '#fef08a';
                 ctx.strokeStyle = '#0f172a';
                 ctx.lineWidth = 5.5;
                 const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                // Sposta le ore verso destra (e in particolare le 12:00) per non avvicinarsi alla S di Sud
-                const tx = localHour === 12
-                    ? px + 38
-                    : (localHour < 12 ? px + 22 : px - 54);
-                const ty = localHour === 12 ? py - 8 : py - 14;
+                let tx = px;
+                let ty = py - 18;
+                if (localHour === 12) {
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    tx = px + 18;
+                    ty = py;
+                } else if (localHour === 9) {
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    tx = px;
+                    ty = py - 12;
+                } else if (localHour === 18) {
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+                    tx = px - 16;
+                    ty = py;
+                } else if (localHour < 12) {
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'bottom';
+                    tx = px + 12;
+                    ty = py - 10;
+                } else {
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'bottom';
+                    tx = px - 12;
+                    ty = py - 10;
+                }
                 ctx.strokeText(labelTxt, tx, ty);
                 ctx.fillText(labelTxt, tx, ty);
+                ctx.restore();
             });
 
             const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
