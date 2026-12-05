@@ -1139,20 +1139,23 @@
             const buildDayArcCanvas = (declRad, steps = 120) => {
                 const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
                 const cosHa = -Math.tan(latRad) * Math.tan(declRad);
-                if (cosHa > 1) return { pts: [], riseAz: null, setAz: null, full: false };
+                if (cosHa > 1) return { pts: [], azPts: [], riseAz: null, setAz: null, full: false };
                 if (cosHa < -1) {
                     const pts = [];
+                    const azPts = [];
                     for (let i = 0; i <= steps; i++) {
                         const ha = -Math.PI + (2 * Math.PI * i) / steps;
                         const p = computeSunFromHourAngle(latRad, declRad, ha);
                         const r = projectElevToRadius(p.elevationDeg);
                         const rad = azToRad(p.azimuthDeg);
+                        azPts.push(p.azimuthDeg);
                         pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
                     }
-                    return { pts, riseAz: null, setAz: null, full: true };
+                    return { pts, azPts, riseAz: null, setAz: null, full: true };
                 }
                 const haMax = Math.acos(cosHa);
                 const pts = [];
+                const azPts = [];
                 let riseAz = 90;
                 let setAz = 270;
                 for (let i = 0; i <= steps; i++) {
@@ -1162,9 +1165,10 @@
                     if (i === steps) setAz = p.azimuthDeg;
                     const r = projectElevToRadius(p.elevationDeg);
                     const rad = azToRad(p.azimuthDeg);
+                    azPts.push(p.azimuthDeg);
                     pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
                 }
-                return { pts, riseAz, setAz, full: false };
+                return { pts, azPts, riseAz, setAz, full: false };
             };
 
             const juneArc = buildDayArcCanvas(juneDecl, 120);
@@ -1195,6 +1199,38 @@
                 ctx.fill();
             }
 
+            const dayOfYear = getDayOfYearUTC(activeDate);
+            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
+            const todayArc = buildDayArcCanvas(todayDecl, 120);
+
+            if (todayArc.full && todayArc.azPts.length > 1) {
+                const outerPoly = todayArc.azPts.map((az) => {
+                    const rad = azToRad(az);
+                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
+                });
+                ctx.beginPath();
+                outerPoly.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
+                ctx.fill();
+            } else if (todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => {
+                    const rad = azToRad(az);
+                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
+                });
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                outerSectorPts.forEach((pt) => {
+                    ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
+                ctx.fill();
+            }
+
             const drawArcPts = (pts, color, width) => {
                 if (!pts || pts.length < 2) return;
                 ctx.beginPath();
@@ -1208,10 +1244,6 @@
             };
             drawArcPts(juneArc.pts, mixHex('#eab308', '#a16207', nf), 2.2);
             drawArcPts(decArc.pts, mixHex('#f59e0b', '#9a3412', nf), 2.2);
-
-            const dayOfYear = getDayOfYearUTC(activeDate);
-            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
-            const todayArc = buildDayArcCanvas(todayDecl, 120);
             drawArcPts(todayArc.pts, mixHex('#f97316', '#ea580c', nf), 3.2);
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -2099,9 +2131,9 @@
             const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
 
             L.circleMarker([subMoon.lat, subMoon.lon], {
-                radius: 13.5,
+                radius: 8.5,
                 color: moonIsUp ? '#785a28' : '#1e293b',
-                weight: 2.5,
+                weight: 2,
                 fillColor: moonIsUp ? '#f5ebd1' : '#334155',
                 fillOpacity: moonIsUp ? 0.96 : 0.78,
                 interactive: false
@@ -2121,16 +2153,16 @@
 
             L.polyline([center, moonPt], {
                 color: moonPos.isUp ? '#fde68a' : '#475569',
-                weight: 2.8,
+                weight: 2.2,
                 opacity: moonPos.isUp ? 0.92 : 0.72,
                 dashArray: moonPos.isUp ? null : '3 4',
                 interactive: false
             }).addTo(sunGroup);
 
             L.circleMarker(moonPt, {
-                radius: 13.5,
+                radius: 8.5,
                 color: moonPos.isUp ? '#b45309' : '#0f172a',
-                weight: 2.5,
+                weight: 2,
                 fillColor: moonPos.isUp ? '#fef3c7' : '#334155',
                 fillOpacity: moonPos.isUp ? 1 : 0.85,
                 interactive: false
@@ -2343,21 +2375,24 @@
             const cosHa = -Math.tan(latRad) * Math.tan(decl);
 
             if (cosHa > 1) {
-                return { points: [], sunriseAz: null, sunsetAz: null, isMidnightSun: false, isPolarNight: true };
+                return { points: [], azPts: [], sunriseAz: null, sunsetAz: null, isMidnightSun: false, isPolarNight: true };
             }
 
             if (cosHa < -1) {
                 const pts = [];
+                const azPts = [];
                 for (let i = 0; i <= steps; i++) {
                     const haRad = -Math.PI + (2 * Math.PI * i) / steps;
                     const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
+                    azPts.push(azimuthDeg);
                     pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
                 }
-                return { points: pts, sunriseAz: null, sunsetAz: null, isMidnightSun: true, isPolarNight: false };
+                return { points: pts, azPts, sunriseAz: null, sunsetAz: null, isMidnightSun: true, isPolarNight: false };
             }
 
             const haMax = Math.acos(cosHa);
             const pts = [];
+            const azPts = [];
             let sunriseAz = 90;
             let sunsetAz = 270;
 
@@ -2366,10 +2401,11 @@
                 const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
                 if (i === 0) sunriseAz = azimuthDeg;
                 if (i === steps) sunsetAz = azimuthDeg;
+                azPts.push(azimuthDeg);
                 pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
             }
 
-            return { points: pts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
+            return { points: pts, azPts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
         }
 
         function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 24) {
@@ -2511,9 +2547,9 @@
             }).addTo(sunGroup);
 
             L.circleMarker([currentSunLat, sub.lon], {
-                radius: 14,
+                radius: 9,
                 color: '#ffffff',
-                weight: 2.6,
+                weight: 2,
                 fillColor: '#ef4444',
                 fillOpacity: 1,
                 interactive: false
@@ -2604,6 +2640,7 @@
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
             const decArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, decDecl, 120);
 
+            // 1. Prima la fascia gialla stagionale tra solstizi
             const hasSolsticeBand =
                 !juneArc.isPolarNight && !decArc.isPolarNight &&
                 !juneArc.isMidnightSun && !decArc.isMidnightSun &&
@@ -2630,6 +2667,32 @@
                 }).addTo(sunGroup);
             }
 
+            // 2. Subito dopo la fascia/settore turchese del giorno corrente fino al bordo esterno della bussola (radiusPx)
+            const todayDayOfYear = getDayOfYearUTC(activeDate);
+            const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
+            const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
+
+            if (todayArc.isMidnightSun) {
+                L.polygon(horizonCirclePts, {
+                    color: '#14b8a6',
+                    weight: 1.2,
+                    opacity: 0.72,
+                    fillColor: '#2dd4bf',
+                    fillOpacity: 0.24,
+                    interactive: false
+                }).addTo(sunGroup);
+            } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
+                L.polygon([center, ...outerSectorPts], {
+                    color: '#14b8a6',
+                    weight: 1.2,
+                    opacity: 0.72,
+                    fillColor: '#2dd4bf',
+                    fillOpacity: 0.26,
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
             if (juneArc.points.length > 1) {
                 L.polyline(juneArc.points, {
                     color: '#eab308',
@@ -2648,8 +2711,6 @@
                 }).addTo(sunGroup);
             }
 
-            const todayDayOfYear = getDayOfYearUTC(activeDate);
-            const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
             const riseSetTimes = getSunriseSunsetTimesLocal(currentLat, currentLon, activeDate);
 
@@ -2696,8 +2757,6 @@
                     }).addTo(sunGroup);
                 }
             }
-
-            const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
 
             if (todayArc.points.length > 1) {
                 L.polyline(todayArc.points, {
@@ -2747,15 +2806,15 @@
 
             L.polyline([center, sunCurrentPt], {
                 color: sun.isUp ? '#ef4444' : '#cbd5e1',
-                weight: 3.4,
+                weight: 2.8,
                 opacity: 0.96,
                 interactive: false
             }).addTo(sunGroup);
 
             L.circleMarker(sunCurrentPt, {
-                radius: sun.isUp ? 14 : 13,
+                radius: sun.isUp ? 9.5 : 8.5,
                 color: '#ffffff',
-                weight: 2.5,
+                weight: 2,
                 fillColor: sun.isUp ? '#ef4444' : '#64748b',
                 fillOpacity: 1,
                 interactive: false
