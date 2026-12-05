@@ -1174,7 +1174,6 @@
             const juneArc = buildDayArcCanvas(juneDecl, 120);
             const decArc = buildDayArcCanvas(decDecl, 120);
 
-            // 1. Prima la fascia gialla stagionale tra solstizi
             if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
                 const horizonPts = (azFrom, azTo, steps = 24) => {
                     const diff = ((azTo - azFrom + 540) % 360) - 180;
@@ -1200,7 +1199,6 @@
                 ctx.fill();
             }
 
-            // 2. Poi la fascia/settore turchese del giorno corrente fino al bordo esterno della bussola (outerR)
             const dayOfYear = getDayOfYearUTC(activeDate);
             const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
             const todayArc = buildDayArcCanvas(todayDecl, 120);
@@ -2377,21 +2375,24 @@
             const cosHa = -Math.tan(latRad) * Math.tan(decl);
 
             if (cosHa > 1) {
-                return { points: [], sunriseAz: null, sunsetAz: null, isMidnightSun: false, isPolarNight: true };
+                return { points: [], azPts: [], sunriseAz: null, sunsetAz: null, isMidnightSun: false, isPolarNight: true };
             }
 
             if (cosHa < -1) {
                 const pts = [];
+                const azPts = [];
                 for (let i = 0; i <= steps; i++) {
                     const haRad = -Math.PI + (2 * Math.PI * i) / steps;
                     const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
+                    azPts.push(azimuthDeg);
                     pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
                 }
-                return { points: pts, sunriseAz: null, sunsetAz: null, isMidnightSun: true, isPolarNight: false };
+                return { points: pts, azPts, sunriseAz: null, sunsetAz: null, isMidnightSun: true, isPolarNight: false };
             }
 
             const haMax = Math.acos(cosHa);
             const pts = [];
+            const azPts = [];
             let sunriseAz = 90;
             let sunsetAz = 270;
 
@@ -2400,10 +2401,11 @@
                 const { azimuthDeg, elevationDeg } = computeSunFromHourAngle(latRad, decl, haRad);
                 if (i === 0) sunriseAz = azimuthDeg;
                 if (i === steps) sunsetAz = azimuthDeg;
+                azPts.push(azimuthDeg);
                 pts.push(projectSunToScreenCompass(ptCenter, radiusPx, azimuthDeg, elevationDeg));
             }
 
-            return { points: pts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
+            return { points: pts, azPts, sunriseAz, sunsetAz, isMidnightSun: false, isPolarNight: false };
         }
 
         function buildScreenHorizonArc(ptCenter, radiusPx, azFrom, azTo, steps = 24) {
@@ -2638,6 +2640,7 @@
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
             const decArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, decDecl, 120);
 
+            // 1. Prima la fascia gialla stagionale tra solstizi
             const hasSolsticeBand =
                 !juneArc.isPolarNight && !decArc.isPolarNight &&
                 !juneArc.isMidnightSun && !decArc.isMidnightSun &&
@@ -2664,6 +2667,32 @@
                 }).addTo(sunGroup);
             }
 
+            // 2. Subito dopo la fascia/settore turchese del giorno corrente fino al bordo esterno della bussola (radiusPx)
+            const todayDayOfYear = getDayOfYearUTC(activeDate);
+            const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
+            const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
+
+            if (todayArc.isMidnightSun) {
+                L.polygon(horizonCirclePts, {
+                    color: '#14b8a6',
+                    weight: 1.2,
+                    opacity: 0.72,
+                    fillColor: '#2dd4bf',
+                    fillOpacity: 0.24,
+                    interactive: false
+                }).addTo(sunGroup);
+            } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
+                L.polygon([center, ...outerSectorPts], {
+                    color: '#14b8a6',
+                    weight: 1.2,
+                    opacity: 0.72,
+                    fillColor: '#2dd4bf',
+                    fillOpacity: 0.26,
+                    interactive: false
+                }).addTo(sunGroup);
+            }
+
             if (juneArc.points.length > 1) {
                 L.polyline(juneArc.points, {
                     color: '#eab308',
@@ -2682,8 +2711,6 @@
                 }).addTo(sunGroup);
             }
 
-            const todayDayOfYear = getDayOfYearUTC(activeDate);
-            const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
             const riseSetTimes = getSunriseSunsetTimesLocal(currentLat, currentLon, activeDate);
 
@@ -2730,8 +2757,6 @@
                     }).addTo(sunGroup);
                 }
             }
-
-            const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
 
             if (todayArc.points.length > 1) {
                 L.polyline(todayArc.points, {
