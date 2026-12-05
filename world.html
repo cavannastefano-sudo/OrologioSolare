@@ -605,13 +605,13 @@
             background: rgba(254, 240, 138, 0.96);
             border: 1px solid rgba(217, 119, 6, 0.9);
             border-radius: 5px;
-            font-size: 0.78rem;
+            font-size: 0.72rem;
             font-weight: 800;
             text-align: center;
-            line-height: 17px;
+            line-height: 15px;
             white-space: nowrap;
             pointer-events: none;
-            padding: 0 4px;
+            padding: 0 3px;
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
         }
 
@@ -829,6 +829,8 @@
     </div>
 
     <script>
+        const ALL_24_HOURS = Array.from({ length: 24 }, (_, h) => h);
+
         function safeGetStorage(key) {
             try { return localStorage.getItem(key); } catch (e) { return null; }
         }
@@ -1035,23 +1037,23 @@
         function resolveHourLabelPosition(ctx, labelTxt, px, py, cx, cy, innerR, cardinalBoxes, placedBoxes, w, h) {
             const metrics = ctx.measureText(labelTxt);
             const fontMatch = ctx.font.match(/(\d+)px/);
-            const fontPx = fontMatch ? parseInt(fontMatch[1], 10) : 28;
-            const boxW = metrics.width + 10;
-            const boxH = fontPx + 6;
+            const fontPx = fontMatch ? parseInt(fontMatch[1], 10) : 22;
+            const boxW = metrics.width + 8;
+            const boxH = fontPx + 5;
 
             const candidates = [
-                { dx: 18, dy: 0 },
-                { dx: 0, dy: -22 },
-                { dx: 0, dy: 22 },
-                { dx: -18, dy: 0 },
-                { dx: 24, dy: -16 },
-                { dx: 24, dy: 16 },
-                { dx: -24, dy: -16 },
-                { dx: -24, dy: 16 },
-                { dx: 36, dy: 0 },
-                { dx: -36, dy: 0 },
-                { dx: 0, dy: -36 },
-                { dx: 0, dy: 36 }
+                { dx: 15, dy: 0 },
+                { dx: 0, dy: -17 },
+                { dx: 0, dy: 17 },
+                { dx: -15, dy: 0 },
+                { dx: 18, dy: -13 },
+                { dx: 18, dy: 13 },
+                { dx: -18, dy: -13 },
+                { dx: -18, dy: 13 },
+                { dx: 26, dy: 0 },
+                { dx: -26, dy: 0 },
+                { dx: 0, dy: -26 },
+                { dx: 0, dy: 26 }
             ];
 
             for (let i = 0; i < candidates.length; i++) {
@@ -1059,8 +1061,8 @@
                 const ty = py + candidates[i].dy;
                 const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
                 const inBounds = box.x >= 6 && box.x + box.w <= w - 6 && box.y >= 6 && box.y + box.h <= h - 6;
-                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
-                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 4));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 3));
                 if (inBounds && !hitsCardinal && !hitsHour) {
                     placedBoxes.push(box);
                     return { x: tx, y: ty };
@@ -1073,21 +1075,21 @@
             const ux = dirX / len;
             const uy = dirY / len;
 
-            for (let step = 12; step <= innerR * 0.65; step += 6) {
+            for (let step = 10; step <= innerR * 0.72; step += 5) {
                 const tx = px + ux * step;
                 const ty = py + uy * step;
                 const box = { x: tx - boxW / 2, y: ty - boxH / 2, w: boxW, h: boxH };
-                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 6));
-                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 5));
+                const hitsCardinal = cardinalBoxes.some(cb => boxesOverlap(box, cb, 4));
+                const hitsHour = placedBoxes.some(pb => boxesOverlap(box, pb, 3));
                 if (!hitsCardinal && !hitsHour) {
                     placedBoxes.push(box);
                     return { x: tx, y: ty };
                 }
             }
 
-            const fallbackBox = { x: px - boxW / 2, y: py - 24 - boxH / 2, w: boxW, h: boxH };
+            const fallbackBox = { x: px - boxW / 2, y: py - 18 - boxH / 2, w: boxW, h: boxH };
             placedBoxes.push(fallbackBox);
-            return { x: px, y: py - 24 };
+            return { x: px, y: py - 18 };
         }
 
         function drawCompassViewLayer() {
@@ -1365,11 +1367,10 @@
             });
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
-            const sampleHours = [6, 9, 12, 15, 18];
-            const hourFontPx = Math.max(26, Math.round(innerR * 0.088));
+            const hourFontPx = Math.max(18, Math.round(innerR * 0.062));
             const placedHourBoxes = [];
 
-            sampleHours.forEach((localHour) => {
+            ALL_24_HOURS.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
                 if (!hPos.isUp) return;
@@ -1379,7 +1380,7 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 8, 0, Math.PI * 2);
+                ctx.arc(px, py, 6, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
@@ -1390,7 +1391,7 @@
                 ctx.textBaseline = 'middle';
                 ctx.fillStyle = '#fef08a';
                 ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 5.5;
+                ctx.lineWidth = 4.2;
 
                 const pos = resolveHourLabelPosition(
                     ctx,
@@ -2936,9 +2937,8 @@
             }
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
-            const sampleHours = [6, 9, 12, 15, 18];
 
-            sampleHours.forEach((localHour) => {
+            ALL_24_HOURS.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, todayDayOfYear);
                 if (!hPos.isUp) return;
@@ -2946,9 +2946,9 @@
                 const ptOnCurve = projectSunToScreenCompass(ptCenter, radiusPx, hPos.azimuthDeg, hPos.elevationDeg);
 
                 L.circleMarker(ptOnCurve, {
-                    radius: 4.5,
+                    radius: 4,
                     color: '#7c2d12',
-                    weight: 1.5,
+                    weight: 1.4,
                     fillColor: '#fde047',
                     fillOpacity: 1,
                     interactive: false
@@ -2959,8 +2959,8 @@
                     icon: L.divIcon({
                         className: 'sun-hour-label',
                         html: String(localHour),
-                        iconSize: [28, 18],
-                        iconAnchor: [14, -6]
+                        iconSize: [24, 16],
+                        iconAnchor: [12, -5]
                     })
                 }).addTo(sunGroup);
             });
