@@ -1034,7 +1034,6 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            // Bordo esterno ridotto per dare più spazio al quadrante della bussola
             const outerR = minSide * 0.488;
             const innerR = outerR * 0.825;
             const maxOuterDrawR = minSide * 0.496;
@@ -1062,8 +1061,11 @@
             const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
             const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
             const tickStroke = mixHex('#0f2912', '#86efac', nf);
-            const degreeText = mixHex('#081c0a', '#bbf7d0', nf);
-            const cardinalText = mixHex('#0b240e', '#dcfce7', nf);
+            // Colori ad alto contrasto dedicati ai gradi e ai cardinali
+            const degreeText = '#ffffff';
+            const degreeStroke = '#0f172a';
+            const cardinalText = '#fde047';
+            const cardinalStroke = '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1120,8 +1122,11 @@
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                     ctx.rotate(rad + Math.PI / 2);
-                    ctx.fillStyle = degreeText;
                     ctx.font = `900 ${degreeFontPx}px system-ui, sans-serif`;
+                    ctx.strokeStyle = degreeStroke;
+                    ctx.lineWidth = 4.5;
+                    ctx.strokeText(String(deg), 0, 0);
+                    ctx.fillStyle = degreeText;
                     ctx.fillText(String(deg), 0, 0);
                     ctx.restore();
                 }
@@ -1286,23 +1291,32 @@
                 ctx.fill();
 
                 ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
-                ctx.fillStyle = mixHex('#fef08a', '#0f172a', nf);
-                ctx.strokeStyle = mixHex('#0f172a', '#fef08a', nf);
-                ctx.lineWidth = 5;
+                ctx.fillStyle = '#fef08a';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 5.5;
                 const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                const tx = px + (localHour <= 12 ? 22 : -48);
-                const ty = py - 14;
+                // Sposta le ore verso destra (e in particolare le 12:00) per non avvicinarsi alla S di Sud
+                const tx = localHour === 12
+                    ? px + 38
+                    : (localHour < 12 ? px + 22 : px - 54);
+                const ty = localHour === 12 ? py - 8 : py - 14;
                 ctx.strokeText(labelTxt, tx, ty);
                 ctx.fillText(labelTxt, tx, ty);
             });
 
             const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
-            ctx.fillStyle = cardinalText;
             ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
-            ctx.fillText('N', cx, cy - innerR * 0.72);
-            ctx.fillText('S', cx, cy + innerR * 0.72);
-            ctx.fillText('E', cx + innerR * 0.72, cy);
-            ctx.fillText('W', cx - innerR * 0.72, cy);
+            ctx.strokeStyle = cardinalStroke;
+            ctx.lineWidth = 5.5;
+            ctx.fillStyle = cardinalText;
+            const drawCardinal = (txt, x, y) => {
+                ctx.strokeText(txt, x, y);
+                ctx.fillText(txt, x, y);
+            };
+            drawCardinal('N', cx, cy - innerR * 0.72);
+            drawCardinal('S', cx, cy + innerR * 0.72);
+            drawCardinal('E', cx + innerR * 0.72, cy);
+            drawCardinal('W', cx - innerR * 0.72, cy);
 
             ctx.restore();
 
