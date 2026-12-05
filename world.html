@@ -991,13 +991,10 @@
             const cardinalText = mixHex('#0b240e', '#dcfce7', nf);
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
+            // Proiezione continua su innerR (0° = innerR, 90° = centro, <0° = fuori lungo lo stesso azimut senza salti)
             const projectElevToRadius = (elevationDeg) => {
-                if (elevationDeg >= 0) {
-                    const clampedUp = Math.min(90, elevationDeg);
-                    return innerR * (1 - clampedUp / 90);
-                }
-                const belowFactor = Math.min(1, Math.abs(elevationDeg) / 45);
-                return outerR + (maxOuterDrawR - outerR) * belowFactor;
+                const clampedElev = Math.max(-22, Math.min(90, elevationDeg));
+                return Math.min(maxOuterDrawR, innerR * (1 - clampedElev / 90));
             };
 
             ctx.save();
