@@ -334,17 +334,30 @@
             background: #111827;
         }
 
+        .map-stage.compass-mode {
+            background: var(--compass-uniform-blue);
+        }
+
+        .map-stage.compass-mode .leaflet-top.leaflet-left,
+        .map-stage.compass-mode .leaflet-top.leaflet-right,
+        .map-stage.compass-mode .leaflet-control-container {
+            display: none !important;
+        }
+
         #map {
             width: 100%;
             height: 100%;
         }
 
-        /* Livello bussola dentro .map-stage (sostituisce la mappa quando attivo da menù + tasto Sole) */
+        .map-stage.compass-mode #map {
+            display: none;
+        }
+
         #compass-view-layer {
             display: none;
-            position: absolute;
-            inset: 0;
-            z-index: 650;
+            position: relative;
+            width: 100%;
+            height: 100%;
             background: var(--compass-uniform-blue);
             align-items: center;
             justify-content: center;
@@ -356,8 +369,8 @@
         }
 
         #compass-view-canvas {
-            width: min(86vw, 440px);
-            height: min(86vw, 440px);
+            width: min(92vw, 480px);
+            height: min(92vw, 480px);
             max-width: 100%;
             max-height: 100%;
             display: block;
@@ -746,10 +759,10 @@
             </nav>
         </header>
 
-        <main class="map-stage">
+        <main id="map-stage" class="map-stage">
             <div id="map"></div>
             <div id="compass-view-layer" aria-label="Livello bussola solare">
-                <canvas id="compass-view-canvas" width="520" height="520"></canvas>
+                <canvas id="compass-view-canvas" width="600" height="600"></canvas>
             </div>
         </main>
 
@@ -900,6 +913,38 @@
         const savedCompassReplacesMap = safeGetStorage('sunclock_compass_replaces_map');
         let compassReplacesMap = savedCompassReplacesMap === null ? true : (savedCompassReplacesMap === 'true');
 
+        function clamp01(v) {
+            return Math.max(0, Math.min(1, v));
+        }
+
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function mixHex(hexDay, hexNight, nightFactor) {
+            const t = clamp01(nightFactor);
+            const d = parseInt(hexDay.replace('#', ''), 16);
+            const n = parseInt(hexNight.replace('#', ''), 16);
+            const r = Math.round(lerp((d >> 16) & 255, (n >> 16) & 255, t));
+            const g = Math.round(lerp((d >> 8) & 255, (n >> 8) & 255, t));
+            const b = Math.round(lerp(d & 255, n & 255, t));
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function mixRgba(rgbDay, rgbaNight, nightFactor) {
+            const t = clamp01(nightFactor);
+            const r = Math.round(lerp(rgbDay[0], rgbaNight[0], t));
+            const g = Math.round(lerp(rgbDay[1], rgbaNight[1], t));
+            const b = Math.round(lerp(rgbDay[2], rgbaNight[2], t));
+            const a = lerp(rgbDay[3], rgbaNight[3], t);
+            return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+        }
+
+        function getNightFactor(sunElevationDeg) {
+            if (typeof sunElevationDeg !== 'number' || Number.isNaN(sunElevationDeg)) return 1;
+            return clamp01((6 - sunElevationDeg) / 12);
+        }
+
         function syncCompassReplacesMapCheckbox() {
             const cb = document.getElementById('toggle-compass-replaces-map');
             if (cb) cb.checked = Boolean(compassReplacesMap);
@@ -915,13 +960,45 @@
             const h = canvas.height;
             const cx = w / 2;
             const cy = h / 2;
-            const outerR = Math.min(w, h) * 0.45;
+            const outerR = Math.min(w, h) * 0.39;
             const innerR = outerR * 0.84;
-            const UNIFORM_BLUE = '#1e3a8a';
+            const maxOuterDrawR = Math.min(w, h) * 0.475;
+
+            const activeDate = getActiveDate();
+            const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
+            const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
+
+            const outerBgColor = mixHex('#1e3a8a', '#000000', nf);
+            const stageEl = document.getElementById('map-stage');
+            const layerEl = document.getElementById('compass-view-layer');
+            if (stageEl && stageEl.classList.contains('compass-mode')) {
+                stageEl.style.background = outerBgColor;
+            }
+            if (layerEl) {
+                layerEl.style.background = outerBgColor;
+            }
 
             ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = UNIFORM_BLUE;
+            ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
+
+            const stripeEven = mixHex('#4ea846', '#143319', nf);
+            const stripeOdd = mixHex('#5bb852', '#1b4222', nf);
+            const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
+            const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
+            const tickStroke = mixHex('#0f2912', '#86efac', nf);
+            const degreeText = mixHex('#081c0a', '#bbf7d0', nf);
+            const cardinalText = mixHex('#0b240e', '#dcfce7', nf);
+
+            const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
+            const projectElevToRadius = (elevationDeg) => {
+                if (elevationDeg >= 0) {
+                    const clampedUp = Math.min(90, elevationDeg);
+                    return innerR * (1 - clampedUp / 90);
+                }
+                const belowFactor = Math.min(1, Math.abs(elevationDeg) / 45);
+                return outerR + (maxOuterDrawR - outerR) * belowFactor;
+            };
 
             ctx.save();
             ctx.beginPath();
@@ -931,17 +1008,17 @@
             const stripeCount = 10;
             const stripeW = (outerR * 2) / stripeCount;
             for (let i = 0; i < stripeCount; i++) {
-                ctx.fillStyle = i % 2 === 0 ? '#4ea846' : '#5bb852';
+                ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
                 ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
             }
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
-            ctx.fillStyle = 'rgba(34, 94, 34, 0.35)';
+            ctx.fillStyle = ringOverlay;
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(15, 45, 18, 0.55)';
+            ctx.strokeStyle = axisStroke;
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(cx, cy - innerR);
@@ -949,8 +1026,6 @@
             ctx.moveTo(cx - innerR, cy);
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
-
-            const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -963,7 +1038,7 @@
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-                ctx.strokeStyle = '#0f2912';
+                ctx.strokeStyle = tickStroke;
                 ctx.lineWidth = isMajor10 ? 1.7 : 1;
                 ctx.stroke();
 
@@ -972,7 +1047,7 @@
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                     ctx.rotate(rad + Math.PI / 2);
-                    ctx.fillStyle = '#081c0a';
+                    ctx.fillStyle = degreeText;
                     ctx.font = '600 12px system-ui, sans-serif';
                     ctx.fillText(String(deg), 0, 0);
                     ctx.restore();
@@ -981,97 +1056,233 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(15, 45, 18, 0.5)';
+            ctx.strokeStyle = axisStroke;
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            ctx.fillStyle = '#0b240e';
+            const year = activeDate.getUTCFullYear();
+            const juneDate = new Date(Date.UTC(year, 5, 21, 12, 0, 0));
+            const decDate = new Date(Date.UTC(year, 11, 21, 12, 0, 0));
+            const juneDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(juneDate)).decl;
+            const decDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(decDate)).decl;
+
+            const buildDayArcCanvas = (declRad, steps = 120) => {
+                const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
+                const cosHa = -Math.tan(latRad) * Math.tan(declRad);
+                if (cosHa > 1) return { pts: [], riseAz: null, setAz: null, full: false };
+                if (cosHa < -1) {
+                    const pts = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const ha = -Math.PI + (2 * Math.PI * i) / steps;
+                        const p = computeSunFromHourAngle(latRad, declRad, ha);
+                        const r = projectElevToRadius(p.elevationDeg);
+                        const rad = azToRad(p.azimuthDeg);
+                        pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+                    }
+                    return { pts, riseAz: null, setAz: null, full: true };
+                }
+                const haMax = Math.acos(cosHa);
+                const pts = [];
+                let riseAz = 90;
+                let setAz = 270;
+                for (let i = 0; i <= steps; i++) {
+                    const ha = -haMax + (2 * haMax * i) / steps;
+                    const p = computeSunFromHourAngle(latRad, declRad, ha);
+                    if (i === 0) riseAz = p.azimuthDeg;
+                    if (i === steps) setAz = p.azimuthDeg;
+                    const r = projectElevToRadius(p.elevationDeg);
+                    const rad = azToRad(p.azimuthDeg);
+                    pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+                }
+                return { pts, riseAz, setAz, full: false };
+            };
+
+            const juneArc = buildDayArcCanvas(juneDecl, 120);
+            const decArc = buildDayArcCanvas(decDecl, 120);
+
+            if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
+                const horizonPts = (azFrom, azTo, steps = 24) => {
+                    const diff = ((azTo - azFrom + 540) % 360) - 180;
+                    const out = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const az = (azFrom + (diff * i) / steps + 360) % 360;
+                        const rad = azToRad(az);
+                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
+                    }
+                    return out;
+                };
+                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
+                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
+                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
+
+                ctx.beginPath();
+                poly.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
+                ctx.fill();
+            }
+
+            const drawArcPts = (pts, color, width) => {
+                if (!pts || pts.length < 2) return;
+                ctx.beginPath();
+                pts.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.stroke();
+            };
+            drawArcPts(juneArc.pts, mixHex('#eab308', '#a16207', nf), 1.8);
+            drawArcPts(decArc.pts, mixHex('#f59e0b', '#9a3412', nf), 1.8);
+
+            const dayOfYear = getDayOfYearUTC(activeDate);
+            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
+            const todayArc = buildDayArcCanvas(todayDecl, 120);
+            drawArcPts(todayArc.pts, mixHex('#f97316', '#ea580c', nf), 2.5);
+
+            const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
+            if (riseSet) {
+                const riseRad = azToRad(riseSet.sunriseAz);
+                const setRad = azToRad(riseSet.sunsetAz);
+                ctx.strokeStyle = mixHex('#fb923c', '#f59e0b', nf);
+                ctx.lineWidth = 2.0;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx + Math.cos(riseRad) * innerR, cy + Math.sin(riseRad) * innerR);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx + Math.cos(setRad) * innerR, cy + Math.sin(setRad) * innerR);
+                ctx.stroke();
+            }
+
+            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
+            const sampleHours = [6, 9, 12, 15, 18];
+            sampleHours.forEach((localHour) => {
+                const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
+                const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
+                if (!hPos.isUp) return;
+                const r = projectElevToRadius(hPos.elevationDeg);
+                const rad = azToRad(hPos.azimuthDeg);
+                const px = cx + Math.cos(rad) * r;
+                const py = cy + Math.sin(rad) * r;
+
+                ctx.beginPath();
+                ctx.arc(px, py, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde047';
+                ctx.fill();
+
+                ctx.fillStyle = mixHex('#0f172a', '#fef08a', nf);
+                ctx.font = '700 10px system-ui, sans-serif';
+                ctx.fillText(`${String(localHour).padStart(2, '0')}:00`, px + 14, py - 5);
+            });
+
+            ctx.fillStyle = cardinalText;
             ctx.font = '700 26px system-ui, sans-serif';
             ctx.fillText('N', cx, cy - innerR * 0.72);
             ctx.fillText('S', cx, cy + innerR * 0.72);
             ctx.fillText('E', cx + innerR * 0.72, cy);
-            ctx.fillText('O', cx - innerR * 0.72, cy);
+            ctx.fillText('W', cx - innerR * 0.72, cy);
 
-            const activeDate = getActiveDate();
-            const arcPts = [];
-            for (let hr = 0; hr <= 24; hr += 0.25) {
-                const sample = new Date(
-                    activeDate.getFullYear(),
-                    activeDate.getMonth(),
-                    activeDate.getDate(),
-                    Math.floor(hr),
-                    (hr % 1) * 60,
-                    0
-                );
-                const pos = computeSolarPosition(currentLat, currentLon, sample);
-                const elevNorm = Math.max(0, Math.min(1, 0.5 + pos.elevationDeg / 180));
-                const rPos = innerR * (0.95 - elevNorm * 0.65);
-                const rad = azToRad(pos.azimuthDeg);
-                arcPts.push({ x: cx + Math.cos(rad) * rPos, y: cy + Math.sin(rad) * rPos });
+            ctx.restore();
+
+            if (riseSet) {
+                const riseRad = azToRad(riseSet.sunriseAz);
+                const setRad = azToRad(riseSet.sunsetAz);
+                ctx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([4, 3]);
+
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(riseRad) * innerR, cy + Math.sin(riseRad) * innerR);
+                ctx.lineTo(cx + Math.cos(riseRad) * outerR, cy + Math.sin(riseRad) * outerR);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(setRad) * innerR, cy + Math.sin(setRad) * innerR);
+                ctx.lineTo(cx + Math.cos(setRad) * outerR, cy + Math.sin(setRad) * outerR);
+                ctx.stroke();
+                ctx.setLineDash([]);
             }
 
-            if (arcPts.length > 1) {
+            if (showMoonCompassAndBand) {
+                const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
+                const moonR = projectElevToRadius(moonPos.elevationDeg);
+                const moonRad = azToRad(moonPos.azimuthDeg);
+                const mx = cx + Math.cos(moonRad) * moonR;
+                const my = cy + Math.sin(moonRad) * moonR;
+
                 ctx.beginPath();
-                arcPts.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.strokeStyle = '#f59e0b';
-                ctx.lineWidth = 2.2;
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(mx, my);
+                ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.9)' : 'rgba(254, 243, 199, 0.55)';
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([4, 3]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.beginPath();
+                ctx.arc(mx, my, 8.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fef3c7';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = moonPos.isUp ? '#b45309' : '#fbbf24';
                 ctx.stroke();
             }
 
-            ctx.fillStyle = '#fef3c7';
-            ctx.font = '700 10px system-ui, sans-serif';
-            for (let hr = 6; hr <= 20; hr += 2) {
-                const sample = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate(), hr, 0, 0);
-                const pos = computeSolarPosition(currentLat, currentLon, sample);
-                if (pos.elevationDeg > -3) {
-                    const elevNorm = Math.max(0, Math.min(1, 0.5 + pos.elevationDeg / 180));
-                    const rPos = innerR * (0.95 - elevNorm * 0.65);
-                    const rad = azToRad(pos.azimuthDeg);
-                    const px = cx + Math.cos(rad) * rPos;
-                    const py = cy + Math.sin(rad) * rPos;
-                    ctx.beginPath();
-                    ctx.arc(px, py, 2.3, 0, Math.PI * 2);
-                    ctx.fillStyle = '#fffbeb';
-                    ctx.fill();
-                    ctx.fillText(String(hr), px + 8, py - 3);
-                }
+            if (sunNow) {
+                const sunR = projectElevToRadius(sunNow.elevationDeg);
+                const sunRad = azToRad(sunNow.azimuthDeg);
+                const sx = cx + Math.cos(sunRad) * sunR;
+                const sy = cy + Math.sin(sunRad) * sunR;
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(sx, sy);
+                ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(251, 146, 60, 0.72)';
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(sx, sy, 10.5, 0, Math.PI * 2);
+                ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#fdba74';
+                ctx.fill();
+                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = '#ea580c';
+                ctx.stroke();
             }
 
-            const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
-            const sunElevNorm = Math.max(0, Math.min(1, 0.5 + sunNow.elevationDeg / 180));
-            const sunR = innerR * (0.95 - sunElevNorm * 0.65);
-            const sunRad = azToRad(sunNow.azimuthDeg);
-            const sunX = cx + Math.cos(sunRad) * sunR;
-            const sunY = cy + Math.sin(sunRad) * sunR;
-
             ctx.beginPath();
-            ctx.arc(sunX, sunY, 10.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#fef08a';
+            ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff1e38';
             ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ffffff';
             ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#1e293b';
-            ctx.fill();
-
-            ctx.restore();
         }
 
         function syncCompassLayerVisibility() {
+            const stageEl = document.getElementById('map-stage');
             const layer = document.getElementById('compass-view-layer');
             const isSunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const shouldShow = Boolean(isSunActive && compassReplacesMap);
+            if (stageEl) {
+                stageEl.classList.toggle('compass-mode', shouldShow);
+            }
             if (layer) {
                 layer.classList.toggle('active', shouldShow);
             }
             if (shouldShow) {
                 drawCompassViewLayer();
+            } else if (stageEl) {
+                stageEl.style.background = '';
+                try { map.invalidateSize({ pan: false }); } catch (e) {}
             }
         }
 
@@ -1097,6 +1308,7 @@
             if (typeof showSun !== 'undefined' && showSun && typeof renderSunPositionOverlay === 'function') {
                 renderSunPositionOverlay();
             }
+            syncCompassLayerVisibility();
         }
 
         const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
@@ -1348,10 +1560,13 @@
         }).addTo(map);
 
         function safeInvalidateAndSun() {
-            try {
-                map.invalidateSize({ pan: false });
-            } catch (e) {
-                try { map.invalidateSize(); } catch (e2) {}
+            const isCompassActive = Boolean(showSun && compassReplacesMap);
+            if (!isCompassActive) {
+                try {
+                    map.invalidateSize({ pan: false });
+                } catch (e) {
+                    try { map.invalidateSize(); } catch (e2) {}
+                }
             }
             if (typeof renderPoleAndShadowStick === 'function') {
                 try { renderPoleAndShadowStick(); } catch (e) {}
@@ -1625,6 +1840,28 @@
                 return;
             }
 
+            const activeDate = getActiveDate();
+            const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
+            const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
+            if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
+            if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
+
+            if (!sun || sun.elevationDeg <= 0.5) {
+                if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
+            } else {
+                const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
+                const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
+                if (readoutEl) {
+                    readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
+                }
+            }
+
+            if (compassReplacesMap) {
+                clearPoleAndShadowLayers();
+                return;
+            }
+
             const poleIcon = L.divIcon({
                 className: 'center-pole-icon',
                 html: `<div class="center-pole-pin"><div class="center-pole-core"></div></div>`,
@@ -1643,13 +1880,6 @@
                 centerPoleMarker.setIcon(poleIcon);
             }
 
-            const activeDate = getActiveDate();
-            const sun = computeSolarPosition(currentLat, currentLon, activeDate);
-            const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
-            const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
-            if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
-            if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
-
             if (!sun || sun.elevationDeg <= 0.5) {
                 if (shadowStickLine && map.hasLayer(shadowStickLine)) {
                     map.removeLayer(shadowStickLine);
@@ -1659,17 +1889,11 @@
                     map.removeLayer(shadowTipMarker);
                 }
                 shadowTipMarker = null;
-                if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
                 return;
             }
 
             const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
             const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
-
-            if (readoutEl) {
-                readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
-            }
-
             const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
             const currentZoom = map.getZoom();
             let tipLatLng;
@@ -1896,7 +2120,7 @@
 
         function renderSunPositionOverlay() {
             sunGroup.clearLayers();
-            if (!showSun || !map || !map._loaded) return;
+            if (!showSun || compassReplacesMap || !map || !map._loaded) return;
             const mapSize = map.getSize();
             if (!mapSize || mapSize.x < 40 || mapSize.y < 40) return;
 
@@ -2185,7 +2409,7 @@
             syncPoleControlsState();
             syncCompassLayerVisibility();
             safeInvalidateAndSun();
-            if (showSun) {
+            if (showSun && !compassReplacesMap) {
                 if (!map.hasLayer(sunGroup)) {
                     sunGroup.addTo(map);
                 }
@@ -2199,7 +2423,7 @@
 
         map.on('zoomend moveend', () => {
             try { renderPoleAndShadowStick(); } catch (e) {}
-            if (showSun) {
+            if (showSun && !compassReplacesMap) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
         });
@@ -2244,8 +2468,10 @@
             document.getElementById('btn-grid').classList.add('active');
         }
 
-        if (showSun) {
+        if (showSun && !compassReplacesMap) {
             sunGroup.addTo(map);
+        }
+        if (showSun) {
             document.getElementById('btn-sun').classList.add('active');
         }
         syncCompassLayerVisibility();
@@ -2616,7 +2842,7 @@
                 syncClockVisualState();
                 refreshTimezoneAndOffsetDisplay();
                 renderPoleAndShadowStick();
-                if (showSun) {
+                if (showSun && !compassReplacesMap) {
                     renderSunPositionOverlay();
                 }
                 syncCompassLayerVisibility();
@@ -2905,7 +3131,7 @@
 
         setTimeout(() => {
             try { renderPoleAndShadowStick(); } catch (e) {}
-            if (showSun) {
+            if (showSun && !compassReplacesMap) {
                 try { renderSunPositionOverlay(); } catch (e) {}
             }
             syncCompassLayerVisibility();
