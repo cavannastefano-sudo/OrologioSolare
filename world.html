@@ -1170,6 +1170,7 @@
             const juneArc = buildDayArcCanvas(juneDecl, 120);
             const decArc = buildDayArcCanvas(decDecl, 120);
 
+            // 1. Prima la fascia gialla stagionale tra solstizi
             if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
                 const horizonPts = (azFrom, azTo, steps = 24) => {
                     const diff = ((azTo - azFrom + 540) % 360) - 180;
@@ -1195,6 +1196,31 @@
                 ctx.fill();
             }
 
+            // 2. Poi il triangolo/settore turchese del giorno corrente (dal centro lungo l'arco alba -> tramonto)
+            const dayOfYear = getDayOfYearUTC(activeDate);
+            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
+            const todayArc = buildDayArcCanvas(todayDecl, 120);
+
+            if (todayArc.full && todayArc.pts.length > 1) {
+                ctx.beginPath();
+                todayArc.pts.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
+                ctx.fill();
+            } else if (todayArc.pts.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                todayArc.pts.forEach((pt) => {
+                    ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
+                ctx.fill();
+            }
+
             const drawArcPts = (pts, color, width) => {
                 if (!pts || pts.length < 2) return;
                 ctx.beginPath();
@@ -1208,10 +1234,6 @@
             };
             drawArcPts(juneArc.pts, mixHex('#eab308', '#a16207', nf), 2.2);
             drawArcPts(decArc.pts, mixHex('#f59e0b', '#9a3412', nf), 2.2);
-
-            const dayOfYear = getDayOfYearUTC(activeDate);
-            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
-            const todayArc = buildDayArcCanvas(todayDecl, 120);
             drawArcPts(todayArc.pts, mixHex('#f97316', '#ea580c', nf), 3.2);
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
