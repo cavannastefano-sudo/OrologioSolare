@@ -361,7 +361,7 @@
             background: var(--compass-uniform-blue);
             align-items: center;
             justify-content: center;
-            padding: 4px;
+            padding: 1px;
         }
 
         #compass-view-layer.active {
@@ -369,7 +369,7 @@
         }
 
         #compass-view-canvas {
-            --compass-size: min(92vw, 68vh, 760px);
+            --compass-size: min(96vw, 72vh, 800px);
             width: var(--compass-size);
             height: var(--compass-size);
             aspect-ratio: 1 / 1;
@@ -670,13 +670,13 @@
             }
 
             .map-stage {
-                height: 65vh;
-                min-height: 400px;
+                height: 67vh;
+                min-height: 410px;
                 border-radius: 12px;
             }
 
             #compass-view-canvas {
-                --compass-size: min(94vw, 60vh, 520px);
+                --compass-size: min(98vw, 66vh, 560px);
                 width: var(--compass-size);
                 height: var(--compass-size);
             }
@@ -1034,9 +1034,10 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            const outerR = minSide * 0.466;
-            const innerR = outerR * 0.795;
-            const maxOuterDrawR = minSide * 0.494;
+            // Bordo esterno ridotto per dare più spazio al quadrante della bussola
+            const outerR = minSide * 0.488;
+            const innerR = outerR * 0.825;
+            const maxOuterDrawR = minSide * 0.496;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1097,7 +1098,6 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            // Numeri dei gradi lungo il bordo: molto grandi (ogni 30° per non sovrapporsi)
             const degreeFontPx = Math.max(24, Math.round(outerR * 0.074));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1106,7 +1106,7 @@
                 const isMajor30 = deg % 30 === 0;
                 const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const tickLen = isMajor30 ? 15 : (isMajor15 ? 11 : (isMajor10 ? 8 : 5));
+                const tickLen = isMajor30 ? 14 : (isMajor15 ? 10 : (isMajor10 ? 7 : 4));
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
@@ -1268,7 +1268,6 @@
                 ctx.stroke();
             }
 
-            // Numeri delle ore molto grandi e ben visibili
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
             const hourFontPx = Math.max(26, Math.round(innerR * 0.088));
@@ -1297,7 +1296,6 @@
                 ctx.fillText(labelTxt, tx, ty);
             });
 
-            // Punti cardinali grandi e ben leggibili
             const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
             ctx.fillStyle = cardinalText;
             ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
@@ -1355,7 +1353,6 @@
                 }
             }
 
-            // Ombra proiettata dall'obelisco centrale nella direzione opposta al Sole
             if (sunNow && sunNow.elevationDeg > 0.5) {
                 const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
                 const shadowRad = azToRad(shadowAzDeg);
@@ -1384,7 +1381,6 @@
                 ctx.restore();
             }
 
-            // Luna ancora più grande (stessi colori)
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
@@ -1410,7 +1406,6 @@
                 ctx.stroke();
             }
 
-            // Sole ancora più grande (stessi colori)
             if (sunNow) {
                 const sunR = projectElevToRadius(sunNow.elevationDeg);
                 const sunRad = azToRad(sunNow.azimuthDeg);
@@ -1433,7 +1428,6 @@
                 ctx.stroke();
             }
 
-            // Obelisco centrale (gnomone) al centro del quadrante
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
             ctx.beginPath();
