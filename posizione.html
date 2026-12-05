@@ -82,37 +82,33 @@
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
-        /* Grafica pulita e uniforme per data e ora */
+        /* Stile originale identico alla seconda immagine in modalità normale */
         #digital-clock {
             font-size: 1.15rem;
             font-weight: bold;
             color: #39ff14;
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(0, 0, 0, 0.3);
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            border: 2px solid #334155;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
             letter-spacing: 0.5px;
             white-space: nowrap;
-            text-shadow: none;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
         }
-        #digital-clock:hover {
-            background: rgba(15, 23, 42, 0.65);
-            border-color: rgba(57, 255, 20, 0.55);
-        }
 
         .header-box {
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(0, 0, 0, 0.3);
             padding: 4px 8px;
             border-radius: 6px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
+            border: 2px solid #334155;
             display: flex;
             align-items: center;
             gap: 6px;
             box-sizing: border-box;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
 
@@ -125,11 +121,8 @@
             cursor: pointer;
             padding: 0;
             white-space: nowrap;
-            text-shadow: none;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             transition: color 0.2s ease;
-        }
-        #date-display-btn:hover {
-            color: #70ff33;
         }
 
         #btn-now {
@@ -149,16 +142,16 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Solo in modalità simulazione: sfondo un po' più scuro e bordo nero */
+        /* Solo in modalità simulazione */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
-            border: 1.5px solid #000000 !important;
+            border: 2px solid #000000 !important;
             background: rgba(15, 23, 42, 0.88) !important;
             text-shadow: none !important;
         }
 
         .header-box.is-simulated {
-            border: 1.5px solid #000000 !important;
+            border: 2px solid #000000 !important;
             background: rgba(15, 23, 42, 0.88) !important;
         }
 
@@ -176,9 +169,9 @@
         }
 
         #strip-clock-readout {
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(0, 0, 0, 0.3);
             color: #39ff14;
-            border: 1px solid rgba(148, 163, 184, 0.4);
+            border: 2px solid #334155;
             border-radius: 6px;
             padding: 3px 10px;
             font-size: 0.92rem;
@@ -187,19 +180,15 @@
             cursor: pointer;
             line-height: 1.25;
             white-space: nowrap;
-            text-shadow: none !important;
-            -webkit-text-stroke: 0px transparent !important;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
-        }
-        #strip-clock-readout:hover {
-            background: rgba(0, 0, 0, 0.5);
-            border-color: rgba(57, 255, 20, 0.55);
         }
 
         #strip-clock-readout.is-simulated {
             color: #ff4d4d !important;
-            border: 1.5px solid #000000 !important;
+            border: 2px solid #000000 !important;
             background: rgba(15, 23, 42, 0.88) !important;
+            text-shadow: none !important;
         }
 
         .sim-inline-badge {
