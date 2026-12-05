@@ -96,7 +96,7 @@
             white-space: nowrap;
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
             cursor: pointer;
-            transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, text-shadow 0.2s ease;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, text-shadow 0.2s ease;
         }
 
         .header-box {
@@ -109,7 +109,7 @@
             gap: 6px;
             box-sizing: border-box;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         #date-display-btn {
@@ -143,18 +143,21 @@
         }
 
         /* Modalità simulazione:
-           - Bordo ROSSO su orologio sopra, orologio sotto e data
-           - Bordo NERO (#000000) sui numeri di data, ora sopra e ora in basso */
+- Bordo ROSSO su orologio sopra, orologio sotto e data
+- Sfondo leggermente più scuro in alto su orologio e data
+- Bordo NERO (#000000) sui numeri/scritte in rosso */
         #digital-clock.is-simulated {
+            background: rgba(0, 0, 0, 0.72) !important;
             color: #ff4d4d !important;
             border: 2px solid #ef4444 !important;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.85) !important;
             text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .header-box.is-simulated {
+            background: rgba(0, 0, 0, 0.72) !important;
             border: 2px solid #ef4444 !important;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.85) !important;
         }
 
         #date-display-btn.is-simulated {
@@ -471,6 +474,14 @@
             box-shadow: 0 0 14px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0,0,0,0.8) !important;
         }
 
+        .info-panel-box.is-simulated #panel-standard-body,
+        .info-panel-box.is-simulated #location-text,
+        .info-panel-box.is-simulated .info-grid,
+        .info-panel-box.is-simulated .info-grid span {
+            color: #ff4d4d !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
+        }
+
         .info-panel-box.is-simulated .strip-stage,
         .info-panel-box.is-simulated .strip-sun-bar,
         .info-panel-box.is-simulated .strip-year-select,
@@ -528,6 +539,12 @@
             font-weight: bold !important;
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
+        }
+
+        .info-panel-box.is-simulated .moon-grid-item,
+        .info-panel-box.is-simulated .moon-grid-item span {
+            color: #ff4d4d !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .panel-strip-toggle-btn {
