@@ -1035,7 +1035,7 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const outerR = minSide * 0.468;
-            const innerR = outerR * 0.825;
+            const innerR = outerR * 0.815;
             const maxOuterDrawR = minSide * 0.494;
 
             const activeDate = getActiveDate();
@@ -1097,24 +1097,24 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            // Numeri dei gradi piccoli e puliti sull'anello esterno per non fare pastrognate
-            const degreeFontPx = Math.max(12, Math.round(outerR * 0.036));
+            // Numeri dei gradi lungo il bordo: grandi e leggibili (ogni 15° per non accavallarsi)
+            const degreeFontPx = Math.max(18, Math.round(outerR * 0.056));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            for (let deg = 0; deg < 360; deg += 2) {
+            for (let deg = 0; deg < 360; deg += 5) {
                 const rad = azToRad(deg);
+                const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const isMajor5 = deg % 5 === 0;
-                const tickLen = isMajor10 ? 11 : (isMajor5 ? 7 : 4);
+                const tickLen = isMajor15 ? 13 : (isMajor10 ? 9 : 5);
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                 ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor10 ? 1.9 : 1.05;
+                ctx.lineWidth = isMajor15 ? 2.2 : (isMajor10 ? 1.6 : 1.1);
                 ctx.stroke();
 
-                if (isMajor10) {
+                if (isMajor15) {
                     const labelR = (outerR + innerR) / 2;
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
@@ -1267,9 +1267,10 @@
                 ctx.stroke();
             }
 
+            // Numeri delle ore grandi e ben leggibili come sulla mappa
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
-            const hourFontPx = Math.max(13, Math.round(innerR * 0.046));
+            const hourFontPx = Math.max(20, Math.round(innerR * 0.068));
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
@@ -1280,17 +1281,17 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 5, 0, Math.PI * 2);
+                ctx.arc(px, py, 6.5, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
                 ctx.font = `800 ${hourFontPx}px system-ui, sans-serif`;
                 ctx.fillStyle = mixHex('#fef08a', '#0f172a', nf);
                 ctx.strokeStyle = mixHex('#0f172a', '#fef08a', nf);
-                ctx.lineWidth = 3.5;
+                ctx.lineWidth = 4.2;
                 const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                const tx = px + (localHour <= 12 ? 16 : -30);
-                const ty = py - 10;
+                const tx = px + (localHour <= 12 ? 20 : -36);
+                const ty = py - 12;
                 ctx.strokeText(labelTxt, tx, ty);
                 ctx.fillText(labelTxt, tx, ty);
             });
@@ -1325,16 +1326,16 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = Math.max(13, Math.round(innerR * 0.044));
+                    const badgeFontPx = Math.max(15, Math.round(innerR * 0.05));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
-                        const padX = 7;
+                        const padX = 8;
                         const boxW = metrics.width + padX * 2;
-                        const boxH = badgeFontPx + 9;
+                        const boxH = badgeFontPx + 10;
                         ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.5;
@@ -1382,7 +1383,7 @@
                 ctx.restore();
             }
 
-            // Luna e raggio lunare
+            // Luna più grande (stessi colori)
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
@@ -1394,21 +1395,21 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(mx, my);
                 ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.95)' : 'rgba(148, 163, 184, 0.65)';
-                ctx.lineWidth = 2.5;
+                ctx.lineWidth = 2.8;
                 ctx.setLineDash([5, 3]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
                 ctx.beginPath();
-                ctx.arc(mx, my, 12, 0, Math.PI * 2);
+                ctx.arc(mx, my, 17, 0, Math.PI * 2);
                 ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
                 ctx.fill();
-                ctx.lineWidth = 2.4;
+                ctx.lineWidth = 3.0;
                 ctx.strokeStyle = moonPos.isUp ? '#d97706' : '#cbd5e1';
                 ctx.stroke();
             }
 
-            // Sole e raggio solare
+            // Sole più grande (stessi colori)
             if (sunNow) {
                 const sunR = projectElevToRadius(sunNow.elevationDeg);
                 const sunRad = azToRad(sunNow.azimuthDeg);
@@ -1419,14 +1420,14 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(sx, sy);
                 ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(248, 113, 113, 0.65)';
-                ctx.lineWidth = 3.2;
+                ctx.lineWidth = 3.6;
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.arc(sx, sy, sunNow.isUp ? 14.5 : 12.5, 0, Math.PI * 2);
+                ctx.arc(sx, sy, sunNow.isUp ? 20 : 17.5, 0, Math.PI * 2);
                 ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
                 ctx.fill();
-                ctx.lineWidth = 2.6;
+                ctx.lineWidth = 3.2;
                 ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#fca5a5';
                 ctx.stroke();
             }
