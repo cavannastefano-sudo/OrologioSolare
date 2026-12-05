@@ -1035,7 +1035,7 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const outerR = minSide * 0.468;
-            const innerR = outerR * 0.825;
+            const innerR = outerR * 0.815;
             const maxOuterDrawR = minSide * 0.494;
 
             const activeDate = getActiveDate();
@@ -1097,28 +1097,30 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
+            // Numeri dei gradi lungo il bordo: grandi e leggibili (ogni 15° per non accavallarsi)
+            const degreeFontPx = Math.max(18, Math.round(outerR * 0.056));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            for (let deg = 0; deg < 360; deg += 2) {
+            for (let deg = 0; deg < 360; deg += 5) {
                 const rad = azToRad(deg);
+                const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const isMajor5 = deg % 5 === 0;
-                const tickLen = isMajor10 ? 13 : (isMajor5 ? 8 : 5);
+                const tickLen = isMajor15 ? 13 : (isMajor10 ? 9 : 5);
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                 ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor10 ? 2.1 : 1.1;
+                ctx.lineWidth = isMajor15 ? 2.2 : (isMajor10 ? 1.6 : 1.1);
                 ctx.stroke();
 
-                if (isMajor10) {
+                if (isMajor15) {
                     const labelR = (outerR + innerR) / 2;
                     ctx.save();
                     ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                     ctx.rotate(rad + Math.PI / 2);
                     ctx.fillStyle = degreeText;
-                    ctx.font = '800 18px system-ui, sans-serif';
+                    ctx.font = `800 ${degreeFontPx}px system-ui, sans-serif`;
                     ctx.fillText(String(deg), 0, 0);
                     ctx.restore();
                 }
@@ -1265,8 +1267,10 @@
                 ctx.stroke();
             }
 
+            // Numeri delle ore grandi e ben leggibili come sulla mappa
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [6, 9, 12, 15, 18];
+            const hourFontPx = Math.max(20, Math.round(innerR * 0.068));
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
                 const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
@@ -1277,27 +1281,29 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+                ctx.arc(px, py, 6.5, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
-                ctx.font = '800 18px system-ui, sans-serif';
+                ctx.font = `800 ${hourFontPx}px system-ui, sans-serif`;
                 ctx.fillStyle = mixHex('#fef08a', '#0f172a', nf);
                 ctx.strokeStyle = mixHex('#0f172a', '#fef08a', nf);
-                ctx.lineWidth = 4;
+                ctx.lineWidth = 4.2;
                 const labelTxt = `${String(localHour).padStart(2, '0')}:00`;
-                const tx = px + (localHour <= 12 ? 20 : -34);
+                const tx = px + (localHour <= 12 ? 20 : -36);
                 const ty = py - 12;
                 ctx.strokeText(labelTxt, tx, ty);
                 ctx.fillText(labelTxt, tx, ty);
             });
 
+            // Punti cardinali grandi ma equilibrati rispetto al resto del quadrante
+            const cardinalFontPx = Math.max(20, Math.round(innerR * 0.095));
             ctx.fillStyle = cardinalText;
-            ctx.font = '800 38px system-ui, sans-serif';
-            ctx.fillText('N', cx, cy - innerR * 0.70);
-            ctx.fillText('S', cx, cy + innerR * 0.70);
-            ctx.fillText('E', cx + innerR * 0.70, cy);
-            ctx.fillText('W', cx - innerR * 0.70, cy);
+            ctx.font = `800 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.fillText('N', cx, cy - innerR * 0.72);
+            ctx.fillText('S', cx, cy + innerR * 0.72);
+            ctx.fillText('E', cx + innerR * 0.72, cy);
+            ctx.fillText('W', cx - innerR * 0.72, cy);
 
             ctx.restore();
 
@@ -1320,18 +1326,19 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
+                    const badgeFontPx = Math.max(15, Math.round(innerR * 0.05));
                     const drawRiseSetBadge = (rad, text) => {
-                        const bx = cx + Math.cos(rad) * (innerR * 0.58);
-                        const by = cy + Math.sin(rad) * (innerR * 0.58);
+                        const bx = cx + Math.cos(rad) * (innerR * 0.56);
+                        const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
-                        ctx.font = '800 16.5px system-ui, sans-serif';
+                        ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
                         const padX = 8;
                         const boxW = metrics.width + padX * 2;
-                        const boxH = 26;
+                        const boxH = badgeFontPx + 10;
                         ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
-                        ctx.lineWidth = 1.6;
+                        ctx.lineWidth = 1.5;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 6);
                         ctx.fill();
@@ -1347,6 +1354,36 @@
                 }
             }
 
+            // Ombra proiettata dall'obelisco centrale nella direzione opposta al Sole
+            if (sunNow && sunNow.elevationDeg > 0.5) {
+                const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
+                const shadowRad = azToRad(shadowAzDeg);
+                const elevRad = Math.max(0.5, sunNow.elevationDeg) * DEG2RAD;
+                const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
+                const ratioToPole = Math.min(4.5, realShadowMeters / Math.max(1, poleHeightMeters));
+                const baseShadowLen = innerR * 0.11;
+                const shadowLenPx = Math.min(innerR * 0.85, Math.max(10, baseShadowLen * ratioToPole));
+
+                const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
+                const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(tipX, tipY);
+                ctx.strokeStyle = mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf);
+                ctx.lineWidth = 5.5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
+                ctx.fillStyle = mixHex('#0f172a', '#e2e8f0', nf);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Luna più grande (stessi colori)
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
@@ -1364,14 +1401,15 @@
                 ctx.setLineDash([]);
 
                 ctx.beginPath();
-                ctx.arc(mx, my, 14.5, 0, Math.PI * 2);
+                ctx.arc(mx, my, 17, 0, Math.PI * 2);
                 ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
                 ctx.fill();
-                ctx.lineWidth = 2.8;
+                ctx.lineWidth = 3.0;
                 ctx.strokeStyle = moonPos.isUp ? '#d97706' : '#cbd5e1';
                 ctx.stroke();
             }
 
+            // Sole più grande (stessi colori)
             if (sunNow) {
                 const sunR = projectElevToRadius(sunNow.elevationDeg);
                 const sunRad = azToRad(sunNow.azimuthDeg);
@@ -1386,21 +1424,36 @@
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.arc(sx, sy, sunNow.isUp ? 17.5 : 15.5, 0, Math.PI * 2);
+                ctx.arc(sx, sy, sunNow.isUp ? 20 : 17.5, 0, Math.PI * 2);
                 ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
                 ctx.fill();
-                ctx.lineWidth = 3.0;
+                ctx.lineWidth = 3.2;
                 ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#fca5a5';
                 ctx.stroke();
             }
 
+            // Obelisco centrale (gnomone) al centro del quadrante
+            const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
+            ctx.save();
             ctx.beginPath();
-            ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+            ctx.moveTo(cx - 4.2, cy);
+            ctx.lineTo(cx, cy - obeliskHeightPx);
+            ctx.lineTo(cx + 4.2, cy);
+            ctx.closePath();
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = '#0f172a';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
             ctx.fillStyle = '#ff1e38';
             ctx.fill();
             ctx.lineWidth = 1.8;
             ctx.strokeStyle = '#ffffff';
             ctx.stroke();
+            ctx.restore();
         }
 
         function applySunAndCompassState() {
@@ -2640,7 +2693,6 @@
             const juneArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, juneDecl, 120);
             const decArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, decDecl, 120);
 
-            // 1. Prima la fascia gialla stagionale tra solstizi
             const hasSolsticeBand =
                 !juneArc.isPolarNight && !decArc.isPolarNight &&
                 !juneArc.isMidnightSun && !decArc.isMidnightSun &&
@@ -2667,7 +2719,6 @@
                 }).addTo(sunGroup);
             }
 
-            // 2. Subito dopo la fascia/settore turchese del giorno corrente fino al bordo esterno della bussola (radiusPx)
             const todayDayOfYear = getDayOfYearUTC(activeDate);
             const { decl: todayDecl } = getSolarDeclinationAndEqTime(todayDayOfYear);
             const todayArc = buildScreenDayArc(currentLat, ptCenter, radiusPx, todayDecl, 120);
