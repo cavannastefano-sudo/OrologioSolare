@@ -144,12 +144,12 @@
 
         /* Modalità simulazione:
            - Bordo ROSSO su orologio sopra, orologio sotto e data
-           - Testo leggibile senza bordo pesante */
+           - Bordo NERO (#000000) sui numeri di data, ora sopra e ora in basso */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
             border: 2px solid #ef4444 !important;
             box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.8) !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .header-box.is-simulated {
@@ -159,7 +159,7 @@
 
         #date-display-btn.is-simulated {
             color: #ff4d4d !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         #btn-now.is-simulated {
@@ -190,7 +190,7 @@
             color: #ff4d4d !important;
             border: 2px solid #ef4444 !important;
             box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 10px rgba(0, 0, 0, 0.75) !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .sim-inline-badge {
@@ -813,6 +813,13 @@
             border: 2px solid #94a3b8;
             box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
             color: #f8fafc;
+        }
+        /* Giorno selezionato attivo quando si cambia giorno / simulazione attiva: ROSSO */
+        .timeline-tick.active.is-sim-time {
+            background: rgba(153, 27, 27, 0.92) !important;
+            border: 2px solid #ef4444 !important;
+            box-shadow: inset 0 0 0 1px #fca5a5, 0 0 10px rgba(239, 68, 68, 0.65) !important;
+            color: #fecaca !important;
         }
         /* Giorno di oggi in modalità normale (ora non modificata): verde */
         .timeline-tick.is-today,
