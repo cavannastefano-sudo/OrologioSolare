@@ -142,17 +142,17 @@
             background: rgba(57, 255, 20, 0.3);
         }
 
-        /* Modalità simulazione: sfondo invariato, bordi rossi su tutto */
+        /* Modalità simulazione: sfondo invariato, bordo nero su ora/data/orologio in basso, bordi rossi sulle altre finestre */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
-            border: 2px solid #ef4444 !important;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+            border: 2px solid #000000 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
             text-shadow: none !important;
         }
 
         .header-box.is-simulated {
-            border: 2px solid #ef4444 !important;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+            border: 2px solid #000000 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
         }
 
         #date-display-btn.is-simulated {
@@ -163,9 +163,9 @@
         #btn-now.is-simulated {
             background: #facc15 !important;
             color: #0f172a !important;
-            border: 1px solid #ef4444 !important;
+            border: 1px solid #fde047 !important;
             text-shadow: none !important;
-            box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+            box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
         }
 
         #strip-clock-readout {
@@ -186,8 +186,8 @@
 
         #strip-clock-readout.is-simulated {
             color: #ff4d4d !important;
-            border: 2px solid #ef4444 !important;
-            box-shadow: 0 0 10px rgba(239, 68, 68, 0.65) !important;
+            border: 2px solid #000000 !important;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.75) !important;
             text-shadow: none !important;
         }
 
@@ -806,8 +806,12 @@
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
         }
+        /* Quadrato verde per il giorno di oggi, anche quando cambia l'ora */
         .timeline-tick.is-today {
-            border-color: #39ff14;
+            background: rgba(20, 83, 45, 0.85);
+            border: 2px solid #39ff14;
+            color: #39ff14;
+            box-shadow: 0 0 8px rgba(57, 255, 20, 0.35);
         }
         .timeline-tick.active {
             background: rgba(153, 27, 27, 0.9);
@@ -815,11 +819,12 @@
             box-shadow: inset 0 0 0 1px #fca5a5;
             color: #fecaca;
         }
+        .timeline-tick.is-today,
         .timeline-tick.active.is-today {
-            background: rgba(20, 83, 45, 0.9);
-            border: 2px solid #39ff14;
-            box-shadow: inset 0 0 0 1px #facc15;
-            color: #39ff14;
+            background: rgba(20, 83, 45, 0.92) !important;
+            border: 2px solid #39ff14 !important;
+            box-shadow: inset 0 0 0 1px #facc15, 0 0 10px rgba(57, 255, 20, 0.45) !important;
+            color: #39ff14 !important;
         }
 
         .strip-side-cursor {
@@ -1104,6 +1109,15 @@
                 month === nowEff.getUTCMonth() &&
                 day === nowEff.getUTCDate()
             );
+        }
+
+        function refreshTodayTickHighlight() {
+            const track = document.getElementById('timeline-track');
+            if (!track) return;
+            const todayKey = getDayKey(getEffectiveDate());
+            track.querySelectorAll('.timeline-tick').forEach(tick => {
+                tick.classList.toggle('is-today', tick.dataset.dayKey === todayKey);
+            });
         }
 
         function syncSimulationVisualIndicators() {
@@ -1568,6 +1582,7 @@
             if (isStripOpen) {
                 populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                 ensureYearStripBuilt(selectedDate.getUTCFullYear());
+                refreshTodayTickHighlight();
                 syncStripToSelectedDate(false);
             }
 
@@ -1637,6 +1652,7 @@
                 syncSimulationVisualIndicators();
                 populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                 ensureYearStripBuilt(selectedDate.getUTCFullYear());
+                refreshTodayTickHighlight();
                 syncStripToSelectedDate(false);
             } else {
                 if (stripBody) stripBody.classList.remove('active');
@@ -1699,6 +1715,7 @@
             const track = document.getElementById('timeline-track');
             if (!viewport || !track) return;
 
+            refreshTodayTickHighlight();
             const activeKey = getDayKey(selectedDate);
             let targetTick = null;
 
@@ -1723,22 +1740,23 @@
         }
 
         function applyStripDateChange(y, m, d, smoothScroll = false) {
-            if (isSameDayAsToday(y, m, d)) {
-                exitSimulationToLive(true);
-                return;
-            }
+            const keepingToday = isSameDayAsToday(y, m, d);
 
             selectedDate.setUTCFullYear(y, m, d);
-            isCustomTime = true;
+            isCustomTime = !keepingToday;
             lastUpdateMs = performance.now();
             syncMonthSelectorValue(m);
             syncManualDstCheckbox(getCurrentDstState());
             syncSimulationVisualIndicators();
             persistSimulationStateForMap();
 
-            const cityOffsetHours = getBaseLocationOffset();
-            const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
-            customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
+            if (keepingToday) {
+                customTimeOffsetMs = 0;
+            } else {
+                const cityOffsetHours = getBaseLocationOffset();
+                const realEffectiveNow = new Date(Date.now() + (cityOffsetHours * 3600000));
+                customTimeOffsetMs = selectedDate.getTime() - realEffectiveNow.getTime();
+            }
 
             updateInputsVal();
             updateSunClock(cachedLat, cachedLon);
@@ -1746,6 +1764,7 @@
             if (isStripOpen) {
                 populateYearAndMonthSelects(y, m);
                 ensureYearStripBuilt(y);
+                refreshTodayTickHighlight();
                 syncStripToSelectedDate(smoothScroll);
             }
         }
@@ -1779,6 +1798,7 @@
                     if (closestTick) {
                         track.querySelectorAll('.timeline-tick.active').forEach(el => el.classList.remove('active'));
                         closestTick.classList.add('active');
+                        refreshTodayTickHighlight();
 
                         const m = parseInt(closestTick.dataset.month, 10);
                         syncMonthSelectorValue(m);
@@ -1788,6 +1808,7 @@
                             const d = parseInt(closestTick.dataset.day, 10);
 
                             if (isSameDayAsToday(y, m, d)) {
+                                selectedDate.setUTCFullYear(y, m, d);
                                 isCustomTime = false;
                                 customTimeOffsetMs = 0;
                                 if (startedWithAutoDst) {
@@ -1795,7 +1816,6 @@
                                     userTouchedDst = false;
                                 }
                                 lastUpdateMs = performance.now();
-                                updateTimeForLocation();
                                 syncManualDstCheckbox(getCurrentDstState());
                                 updateDstModeIndicator();
                                 syncSimulationVisualIndicators();
@@ -2099,6 +2119,7 @@
             if (isStripOpen) {
                 populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                 ensureYearStripBuilt(selectedDate.getUTCFullYear());
+                refreshTodayTickHighlight();
                 syncStripToSelectedDate(false);
             }
         }
@@ -2182,6 +2203,7 @@
 
             updateInputsVal();
             updateSunClock(cachedLat, cachedLon);
+            if (isStripOpen) refreshTodayTickHighlight();
         }
 
         function changeDate(days) {
@@ -2215,6 +2237,7 @@
             if (isStripOpen) {
                 populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                 ensureYearStripBuilt(selectedDate.getUTCFullYear());
+                refreshTodayTickHighlight();
                 syncStripToSelectedDate(false);
             }
         }
@@ -2895,6 +2918,7 @@
                 if (isStripOpen) {
                     populateYearAndMonthSelects(selectedDate.getUTCFullYear(), selectedDate.getUTCMonth());
                     ensureYearStripBuilt(selectedDate.getUTCFullYear());
+                    refreshTodayTickHighlight();
                     syncStripToSelectedDate(false);
                 }
             }
