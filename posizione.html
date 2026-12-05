@@ -144,12 +144,12 @@
 
         /* Modalità simulazione:
            - Bordo ROSSO su orologio sopra, orologio sotto e data
-           - Bordo NERO (#000000) su numeri e lettere */
+           - Testo leggibile senza bordo pesante */
         #digital-clock.is-simulated {
             color: #ff4d4d !important;
             border: 2px solid #ef4444 !important;
             box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0, 0, 0, 0.8) !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
         }
 
         .header-box.is-simulated {
@@ -159,14 +159,14 @@
 
         #date-display-btn.is-simulated {
             color: #ff4d4d !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
         }
 
         #btn-now.is-simulated {
             background: #facc15 !important;
             color: #0f172a !important;
             border: 1px solid #fde047 !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000 !important;
+            text-shadow: none !important;
             box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
         }
 
@@ -190,7 +190,7 @@
             color: #ff4d4d !important;
             border: 2px solid #ef4444 !important;
             box-shadow: 0 0 10px rgba(239, 68, 68, 0.65), 0 4px 10px rgba(0, 0, 0, 0.75) !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9) !important;
         }
 
         .sim-inline-badge {
@@ -211,7 +211,7 @@
             flex: 0 1 auto;
             min-width: 0;
             box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000 !important;
+            text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
         }
         .sim-inline-badge::before {
@@ -469,12 +469,6 @@
         .info-panel-box.is-simulated {
             border: 2px solid #ef4444 !important;
             box-shadow: 0 0 14px rgba(239, 68, 68, 0.65), 0 4px 12px rgba(0,0,0,0.8) !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
-        }
-
-        .info-panel-box.is-simulated .info-grid span,
-        .info-panel-box.is-simulated #moon-phase-name {
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .info-panel-box.is-simulated .strip-stage,
@@ -2584,8 +2578,6 @@
         }
 
         function drawClockNumbers() {
-            const textOutlineColor = isCustomTime ? '#000000' : '#ff0000';
-
             ctx.font = 'bold 26px sans-serif';
             ctx.textBaseline = 'middle';
             ctx.textAlign = 'center';
@@ -2597,7 +2589,7 @@
                 const hy = cy + hRadius * Math.sin(angleRad);
 
                 ctx.lineWidth = 4;
-                ctx.strokeStyle = textOutlineColor;
+                ctx.strokeStyle = '#ff0000';
                 ctx.strokeText(i, hx, hy);
 
                 ctx.fillStyle = '#39ff14';
@@ -2614,7 +2606,7 @@
                 const minText = String(m).padStart(2, '0');
 
                 ctx.lineWidth = 4;
-                ctx.strokeStyle = textOutlineColor;
+                ctx.strokeStyle = '#ff0000';
                 ctx.strokeText(minText, mx, my);
 
                 ctx.fillStyle = '#39ff14';
