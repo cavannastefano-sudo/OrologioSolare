@@ -524,6 +524,7 @@
             text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
         }
 
+        /* Dati della luna lasciati sempre bianchi come nella prima immagine */
         .moon-grid-item {
             color: #ffffff !important;
             font-size: 0.82rem;
@@ -539,12 +540,6 @@
             font-weight: bold !important;
             text-shadow: none !important;
             -webkit-text-stroke: 0px transparent !important;
-        }
-
-        .info-panel-box.is-simulated .moon-grid-item,
-        .info-panel-box.is-simulated .moon-grid-item span {
-            color: #ff4d4d !important;
-            text-shadow: -1px -1px 0 #000000, 1px -1px 0 #000000, -1px 1px 0 #000000, 1px 1px 0 #000000, 0 0 4px #000000 !important;
         }
 
         .panel-strip-toggle-btn {
@@ -838,18 +833,27 @@
             box-shadow: inset 0 0 0 1px #fca5a5, 0 0 10px rgba(239, 68, 68, 0.65) !important;
             color: #fecaca !important;
         }
-        /* Giorno di oggi in modalità normale (ora non modificata): verde */
-        .timeline-tick.is-today,
-        .timeline-tick.active.is-today {
+        /* Giorno di oggi quando sei sul giorno reale: quadrato verde */
+        .timeline-tick.is-today:not(.is-off-day),
+        .timeline-tick.active.is-today:not(.is-off-day) {
             background: rgba(20, 83, 45, 0.92) !important;
             border: 2px solid #39ff14 !important;
             box-shadow: inset 0 0 0 1px #facc15, 0 0 10px rgba(57, 255, 20, 0.45) !important;
             color: #39ff14 !important;
         }
-        /* Giorno di oggi attivo quando si cambia l'ora / simulazione attiva: diventa ROSSO */
+        /* Quando non sei sul giorno: niente quadrato verde, striscia gialla sotto al giorno di oggi */
+        .timeline-tick.is-today.is-off-day:not(.active) {
+            background: rgba(30, 41, 59, 0.85) !important;
+            border: 1px solid #334155 !important;
+            border-bottom: 3px solid #facc15 !important;
+            box-shadow: 0 2px 0 #facc15 !important;
+            color: #facc15 !important;
+        }
+        /* Se oggi è anche il giorno attivo selezionato mentre sei su un altro giorno / simulazione */
         .timeline-tick.active.is-today.is-sim-time {
             background: rgba(153, 27, 27, 0.92) !important;
             border: 2px solid #ef4444 !important;
+            border-bottom: 3px solid #facc15 !important;
             box-shadow: inset 0 0 0 1px #fca5a5, 0 0 10px rgba(239, 68, 68, 0.65) !important;
             color: #fecaca !important;
         }
@@ -1138,14 +1142,24 @@
             );
         }
 
+        function isOnTodayDate() {
+            return isSameDayAsToday(
+                selectedDate.getUTCFullYear(),
+                selectedDate.getUTCMonth(),
+                selectedDate.getUTCDate()
+            );
+        }
+
         function refreshTodayTickHighlight() {
             const track = document.getElementById('timeline-track');
             if (!track) return;
             const todayKey = getDayKey(getEffectiveDate());
             const simTimeActive = Boolean(isCustomTime);
+            const offDayActive = !isOnTodayDate();
             track.querySelectorAll('.timeline-tick').forEach(tick => {
                 tick.classList.toggle('is-today', tick.dataset.dayKey === todayKey);
                 tick.classList.toggle('is-sim-time', simTimeActive);
+                tick.classList.toggle('is-off-day', offDayActive);
             });
         }
 
@@ -1705,6 +1719,7 @@
 
             const todayKey = getDayKey(getEffectiveDate());
             const simTimeActive = Boolean(isCustomTime);
+            const offDayActive = !isOnTodayDate();
             const cursor = new Date(Date.UTC(year, 0, 1, 12, 0, 0));
             const fragment = document.createDocumentFragment();
 
@@ -1717,7 +1732,10 @@
                 const pct = Math.round(moon.fraction * 100);
 
                 const tick = document.createElement('div');
-                tick.className = 'timeline-tick' + (key === todayKey ? ' is-today' : '') + (simTimeActive ? ' is-sim-time' : '');
+                tick.className = 'timeline-tick'
+                    + (key === todayKey ? ' is-today' : '')
+                    + (simTimeActive ? ' is-sim-time' : '')
+                    + (offDayActive ? ' is-off-day' : '');
                 tick.dataset.dayKey = key;
                 tick.dataset.year = dCopy.getUTCFullYear();
                 tick.dataset.month = dCopy.getUTCMonth();
