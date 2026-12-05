@@ -1221,18 +1221,18 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(mx, my);
-                ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.9)' : 'rgba(254, 243, 199, 0.55)';
+                ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.85)' : 'rgba(148, 163, 184, 0.45)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
                 ctx.beginPath();
-                ctx.arc(mx, my, 8.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#fef3c7';
+                ctx.arc(mx, my, 8, 0, Math.PI * 2);
+                ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
                 ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = moonPos.isUp ? '#b45309' : '#fbbf24';
+                ctx.lineWidth = 1.8;
+                ctx.strokeStyle = '#94a3b8';
                 ctx.stroke();
             }
 
@@ -1245,16 +1245,16 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(sx, sy);
-                ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(251, 146, 60, 0.72)';
+                ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(248, 113, 113, 0.45)';
                 ctx.lineWidth = 2.4;
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(sx, sy, 10.5, 0, Math.PI * 2);
-                ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#fdba74';
+                ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
                 ctx.fill();
-                ctx.lineWidth = 2.2;
-                ctx.strokeStyle = '#ea580c';
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#f87171';
                 ctx.stroke();
             }
 
