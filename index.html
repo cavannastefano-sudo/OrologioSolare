@@ -249,6 +249,11 @@
             background: rgba(255, 46, 76, 0.2);
             color: #ff6b81;
         }
+        /* In simulazione, il giorno di oggi effettivo con la striscia gialla sotto ha anche la data in giallo */
+        body.is-simulated .timeline-tick.is-today:not(.active),
+        body.is-simulated .timeline-tick.is-today:not(.active) > span:first-child {
+            color: #facc15 !important;
+        }
         body.is-simulated #select-strip-year {
             color: #ff6b81;
             border-color: rgba(255, 46, 76, 0.65);
