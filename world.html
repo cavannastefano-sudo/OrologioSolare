@@ -865,6 +865,14 @@
                     </select>
                 </div>
 
+                <div class="menu-utc-box">
+                    <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
+                    <select id="compass-theme-select" class="utc-select" onchange="onCompassThemeChange(this.value)">
+                        <option value="classic" selected>Blu Classico</option>
+                        <option value="screen">Tema Schermo (Notte nera)</option>
+                    </select>
+                </div>
+
                 <div class="menu-step-box">
                     <div class="menu-step-header">
                         <label for="time-step-value-input" class="field-label" style="color:#f1f5f9;">Passo tasti tempo (&lt; / &gt;)</label>
@@ -991,6 +999,9 @@
         // ==========================================
         const COMPASS_BODY_RADIUS = 27;
         const MAP_BODY_SIZE = 32;
+
+        const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
+        let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
 
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
@@ -1373,6 +1384,7 @@
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
             if (isOpen) {
+                syncCompassThemeSelect();
                 syncTimeStepControls(false);
                 if (typeof syncPoleControlsState === 'function') {
                     syncPoleControlsState();
@@ -1433,6 +1445,18 @@
             return clamp01((6 - sunElevationDeg) / 12);
         }
 
+        function syncCompassThemeSelect() {
+            const sel = document.getElementById('compass-theme-select');
+            if (sel) sel.value = blueCompassTheme;
+        }
+
+        function onCompassThemeChange(val) {
+            blueCompassTheme = (val === 'screen') ? 'screen' : 'classic';
+            safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
+            syncCompassThemeSelect();
+            applySunAndCompassState();
+        }
+
         function syncCompassReplacesMapCheckbox() {
             const cb = document.getElementById('toggle-compass-replaces-map');
             if (cb) cb.checked = Boolean(compassReplacesMap);
@@ -1478,15 +1502,18 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            const outerR = minSide * 0.492;
-            const innerR = outerR * 0.805;
-            const maxOuterDrawR = minSide * 0.497;
+            const isScreenTheme = blueCompassTheme === 'screen';
+            const outerR = isScreenTheme ? minSide * 0.455 : minSide * 0.492;
+            const innerR = isScreenTheme ? outerR * 0.855 : outerR * 0.805;
+            const maxOuterDrawR = isScreenTheme ? minSide * 0.465 : minSide * 0.497;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
 
-            const outerBgColor = mixHex('#1e3a8a', '#000000', nf);
+            const outerBgColor = isScreenTheme
+                ? mixHex('#1f2c33', '#000000', nf)
+                : mixHex('#1e3a8a', '#000000', nf);
             const stageEl = document.getElementById('map-stage');
             const layerEl = document.getElementById('compass-view-layer');
             if (stageEl && stageEl.classList.contains('compass-mode')) {
@@ -1500,15 +1527,25 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
-            const stripeEven = mixHex('#4ea846', '#143319', nf);
-            const stripeOdd = mixHex('#5bb852', '#1b4222', nf);
-            const ringOverlay = mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
-            const axisStroke = mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
-            const tickStroke = mixHex('#0f2912', '#86efac', nf);
-            const degreeText = '#ffffff';
-            const degreeStroke = '#0f172a';
-            const cardinalText = '#ffffff';
-            const cardinalStroke = '#0f172a';
+            const stripeEven = isScreenTheme
+                ? mixHex('#23303a', '#090d11', nf)
+                : mixHex('#4ea846', '#143319', nf);
+            const stripeOdd = isScreenTheme
+                ? mixHex('#263540', '#0c1116', nf)
+                : mixHex('#5bb852', '#1b4222', nf);
+            const ringOverlay = isScreenTheme
+                ? mixRgba([28, 39, 48, 0.72], [6, 9, 12, 0.85], nf)
+                : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
+            const axisStroke = isScreenTheme
+                ? mixRgba([148, 163, 184, 0.28], [148, 163, 184, 0.20], nf)
+                : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
+            const tickStroke = isScreenTheme
+                ? mixHex('#3d7e91', '#4ea8be', nf)
+                : mixHex('#0f2912', '#86efac', nf);
+            const degreeText = isScreenTheme ? '#d7e2e8' : '#ffffff';
+            const degreeStroke = isScreenTheme ? '#182229' : '#0f172a';
+            const cardinalText = isScreenTheme ? '#dce6ec' : '#ffffff';
+            const cardinalStroke = isScreenTheme ? '#182229' : '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1521,11 +1558,16 @@
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
             ctx.clip();
 
-            const stripeCount = 10;
-            const stripeW = (outerR * 2) / stripeCount;
-            for (let i = 0; i < stripeCount; i++) {
-                ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
-                ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
+            if (isScreenTheme) {
+                ctx.fillStyle = stripeEven;
+                ctx.fillRect(cx - outerR, cy - outerR, outerR * 2, outerR * 2);
+            } else {
+                const stripeCount = 10;
+                const stripeW = (outerR * 2) / stripeCount;
+                for (let i = 0; i < stripeCount; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
+                    ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
+                }
             }
 
             ctx.beginPath();
@@ -1535,7 +1577,7 @@
             ctx.fill();
 
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = 1.6;
+            ctx.lineWidth = isScreenTheme ? 1.2 : 1.6;
             ctx.beginPath();
             ctx.moveTo(cx, cy - innerR);
             ctx.lineTo(cx, cy + innerR);
@@ -1543,42 +1585,76 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            const degreeFontPx = Math.max(30, Math.round(outerR * 0.095));
+            const degreeFontPx = isScreenTheme
+                ? Math.max(26, Math.round(outerR * 0.068))
+                : Math.max(30, Math.round(outerR * 0.095));
+            const degreeWeight = isScreenTheme ? '400' : '900';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            for (let deg = 0; deg < 360; deg += 5) {
+
+            const stepDeg = isScreenTheme ? 2 : 5;
+            for (let deg = 0; deg < 360; deg += stepDeg) {
                 const rad = azToRad(deg);
-                const isMajor30 = deg % 30 === 0;
-                const isMajor15 = deg % 15 === 0;
-                const isMajor10 = deg % 10 === 0;
-                const tickLen = isMajor30 ? 15 : (isMajor15 ? 11 : (isMajor10 ? 7 : 4));
+                if (isScreenTheme) {
+                    const isMajor10 = deg % 10 === 0;
+                    const isMajor5 = deg % 5 === 0;
+                    const tickLen = isMajor10 ? 11 : (isMajor5 ? 8 : 5);
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
+                    ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
+                    ctx.strokeStyle = tickStroke;
+                    ctx.lineWidth = isMajor10 ? 2.0 : 1.1;
+                    ctx.stroke();
 
-                ctx.beginPath();
-                ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
-                ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-                ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
-                ctx.stroke();
+                    if (isMajor10) {
+                        const labelR = outerR - 23;
+                        ctx.save();
+                        ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
+                        ctx.rotate(rad + Math.PI / 2);
+                        ctx.font = `${degreeWeight} ${degreeFontPx}px "Segoe UI", Roboto, sans-serif`;
+                        ctx.fillStyle = degreeText;
+                        ctx.fillText(String(deg), 0, 0);
+                        ctx.restore();
+                    }
+                } else {
+                    const isMajor30 = deg % 30 === 0;
+                    const isMajor15 = deg % 15 === 0;
+                    const isMajor10 = deg % 10 === 0;
+                    const tickLen = isMajor30 ? 15 : (isMajor15 ? 11 : (isMajor10 ? 7 : 4));
 
-                if (isMajor30) {
-                    const labelR = (outerR + innerR) / 2;
-                    ctx.save();
-                    ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
-                    ctx.rotate(rad + Math.PI / 2);
-                    ctx.font = `900 ${degreeFontPx}px system-ui, sans-serif`;
-                    ctx.strokeStyle = degreeStroke;
-                    ctx.lineWidth = 5.5;
-                    ctx.strokeText(String(deg), 0, 0);
-                    ctx.fillStyle = degreeText;
-                    ctx.fillText(String(deg), 0, 0);
-                    ctx.restore();
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
+                    ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
+                    ctx.strokeStyle = tickStroke;
+                    ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
+                    ctx.stroke();
+
+                    if (isMajor30) {
+                        const labelR = (outerR + innerR) / 2;
+                        ctx.save();
+                        ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
+                        ctx.rotate(rad + Math.PI / 2);
+                        ctx.font = `${degreeWeight} ${degreeFontPx}px system-ui, sans-serif`;
+                        ctx.strokeStyle = degreeStroke;
+                        ctx.lineWidth = 5.5;
+                        ctx.strokeText(String(deg), 0, 0);
+                        ctx.fillStyle = degreeText;
+                        ctx.fillText(String(deg), 0, 0);
+                        ctx.restore();
+                    }
                 }
             }
 
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-            ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = isScreenTheme ? tickStroke : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 2.2 : 1.6;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+            ctx.strokeStyle = isScreenTheme ? tickStroke : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 2.4 : 1.6;
             ctx.stroke();
 
             const year = activeDate.getUTCFullYear();
@@ -1646,7 +1722,9 @@
                     else ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
+                ctx.fillStyle = isScreenTheme
+                    ? mixRgba([78, 86, 118, 0.34], [48, 54, 78, 0.22], nf)
+                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
 
@@ -1665,7 +1743,9 @@
                     else ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
+                ctx.fillStyle = isScreenTheme
+                    ? mixRgba([95, 108, 148, 0.36], [58, 66, 94, 0.24], nf)
+                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
                 ctx.fill();
             } else if (todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => {
@@ -1678,7 +1758,9 @@
                     ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
+                ctx.fillStyle = isScreenTheme
+                    ? mixRgba([95, 108, 148, 0.42], [58, 66, 94, 0.26], nf)
+                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
                 ctx.fill();
             }
 
@@ -1693,17 +1775,29 @@
                 ctx.lineWidth = width;
                 ctx.stroke();
             };
-            drawArcPts(juneArc.pts, mixHex('#eab308', '#a16207', nf), 2.2);
-            drawArcPts(decArc.pts, mixHex('#f59e0b', '#9a3412', nf), 2.2);
-            drawArcPts(todayArc.pts, mixHex('#f97316', '#ea580c', nf), 3.2);
+            drawArcPts(
+                juneArc.pts,
+                isScreenTheme ? mixHex('#6b779c', '#3c435c', nf) : mixHex('#eab308', '#a16207', nf),
+                isScreenTheme ? 1.8 : 2.2
+            );
+            drawArcPts(
+                decArc.pts,
+                isScreenTheme ? mixHex('#647094', '#373e54', nf) : mixHex('#f59e0b', '#9a3412', nf),
+                isScreenTheme ? 1.8 : 2.2
+            );
+            drawArcPts(
+                todayArc.pts,
+                isScreenTheme ? mixHex('#8fa0cc', '#576282', nf) : mixHex('#f97316', '#ea580c', nf),
+                isScreenTheme ? 2.4 : 3.2
+            );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
             const riseSetTimes = getSunriseSunsetTimesLocal(currentLat, currentLon, activeDate);
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = mixHex('#fb923c', '#f59e0b', nf);
-                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = isScreenTheme ? mixHex('#7c8cb8', '#556182', nf) : mixHex('#fb923c', '#f59e0b', nf);
+                ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
@@ -1716,17 +1810,21 @@
                 ctx.stroke();
             }
 
-            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
+            const cardinalFontPx = isScreenTheme
+                ? Math.max(32, Math.round(innerR * 0.115))
+                : Math.max(36, Math.round(innerR * 0.155));
             const cardinalsCanvas = [
-                { txt: 'N', x: cx, y: cy - innerR * 0.72 },
-                { txt: 'S', x: cx, y: cy + innerR * 0.72 },
-                { txt: 'E', x: cx + innerR * 0.72, y: cy },
-                { txt: 'W', x: cx - innerR * 0.72, y: cy }
+                { txt: 'N', x: cx, y: cy - innerR * 0.74 },
+                { txt: 'S', x: cx, y: cy + innerR * 0.74 },
+                { txt: 'E', x: cx + innerR * 0.74, y: cy },
+                { txt: 'W', x: cx - innerR * 0.74, y: cy }
             ];
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
-            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
+            const hourFontPx = isScreenTheme
+                ? Math.max(30, Math.round(innerR * 0.092))
+                : Math.max(32, Math.round(innerR * 0.11));
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1738,8 +1836,8 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 9.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#fde047';
+                ctx.arc(px, py, isScreenTheme ? 7.5 : 9.5, 0, Math.PI * 2);
+                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
                 ctx.fill();
 
                 const labelTxt = String(localHour);
@@ -1747,25 +1845,36 @@
                 const ly = py + (py >= cy ? 19 : -19);
 
                 ctx.save();
-                ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
+                ctx.font = isScreenTheme
+                    ? `400 ${hourFontPx}px "Segoe UI", Roboto, sans-serif`
+                    : `900 ${hourFontPx}px system-ui, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#fef08a';
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 6.5;
-                ctx.strokeText(labelTxt, lx, ly);
-                ctx.fillText(labelTxt, lx, ly);
+                if (isScreenTheme) {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillText(labelTxt, lx, ly);
+                } else {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 6.5;
+                    ctx.strokeText(labelTxt, lx, ly);
+                    ctx.fillText(labelTxt, lx, ly);
+                }
                 ctx.restore();
             });
 
-            ctx.font = `900 ${cardinalFontPx}px system-ui, sans-serif`;
+            ctx.font = isScreenTheme
+                ? `400 ${cardinalFontPx}px "Segoe UI", Roboto, sans-serif`
+                : `900 ${cardinalFontPx}px system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.strokeStyle = cardinalStroke;
-            ctx.lineWidth = 6.5;
-            ctx.fillStyle = cardinalText;
             cardinalsCanvas.forEach((c) => {
-                ctx.strokeText(c.txt, c.x, c.y);
+                if (!isScreenTheme) {
+                    ctx.strokeStyle = cardinalStroke;
+                    ctx.lineWidth = 6.5;
+                    ctx.strokeText(c.txt, c.x, c.y);
+                }
+                ctx.fillStyle = cardinalText;
                 ctx.fillText(c.txt, c.x, c.y);
             });
 
@@ -1774,7 +1883,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(143, 160, 204, 0.78)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -1790,24 +1899,28 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = Math.max(24, Math.round(innerR * 0.08));
+                    const badgeFontPx = isScreenTheme
+                        ? Math.max(22, Math.round(innerR * 0.068))
+                        : Math.max(24, Math.round(innerR * 0.08));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
-                        ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
+                        ctx.font = isScreenTheme
+                            ? `500 ${badgeFontPx}px "Segoe UI", Roboto, sans-serif`
+                            : `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
                         const padX = 11;
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
-                        ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
-                        ctx.lineWidth = 1.8;
+                        ctx.fillStyle = isScreenTheme ? 'rgba(28, 39, 48, 0.94)' : 'rgba(124, 45, 18, 0.94)';
+                        ctx.strokeStyle = isScreenTheme ? 'rgba(78, 168, 190, 0.90)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
                         ctx.fill();
                         ctx.stroke();
-                        ctx.fillStyle = '#fff7ed';
+                        ctx.fillStyle = isScreenTheme ? '#e2e8f0' : '#fff7ed';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText(text, bx, by + 0.5);
@@ -1986,6 +2099,7 @@
         }
 
         function syncPoleControlsState() {
+            syncCompassThemeSelect();
             syncCompassReplacesMapCheckbox();
             syncMoonCompassCheckbox();
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
@@ -3793,6 +3907,7 @@
             recoverFromBackNavigation();
         });
 
+        syncCompassThemeSelect();
         syncTimeStepControls(false);
         syncPoleControlsState();
         updateSelectedClock();
