@@ -221,36 +221,38 @@
             opacity: 0.48;
         }
 
-        .menu-row-inline {
+        .menu-select-row {
             display: flex;
             align-items: center;
             gap: 6px;
         }
 
-        .menu-row-inline .utc-select {
+        .menu-select-row .utc-select {
             flex: 1 1 auto;
             min-width: 0;
         }
 
-        .default-theme-btn {
+        .theme-default-btn {
             flex: 0 0 auto;
             height: 34px;
-            background: var(--bg-input);
+            background: var(--bg-card);
             color: var(--accent-gold);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
-            padding: 0 8px;
+            padding: 0 9px;
             font-size: 0.72rem;
             font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
         }
 
-        .default-theme-btn:hover:not(:disabled) {
+        .theme-default-btn:hover:not(:disabled) {
             border-color: var(--accent-gold);
+            color: #fde68a;
         }
 
-        .default-theme-btn:disabled {
+        .theme-default-btn:disabled {
+            opacity: 0.55;
             cursor: not-allowed;
         }
 
@@ -909,13 +911,10 @@
 
                 <div id="menu-compass-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
-                    <div class="menu-row-inline">
-                        <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
-                            <option value="classic" selected>Campo da calcio</option>
-                            <option value="screen">Scuro elegante</option>
-                        </select>
-                        <button type="button" id="btn-compass-default" class="default-theme-btn" disabled onclick="resetToThemeDefault()" title="Ripristina tema di default">Default</button>
-                    </div>
+                    <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
+                        <option value="classic" selected>Campo da calcio</option>
+                        <option value="screen">Scuro elegante</option>
+                    </select>
                 </div>
 
                 <div class="menu-step-box">
@@ -967,8 +966,19 @@
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
                     <div class="menu-utc-box" style="margin-top:2px;">
                         <label for="pole-color-select" class="field-label">Colore pilastro centrale</label>
-                        <div class="menu-row-inline">
-                            <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
+                        <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
+                            <option value="red" selected>Rosso</option>
+                            <option value="gold">Oro</option>
+                            <option value="white">Bianco</option>
+                            <option value="cyan">Azzurro</option>
+                            <option value="green">Verde</option>
+                            <option value="violet">Viola</option>
+                        </select>
+                    </div>
+                    <div class="menu-utc-box" style="margin-top:2px;">
+                        <label for="theme-default-pole-color-select" class="field-label" id="theme-default-pole-color-label">Colore default pilastro per tema</label>
+                        <div class="menu-select-row">
+                            <select id="theme-default-pole-color-select" class="utc-select" disabled onchange="onThemeDefaultPoleColorChange(this.value)">
                                 <option value="red" selected>Rosso</option>
                                 <option value="gold">Oro</option>
                                 <option value="white">Bianco</option>
@@ -976,7 +986,7 @@
                                 <option value="green">Verde</option>
                                 <option value="violet">Viola</option>
                             </select>
-                            <button type="button" id="btn-pole-theme-default" class="default-theme-btn" disabled onclick="resetPoleToThemeDefault()" title="Ripristina pilastro di default per il tema attivo">Default</button>
+                            <button type="button" id="btn-apply-theme-default-pole" class="theme-default-btn" disabled onclick="applyCurrentThemeDefaultPoleColor()" title="Imposta e applica il colore di default del tema">Applica default</button>
                         </div>
                     </div>
                     <div class="menu-pole-compare">
@@ -1056,18 +1066,8 @@
         const COMPASS_BODY_RADIUS = 27;
         const MAP_BODY_SIZE = 32;
 
-        const DEFAULT_COMPASS_THEME = 'classic';
-        const THEME_DEFAULTS = {
-            classic: { poleColor: 'red', poleHeight: 20.0 },
-            screen:  { poleColor: 'gold', poleHeight: 20.0 }
-        };
-
-        function getThemeDefaultConfig(themeKey) {
-            return THEME_DEFAULTS[themeKey] || THEME_DEFAULTS.classic;
-        }
-
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
-        let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : DEFAULT_COMPASS_THEME;
+        let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
 
         const POLE_COLOR_PALETTE = {
             red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
@@ -1078,10 +1078,45 @@
             violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff' }
         };
 
+        const BUILTIN_THEME_DEFAULT_POLE_COLORS = {
+            classic: 'red',
+            screen: 'gold'
+        };
+
+        function loadThemeDefaultPoleColors() {
+            const base = { ...BUILTIN_THEME_DEFAULT_POLE_COLORS };
+            const raw = safeGetStorage('sunclock_theme_default_pole_colors');
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        ['classic', 'screen'].forEach((tKey) => {
+                            const cVal = parsed[tKey];
+                            if (cVal && POLE_COLOR_PALETTE[cVal]) {
+                                base[tKey] = cVal;
+                            }
+                        });
+                    }
+                } catch (e) {}
+            }
+            return base;
+        }
+
+        let themeDefaultPoleColors = loadThemeDefaultPoleColors();
+
+        function getThemeDefaultPoleColor(themeKey = blueCompassTheme) {
+            const c = themeDefaultPoleColors[themeKey] || BUILTIN_THEME_DEFAULT_POLE_COLORS[themeKey] || 'red';
+            return POLE_COLOR_PALETTE[c] ? c : 'red';
+        }
+
+        function persistThemeDefaultPoleColors() {
+            safeSetStorage('sunclock_theme_default_pole_colors', JSON.stringify(themeDefaultPoleColors));
+        }
+
         const savedPoleColor = safeGetStorage('sunclock_pole_color');
         let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor])
             ? savedPoleColor
-            : getThemeDefaultConfig(blueCompassTheme).poleColor;
+            : getThemeDefaultPoleColor(blueCompassTheme);
 
         function getPolePalette() {
             return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
@@ -1537,14 +1572,10 @@
         function syncCompassThemeSelect() {
             const sel = document.getElementById('compass-theme-select');
             const box = document.getElementById('menu-compass-theme-box');
-            const defBtn = document.getElementById('btn-compass-default');
             const unlocked = isCompassActiveNow();
             if (sel) {
                 sel.value = blueCompassTheme;
                 sel.disabled = !unlocked;
-            }
-            if (defBtn) {
-                defBtn.disabled = !unlocked;
             }
             if (box) {
                 box.classList.toggle('disabled', !unlocked);
@@ -1558,8 +1589,7 @@
             }
             blueCompassTheme = (val === 'screen') ? 'screen' : 'classic';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
-            const defCfg = getThemeDefaultConfig(blueCompassTheme);
-            poleColorKey = defCfg.poleColor;
+            poleColorKey = getThemeDefaultPoleColor(blueCompassTheme);
             safeSetStorage('sunclock_pole_color', poleColorKey);
             syncCompassThemeSelect();
             if (typeof syncPoleControlsState === 'function') {
@@ -1568,35 +1598,33 @@
             applySunAndCompassState();
         }
 
-        function resetToThemeDefault() {
-            if (!isCompassActiveNow()) {
-                syncCompassThemeSelect();
-                return;
-            }
-            blueCompassTheme = DEFAULT_COMPASS_THEME;
-            safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
-            const defCfg = getThemeDefaultConfig(blueCompassTheme);
-            poleColorKey = defCfg.poleColor;
-            poleHeightMeters = defCfg.poleHeight;
-            safeSetStorage('sunclock_pole_color', poleColorKey);
-            safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
-            syncCompassThemeSelect();
-            if (typeof syncPoleControlsState === 'function') {
-                syncPoleControlsState();
-            }
-            applySunAndCompassState();
-        }
-
-        function resetPoleToThemeDefault() {
+        function onThemeDefaultPoleColorChange(val) {
             if (typeof showSun === 'undefined' || !showSun) {
                 syncPoleControlsState();
                 return;
             }
-            const defCfg = getThemeDefaultConfig(blueCompassTheme);
-            poleColorKey = defCfg.poleColor;
-            poleHeightMeters = defCfg.poleHeight;
+            if (!POLE_COLOR_PALETTE[val]) return;
+            themeDefaultPoleColors[blueCompassTheme] = val;
+            persistThemeDefaultPoleColors();
+            poleColorKey = val;
             safeSetStorage('sunclock_pole_color', poleColorKey);
-            safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
+            syncPoleControlsState();
+            applySunAndCompassState();
+        }
+
+        function applyCurrentThemeDefaultPoleColor() {
+            if (typeof showSun === 'undefined' || !showSun) {
+                syncPoleControlsState();
+                return;
+            }
+            const defSel = document.getElementById('theme-default-pole-color-select');
+            const chosen = (defSel && POLE_COLOR_PALETTE[defSel.value])
+                ? defSel.value
+                : getThemeDefaultPoleColor(blueCompassTheme);
+            themeDefaultPoleColors[blueCompassTheme] = chosen;
+            persistThemeDefaultPoleColors();
+            poleColorKey = chosen;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
             syncPoleControlsState();
             applySunAndCompassState();
         }
@@ -1636,52 +1664,64 @@
         }
 
         function computeAutomaticHourLabelPositions(hourItems, cx, cy, innerR, cardinalsCanvas, hourFontPx) {
-            const padR = Math.max(16, hourFontPx * 0.52);
-            const maxR = Math.max(20, innerR - padR - 3);
-            const minR = Math.max(18, hourFontPx * 0.65);
+            const labelRadius = Math.max(15, hourFontPx * 0.56);
+            const maxAllowedR = Math.max(24, innerR - labelRadius - 4);
+            const minCenterDist = Math.max(20, hourFontPx * 0.72);
             const placed = [];
 
-            const clampPt = (x, y) => {
+            const clampInsideInnerDial = (x, y) => {
                 let px = x;
                 let py = y;
                 const dx = px - cx;
                 const dy = py - cy;
                 const dist = Math.hypot(dx, dy);
-                if (dist > maxR && dist > 1e-6) {
-                    const f = maxR / dist;
-                    px = cx + dx * f;
-                    py = cy + dy * f;
-                } else if (dist < minR) {
+
+                if (dist > maxAllowedR && dist > 1e-6) {
+                    const s = maxAllowedR / dist;
+                    px = cx + dx * s;
+                    py = cy + dy * s;
+                } else if (dist < minCenterDist) {
                     const ux = dist > 1e-6 ? dx / dist : 0;
                     const uy = dist > 1e-6 ? dy / dist : -1;
-                    px = cx + ux * minR;
-                    py = cy + uy * minR;
+                    px = cx + ux * minCenterDist;
+                    py = cy + uy * minCenterDist;
                 }
                 return { x: px, y: py };
             };
 
-            const evalPenalty = (x, y, ax, ay) => {
-                let cost = 0;
-                for (let i = 0; i < cardinalsCanvas.length; i++) {
-                    const c = cardinalsCanvas[i];
-                    const d = Math.hypot(x - c.x, y - c.y);
-                    const minDist = padR + Math.max(16, hourFontPx * 0.5);
-                    if (d < minDist) cost += (minDist - d) * 6;
+            const scorePosition = (x, y, anchorPx, anchorPy) => {
+                let penalty = 0;
+
+                for (let c = 0; c < cardinalsCanvas.length; c++) {
+                    const card = cardinalsCanvas[c];
+                    const d = Math.hypot(x - card.x, y - card.y);
+                    const minClear = labelRadius + Math.max(16, hourFontPx * 0.52);
+                    if (d < minClear) {
+                        penalty += (minClear - d) * 6;
+                    }
                 }
-                for (let i = 0; i < placed.length; i++) {
-                    const p = placed[i];
-                    const d = Math.hypot(x - p.x, y - p.y);
-                    const minDist = padR * 2.2;
-                    if (d < minDist) cost += (minDist - d) * 7;
+
+                for (let p = 0; p < placed.length; p++) {
+                    const prev = placed[p];
+                    const d = Math.hypot(x - prev.x, y - prev.y);
+                    const minClear = labelRadius * 2.25;
+                    if (d < minClear) {
+                        penalty += (minClear - d) * 7;
+                    }
                 }
-                for (let i = 0; i < hourItems.length; i++) {
-                    const h = hourItems[i];
-                    const d = Math.hypot(x - h.px, y - h.py);
-                    const minDist = padR + 9;
-                    if (d < minDist) cost += (minDist - d) * 4;
+
+                for (let h = 0; h < hourItems.length; h++) {
+                    const otherDot = hourItems[h];
+                    const d = Math.hypot(x - otherDot.px, y - otherDot.py);
+                    const minDotClear = labelRadius + 9;
+                    if (d < minDotClear) {
+                        penalty += (minDotClear - d) * 4;
+                    }
                 }
-                cost += Math.hypot(x - ax, y - ay) * 0.12;
-                return cost;
+
+                const distFromAnchor = Math.hypot(x - anchorPx, y - anchorPy);
+                penalty += distFromAnchor * 0.14;
+                return penalty;
             };
 
             hourItems.forEach((item) => {
@@ -1693,75 +1733,92 @@
                 const inX = -outX;
                 const inY = -outY;
 
-                const isNearRim = Math.hypot(vx, vy) / Math.max(1, innerR) > 0.56;
-                const dirs = [
-                    { x: isNearRim ? inX : outX, y: isNearRim ? inY : outY },
+                const radialRatio = Math.hypot(vx, vy) / Math.max(1, innerR);
+                const primaryX = radialRatio > 0.56 ? inX : outX;
+                const primaryY = radialRatio > 0.56 ? inY : outY;
+
+                const candidateDirs = [
+                    { x: primaryX, y: primaryY },
                     { x: inX, y: inY },
                     { x: outX, y: outY },
                     { x: -outY, y: outX },
                     { x: outY, y: -outX },
                     { x: (inX - outY) * 0.7071, y: (inY + outX) * 0.7071 },
-                    { x: (inX + outY) * 0.7071, y: (inY - outX) * 0.7071 }
-                ];
-                const steps = [
-                    Math.max(17, hourFontPx * 0.58),
-                    Math.max(25, hourFontPx * 0.84),
-                    Math.max(33, hourFontPx * 1.1)
+                    { x: (inX + outY) * 0.7071, y: (inY - outX) * 0.7071 },
+                    { x: (outX - outY) * 0.7071, y: (outY + outX) * 0.7071 },
+                    { x: (outX + outY) * 0.7071, y: (outY - outX) * 0.7071 }
                 ];
 
-                let best = clampPt(item.px + dirs[0].x * steps[0], item.py + dirs[0].y * steps[0]);
-                let bestCost = evalPenalty(best.x, best.y, item.px, item.py);
+                const stepOffsets = [
+                    Math.max(16, hourFontPx * 0.58),
+                    Math.max(24, hourFontPx * 0.84),
+                    Math.max(32, hourFontPx * 1.12)
+                ];
 
-                for (let s = 0; s < steps.length; s++) {
-                    for (let d = 0; d < dirs.length; d++) {
-                        const cand = clampPt(item.px + dirs[d].x * steps[s], item.py + dirs[d].y * steps[s]);
-                        const c = evalPenalty(cand.x, cand.y, item.px, item.py);
-                        if (c < bestCost) {
-                            bestCost = c;
-                            best = cand;
+                let bestPt = clampInsideInnerDial(
+                    item.px + primaryX * stepOffsets[0],
+                    item.py + primaryY * stepOffsets[0]
+                );
+                let bestScore = scorePosition(bestPt.x, bestPt.y, item.px, item.py);
+
+                for (let sIdx = 0; sIdx < stepOffsets.length; sIdx++) {
+                    const distStep = stepOffsets[sIdx];
+                    for (let dIdx = 0; dIdx < candidateDirs.length; dIdx++) {
+                        const dir = candidateDirs[dIdx];
+                        const cand = clampInsideInnerDial(
+                            item.px + dir.x * distStep,
+                            item.py + dir.y * distStep
+                        );
+                        const sc = scorePosition(cand.x, cand.y, item.px, item.py);
+                        if (sc < bestScore) {
+                            bestScore = sc;
+                            bestPt = cand;
                         }
                     }
                 }
 
-                for (let k = 0; k < 8; k++) {
+                for (let iter = 0; iter < 8; iter++) {
                     let fx = 0;
                     let fy = 0;
-                    for (let i = 0; i < cardinalsCanvas.length; i++) {
-                        const c = cardinalsCanvas[i];
-                        const dx = best.x - c.x;
-                        const dy = best.y - c.y;
+
+                    for (let c = 0; c < cardinalsCanvas.length; c++) {
+                        const card = cardinalsCanvas[c];
+                        const dx = bestPt.x - card.x;
+                        const dy = bestPt.y - card.y;
                         const d = Math.hypot(dx, dy);
-                        const minDist = padR + Math.max(16, hourFontPx * 0.5);
-                        if (d < minDist) {
-                            const nx = d > 1e-5 ? dx / d : outX;
-                            const ny = d > 1e-5 ? dy / d : outY;
-                            fx += nx * (minDist - d) * 0.5;
-                            fy += ny * (minDist - d) * 0.5;
+                        const minClear = labelRadius + Math.max(16, hourFontPx * 0.52);
+                        if (d < minClear) {
+                            const nx = d > 1e-5 ? dx / d : (bestPt.x - cx) / (Math.hypot(bestPt.x - cx, bestPt.y - cy) || 1);
+                            const ny = d > 1e-5 ? dy / d : (bestPt.y - cy) / (Math.hypot(bestPt.x - cx, bestPt.y - cy) || 1);
+                            fx += nx * (minClear - d) * 0.55;
+                            fy += ny * (minClear - d) * 0.55;
                         }
                     }
-                    for (let i = 0; i < placed.length; i++) {
-                        const p = placed[i];
-                        const dx = best.x - p.x;
-                        const dy = best.y - p.y;
+
+                    for (let p = 0; p < placed.length; p++) {
+                        const prev = placed[p];
+                        const dx = bestPt.x - prev.x;
+                        const dy = bestPt.y - prev.y;
                         const d = Math.hypot(dx, dy);
-                        const minDist = padR * 2.15;
-                        if (d < minDist) {
+                        const minClear = labelRadius * 2.2;
+                        if (d < minClear) {
                             const nx = d > 1e-5 ? dx / d : 1;
                             const ny = d > 1e-5 ? dy / d : 0;
-                            fx += nx * (minDist - d) * 0.5;
-                            fy += ny * (minDist - d) * 0.5;
+                            fx += nx * (minClear - d) * 0.55;
+                            fy += ny * (minClear - d) * 0.55;
                         }
                     }
+
                     if (Math.hypot(fx, fy) < 0.25) break;
-                    best = clampPt(best.x + fx, best.y + fy);
+                    bestPt = clampInsideInnerDial(bestPt.x + fx, bestPt.y + fy);
                 }
 
                 placed.push({
                     labelTxt: item.labelTxt,
                     px: item.px,
                     py: item.py,
-                    x: best.x,
-                    y: best.y
+                    x: bestPt.x,
+                    y: bestPt.y
                 });
             });
 
@@ -2090,7 +2147,7 @@
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
-            const hourItems = [];
+            const activeHourItems = [];
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -2106,7 +2163,7 @@
                 ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
                 ctx.fill();
 
-                hourItems.push({
+                activeHourItems.push({
                     labelTxt: String(localHour),
                     px,
                     py
@@ -2114,7 +2171,7 @@
             });
 
             const autoHourLabels = computeAutomaticHourLabelPositions(
-                hourItems,
+                activeHourItems,
                 cx,
                 cy,
                 innerR,
@@ -2378,7 +2435,7 @@
         const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
         let poleHeightMeters = (!Number.isNaN(savedPoleHeight) && savedPoleHeight >= 1 && savedPoleHeight <= 100)
             ? savedPoleHeight
-            : getThemeDefaultConfig(blueCompassTheme).poleHeight;
+            : 20.0;
 
         function formatShadowMetersText(meters) {
             if (meters === null || typeof meters === 'undefined' || Number.isNaN(meters)) return '--';
@@ -2394,9 +2451,13 @@
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
             const colorSel = document.getElementById('pole-color-select');
-            const poleDefBtn = document.getElementById('btn-pole-theme-default');
+            const defColorSel = document.getElementById('theme-default-pole-color-select');
+            const defColorLabel = document.getElementById('theme-default-pole-color-label');
+            const applyDefBtn = document.getElementById('btn-apply-theme-default-pole');
             const valEl = document.getElementById('pole-height-val');
             const hintEl = document.getElementById('menu-pole-hint');
+            const themeName = blueCompassTheme === 'screen' ? 'Scuro elegante' : 'Campo da calcio';
+            const currentThemeDefaultColor = getThemeDefaultPoleColor(blueCompassTheme);
 
             if (valEl) valEl.textContent = `${poleHeightMeters.toFixed(1)}m`;
             if (slider) {
@@ -2407,8 +2468,15 @@
                 colorSel.value = poleColorKey;
                 colorSel.disabled = !sunActive;
             }
-            if (poleDefBtn) {
-                poleDefBtn.disabled = !sunActive;
+            if (defColorLabel) {
+                defColorLabel.textContent = `Colore default pilastro (${themeName})`;
+            }
+            if (defColorSel) {
+                defColorSel.value = currentThemeDefaultColor;
+                defColorSel.disabled = !sunActive;
+            }
+            if (applyDefBtn) {
+                applyDefBtn.disabled = !sunActive;
             }
             if (box) {
                 box.classList.toggle('disabled', !sunActive);
