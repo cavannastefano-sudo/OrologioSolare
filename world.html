@@ -929,6 +929,17 @@
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
+                    <div class="menu-utc-box" style="margin-top:2px;">
+                        <label for="pole-color-select" class="field-label">Colore pilastro centrale</label>
+                        <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
+                            <option value="red" selected>Rosso</option>
+                            <option value="gold">Oro</option>
+                            <option value="white">Bianco</option>
+                            <option value="cyan">Azzurro</option>
+                            <option value="green">Verde</option>
+                            <option value="violet">Viola</option>
+                        </select>
+                    </div>
                     <div class="menu-pole-compare">
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
@@ -1008,6 +1019,22 @@
 
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
         let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
+
+        const POLE_COLOR_PALETTE = {
+            red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
+            gold:   { fill: '#fbbf24', shaft: '#fef08a', border: '#0f172a' },
+            white:  { fill: '#f8fafc', shaft: '#e2e8f0', border: '#0f172a' },
+            cyan:   { fill: '#38bdf8', shaft: '#bae6fd', border: '#0f172a' },
+            green:  { fill: '#22c55e', shaft: '#bbf7d0', border: '#0f172a' },
+            violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff' }
+        };
+
+        const savedPoleColor = safeGetStorage('sunclock_pole_color');
+        let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor]) ? savedPoleColor : 'red';
+
+        function getPolePalette() {
+            return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
+        }
 
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
@@ -1514,128 +1541,6 @@
             };
         }
 
-        function computeAutomaticHourLabelPositions(hourItems, cx, cy, innerR, cardinalsCanvas, hourFontPx) {
-            const safeMaxR = Math.max(24, innerR - Math.max(18, hourFontPx * 0.72));
-            const placed = [];
-
-            const distToCenter = (x, y) => Math.hypot(x - cx, y - cy);
-
-            const clampInsideInnerDial = (x, y, margin = 0) => {
-                const limitR = Math.max(12, safeMaxR - margin);
-                const d = distToCenter(x, y);
-                if (d <= limitR || d < 1e-6) return { x, y };
-                const scale = limitR / d;
-                return {
-                    x: cx + (x - cx) * scale,
-                    y: cy + (y - cy) * scale
-                };
-            };
-
-            const pushAwayFromObstacles = (x, y, radiusPx, minClearance) => {
-                let px = x;
-                let py = y;
-
-                for (let iter = 0; iter < 12; iter++) {
-                    let moved = false;
-
-                    for (let c = 0; c < cardinalsCanvas.length; c++) {
-                        const card = cardinalsCanvas[c];
-                        const dx = px - card.x;
-                        const dy = py - card.y;
-                        const dist = Math.hypot(dx, dy);
-                        const minDist = radiusPx + minClearance;
-                        if (dist < minDist) {
-                            let nx = dx;
-                            let ny = dy;
-                            if (dist < 1e-5) {
-                                nx = cx - card.x;
-                                ny = cy - card.y;
-                            }
-                            const len = Math.hypot(nx, ny) || 1;
-                            const push = (minDist - dist) + 2;
-                            px += (nx / len) * push;
-                            py += (ny / len) * push;
-                            moved = true;
-                        }
-                    }
-
-                    for (let p = 0; p < placed.length; p++) {
-                        const prev = placed[p];
-                        const dx = px - prev.x;
-                        const dy = py - prev.y;
-                        const dist = Math.hypot(dx, dy);
-                        const minDist = radiusPx * 2.05;
-                        if (dist < minDist) {
-                            let nx = dx;
-                            let ny = dy;
-                            if (dist < 1e-5) {
-                                nx = px - cx;
-                                ny = py - cy;
-                            }
-                            const len = Math.hypot(nx, ny) || 1;
-                            const push = (minDist - dist) * 0.65 + 1.5;
-                            px += (nx / len) * push;
-                            py += (ny / len) * push;
-                            moved = true;
-                        }
-                    }
-
-                    const clamped = clampInsideInnerDial(px, py, 0);
-                    px = clamped.x;
-                    py = clamped.y;
-
-                    if (!moved) break;
-                }
-
-                return { x: px, y: py };
-            };
-
-            hourItems.forEach((item) => {
-                const radialFromCenter = distToCenter(item.px, item.py);
-                const toCenterX = cx - item.px;
-                const toCenterY = cy - item.py;
-                const toCenterLen = Math.hypot(toCenterX, toCenterY) || 1;
-                const uInX = toCenterX / toCenterLen;
-                const uInY = toCenterY / toCenterLen;
-
-                const outerProximity = clamp01(radialFromCenter / Math.max(1, innerR));
-                const baseOffset = Math.max(15, Math.min(26, hourFontPx * 0.56));
-
-                let dirX = uInX;
-                let dirY = uInY;
-
-                if (outerProximity < 0.42) {
-                    const outX = item.px - cx;
-                    const outY = item.py - cy;
-                    const outLen = Math.hypot(outX, outY) || 1;
-                    dirX = outX / outLen;
-                    dirY = outY / outLen;
-                }
-
-                let candX = item.px + dirX * baseOffset;
-                let candY = item.py + dirY * baseOffset;
-
-                if (distToCenter(candX, candY) > safeMaxR) {
-                    candX = item.px + uInX * Math.max(14, baseOffset * 1.15);
-                    candY = item.py + uInY * Math.max(14, baseOffset * 1.15);
-                }
-
-                const labelRadius = Math.max(14, hourFontPx * 0.52);
-                const cardinalClearance = Math.max(18, hourFontPx * 0.62);
-                const finalPos = pushAwayFromObstacles(candX, candY, labelRadius, cardinalClearance);
-
-                placed.push({
-                    labelTxt: item.labelTxt,
-                    px: item.px,
-                    py: item.py,
-                    x: finalPos.x,
-                    y: finalPos.y
-                });
-            });
-
-            return placed;
-        }
-
         function drawCompassViewLayer() {
             const canvas = document.getElementById('compass-view-canvas');
             if (!canvas || typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
@@ -1648,9 +1553,10 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const isScreenTheme = blueCompassTheme === 'screen';
-            const outerR = isScreenTheme ? minSide * 0.455 : minSide * 0.492;
-            const innerR = isScreenTheme ? outerR * 0.855 : outerR * 0.805;
-            const maxOuterDrawR = isScreenTheme ? minSide * 0.465 : minSide * 0.497;
+
+            const outerR = minSide * 0.456;
+            const innerR = outerR * 0.845;
+            const maxOuterDrawR = minSide * 0.466;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1681,17 +1587,18 @@
                 ? '#08062E'
                 : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? 'rgba(8, 6, 46, 0.55)'
+                ? 'rgba(8, 6, 46, 0.52)'
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
-                ? 'rgba(148, 163, 184, 0.34)'
+                ? 'rgba(148, 163, 184, 0.36)'
                 : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
             const tickStroke = isScreenTheme
-                ? '#e2e8f0'
+                ? 'rgba(203, 213, 225, 0.72)'
                 : mixHex('#0f2912', '#86efac', innerNf);
-            const dayBandStripColor = '#37798D';
-            const southAzimuthColor = '#7dd3fc';
-            const degreeText = isScreenTheme ? '#e2e8f0' : '#ffffff';
+            const dayOuterFillColor = isScreenTheme
+                ? 'rgba(51, 47, 74, 0.78)'
+                : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+            const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
             const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
             const cardinalStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1717,6 +1624,11 @@
                     ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
                     ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
                 }
+                ctx.beginPath();
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
+                ctx.fillStyle = ringOverlay;
+                ctx.fill();
             }
 
             const year = activeDate.getUTCFullYear();
@@ -1785,7 +1697,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(250, 204, 21, 0.24)'
+                    ? 'rgba(250, 204, 21, 0.22)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1795,19 +1707,9 @@
             const todayArc = buildDayArcCanvas(todayDecl, 120);
 
             if (todayArc.full && todayArc.azPts.length > 1) {
-                const outerPoly = todayArc.azPts.map((az) => {
-                    const rad = azToRad(az);
-                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                });
                 ctx.beginPath();
-                outerPoly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(58, 54, 87, 0.78)'
-                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], innerNf);
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
             } else if (todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => {
@@ -1820,39 +1722,9 @@
                     ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(58, 54, 87, 0.78)'
-                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
-
-                if (isScreenTheme) {
-                    const outerRimPts = todayArc.azPts.map((az) => {
-                        const rad = azToRad(az);
-                        return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                    });
-                    const innerRimPts = [...todayArc.azPts].reverse().map((az) => {
-                        const rad = azToRad(az);
-                        return { x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR };
-                    });
-                    ctx.beginPath();
-                    outerRimPts.forEach((pt, idx) => {
-                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                        else ctx.lineTo(pt.x, pt.y);
-                    });
-                    innerRimPts.forEach((pt) => {
-                        ctx.lineTo(pt.x, pt.y);
-                    });
-                    ctx.closePath();
-                    ctx.fillStyle = dayBandStripColor;
-                    ctx.fill();
-                }
             }
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
-            ctx.fillStyle = ringOverlay;
-            ctx.fill();
 
             ctx.strokeStyle = axisStroke;
             ctx.lineWidth = isScreenTheme ? 1.3 : 1.6;
@@ -1864,9 +1736,8 @@
             ctx.stroke();
 
             const degreeFontPx = isScreenTheme
-                ? Math.max(26, Math.round(outerR * 0.068))
-                : Math.max(30, Math.round(outerR * 0.095));
-            const degreeWeight = isScreenTheme ? '400' : '900';
+                ? Math.max(19, Math.round(outerR * 0.052))
+                : Math.max(24, Math.round(outerR * 0.072));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
@@ -1876,20 +1747,20 @@
                 if (isScreenTheme) {
                     const isMajor10 = deg % 10 === 0;
                     const isMajor5 = deg % 5 === 0;
-                    const tickLen = isMajor10 ? 11 : (isMajor5 ? 8 : 5);
+                    const tickLen = isMajor10 ? 10 : (isMajor5 ? 7 : 4);
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                     ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor10 ? 2.0 : 1.1;
+                    ctx.lineWidth = isMajor10 ? 1.8 : 1.1;
                     ctx.stroke();
 
                     if (isMajor10) {
-                        const labelR = outerR - 23;
+                        const labelR = (outerR + innerR) / 2 + 1;
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `400 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
@@ -1904,7 +1775,7 @@
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                     ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
+                    ctx.lineWidth = isMajor30 ? 2.4 : (isMajor15 ? 1.8 : 1.1);
                     ctx.stroke();
 
                     if (isMajor30) {
@@ -1912,9 +1783,9 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `800 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.strokeStyle = degreeStroke;
-                        ctx.lineWidth = 5.5;
+                        ctx.lineWidth = 5;
                         ctx.strokeText(String(deg), 0, 0);
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
@@ -1931,8 +1802,8 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.5 : 1.6;
+            ctx.strokeStyle = isScreenTheme ? 'rgba(203, 213, 225, 0.55)' : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 1.6 : 1.8;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -1958,8 +1829,8 @@
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? '#8680b8' : mixHex('#f97316', '#ea580c', innerNf),
-                isScreenTheme ? 2.4 : 3.2
+                isScreenTheme ? '#94a3b8' : mixHex('#f97316', '#ea580c', innerNf),
+                isScreenTheme ? 2.2 : 3.2
             );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -1967,7 +1838,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? '#716ca3' : mixHex('#fb923c', '#f59e0b', innerNf);
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : mixHex('#fb923c', '#f59e0b', innerNf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -1992,7 +1863,6 @@
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
-            const activeHourItems = [];
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -2008,23 +1878,10 @@
                 ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
                 ctx.fill();
 
-                activeHourItems.push({
-                    labelTxt: String(localHour),
-                    px,
-                    py
-                });
-            });
+                const labelTxt = String(localHour);
+                const lx = px + (px >= cx ? 19 : -19);
+                const ly = py + (py >= cy ? 19 : -19);
 
-            const autoHourLabels = computeAutomaticHourLabelPositions(
-                activeHourItems,
-                cx,
-                cy,
-                innerR,
-                cardinalsCanvas,
-                hourFontPx
-            );
-
-            autoHourLabels.forEach((lbl) => {
                 ctx.save();
                 ctx.font = isScreenTheme
                     ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
@@ -2033,13 +1890,13 @@
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
                     ctx.fillStyle = '#e2e8f0';
-                    ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
+                    ctx.fillText(labelTxt, lx, ly);
                 } else {
                     ctx.fillStyle = '#fef08a';
                     ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 6.5;
-                    ctx.strokeText(lbl.labelTxt, lbl.x, lbl.y);
-                    ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
+                    ctx.strokeText(labelTxt, lx, ly);
+                    ctx.fillText(labelTxt, lx, ly);
                 }
                 ctx.restore();
             });
@@ -2058,7 +1915,7 @@
                 if (isScreenTheme && c.txt === 'N') {
                     ctx.fillStyle = '#f87171';
                 } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = southAzimuthColor;
+                    ctx.fillStyle = '#38bdf8';
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -2070,7 +1927,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -2099,7 +1956,7 @@
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
                         ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.95)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.78)' : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
@@ -2182,6 +2039,7 @@
                 drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
             }
 
+            const polePalette = getPolePalette();
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
             ctx.beginPath();
@@ -2189,7 +2047,7 @@
             ctx.lineTo(cx, cy - obeliskHeightPx);
             ctx.lineTo(cx + 4.2, cy);
             ctx.closePath();
-            ctx.fillStyle = '#e2e8f0';
+            ctx.fillStyle = polePalette.shaft;
             ctx.fill();
             ctx.lineWidth = 1.4;
             ctx.strokeStyle = '#0f172a';
@@ -2197,10 +2055,10 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = '#ff1e38';
+            ctx.fillStyle = polePalette.fill;
             ctx.fill();
             ctx.lineWidth = 1.8;
-            ctx.strokeStyle = '#ffffff';
+            ctx.strokeStyle = polePalette.border;
             ctx.stroke();
             ctx.restore();
         }
@@ -2294,6 +2152,7 @@
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
+            const colorSel = document.getElementById('pole-color-select');
             const valEl = document.getElementById('pole-height-val');
             const hintEl = document.getElementById('menu-pole-hint');
 
@@ -2302,14 +2161,30 @@
                 slider.value = String(poleHeightMeters);
                 slider.disabled = !sunActive;
             }
+            if (colorSel) {
+                colorSel.value = poleColorKey;
+                colorSel.disabled = !sunActive;
+            }
             if (box) {
                 box.classList.toggle('disabled', !sunActive);
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
-                    : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
+                    ? 'Regola l\'altezza e il colore del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
+                    : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza, il colore del pilastro e l\'ombra.';
             }
+        }
+
+        function onPoleColorChange(val) {
+            if (typeof showSun === 'undefined' || !showSun) {
+                syncPoleControlsState();
+                return;
+            }
+            if (!POLE_COLOR_PALETTE[val]) return;
+            poleColorKey = val;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
+            syncPoleControlsState();
+            applySunAndCompassState();
         }
 
         function onPoleHeightChange(val) {
@@ -3041,9 +2916,10 @@
                 return;
             }
 
+            const polePalette = getPolePalette();
             const poleIcon = L.divIcon({
                 className: 'center-pole-icon',
-                html: `<div class="center-pole-pin"><div class="center-pole-core"></div></div>`,
+                html: `<div class="center-pole-pin"><div class="center-pole-core" style="background:${polePalette.fill};border-color:${polePalette.border};"></div></div>`,
                 iconSize: [14, 14],
                 iconAnchor: [0, 0]
             });
