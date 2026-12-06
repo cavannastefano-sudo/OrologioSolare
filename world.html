@@ -1663,7 +1663,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(217, 155, 38, 0.14)'
+                    ? 'rgba(250, 204, 21, 0.26)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1845,95 +1845,6 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? '#716ca3' : mixHex('#fb923c', '#f59e0b', innerNf);
-                ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
-
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(cx + Math.cos(riseRad) * innerR, cy + Math.sin(riseRad) * innerR);
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(cx + Math.cos(setRad) * innerR, cy + Math.sin(setRad) * innerR);
-                ctx.stroke();
-            }
-
-            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
-            const cardinalsCanvas = [
-                { txt: 'N', x: cx, y: cy - innerR * 0.74 },
-                { txt: 'S', x: cx, y: cy + innerR * 0.74 },
-                { txt: 'E', x: cx + innerR * 0.74, y: cy },
-                { txt: 'W', x: cx - innerR * 0.74, y: cy }
-            ];
-
-            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
-            const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
-            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
-
-            sampleHours.forEach((localHour) => {
-                const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
-                const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
-                if (!hPos.isUp) return;
-                const r = projectElevToRadius(hPos.elevationDeg);
-                const rad = azToRad(hPos.azimuthDeg);
-                const px = cx + Math.cos(rad) * r;
-                const py = cy + Math.sin(rad) * r;
-
-                ctx.beginPath();
-                ctx.arc(px, py, isScreenTheme ? 7.5 : 9.5, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
-                ctx.fill();
-
-                const labelTxt = String(localHour);
-                const lx = px + (px >= cx ? 19 : -19);
-                const ly = py + (py >= cy ? 19 : -19);
-
-                ctx.save();
-                ctx.font = isScreenTheme
-                    ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
-                    : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                if (isScreenTheme) {
-                    ctx.fillStyle = '#e2e8f0';
-                    ctx.fillText(labelTxt, lx, ly);
-                } else {
-                    ctx.fillStyle = '#fef08a';
-                    ctx.strokeStyle = '#0f172a';
-                    ctx.lineWidth = 6.5;
-                    ctx.strokeText(labelTxt, lx, ly);
-                    ctx.fillText(labelTxt, lx, ly);
-                }
-                ctx.restore();
-            });
-
-            ctx.font = isScreenTheme
-                ? `400 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
-                : `900 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            cardinalsCanvas.forEach((c) => {
-                if (!isScreenTheme) {
-                    ctx.strokeStyle = cardinalStroke;
-                    ctx.lineWidth = 6.5;
-                    ctx.strokeText(c.txt, c.x, c.y);
-                }
-                if (isScreenTheme && c.txt === 'N') {
-                    ctx.fillStyle = '#f87171';
-                } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = southAzimuthColor;
-                } else {
-                    ctx.fillStyle = cardinalText;
-                }
-                ctx.fillText(c.txt, c.x, c.y);
-            });
-
-            ctx.restore();
-
-            if (riseSet) {
-                const riseRad = azToRad(riseSet.sunriseAz);
-                const setRad = azToRad(riseSet.sunsetAz);
                 ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
@@ -2045,6 +1956,76 @@
 
                 drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
             }
+
+            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
+            const cardinalsCanvas = [
+                { txt: 'N', x: cx, y: cy - innerR * 0.74 },
+                { txt: 'S', x: cx, y: cy + innerR * 0.74 },
+                { txt: 'E', x: cx + innerR * 0.74, y: cy },
+                { txt: 'W', x: cx - innerR * 0.74, y: cy }
+            ];
+
+            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
+            const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
+            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
+
+            sampleHours.forEach((localHour) => {
+                const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
+                const hPos = computeSolarPositionForUtcHours(currentLat, currentLon, utcH, dayOfYear);
+                if (!hPos.isUp) return;
+                const r = projectElevToRadius(hPos.elevationDeg);
+                const rad = azToRad(hPos.azimuthDeg);
+                const px = cx + Math.cos(rad) * r;
+                const py = cy + Math.sin(rad) * r;
+
+                ctx.beginPath();
+                ctx.arc(px, py, isScreenTheme ? 7.5 : 9.5, 0, Math.PI * 2);
+                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
+                ctx.fill();
+
+                const labelTxt = String(localHour);
+                const lx = px + (px >= cx ? 19 : -19);
+                const ly = py + (py >= cy ? 19 : -19);
+
+                ctx.save();
+                ctx.font = isScreenTheme
+                    ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                    : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                if (isScreenTheme) {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillText(labelTxt, lx, ly);
+                } else {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 6.5;
+                    ctx.strokeText(labelTxt, lx, ly);
+                    ctx.fillText(labelTxt, lx, ly);
+                }
+                ctx.restore();
+            });
+
+            ctx.font = isScreenTheme
+                ? `400 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                : `900 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            cardinalsCanvas.forEach((c) => {
+                if (!isScreenTheme) {
+                    ctx.strokeStyle = cardinalStroke;
+                    ctx.lineWidth = 6.5;
+                    ctx.strokeText(c.txt, c.x, c.y);
+                }
+                if (isScreenTheme && c.txt === 'N') {
+                    ctx.fillStyle = '#f87171';
+                } else if (isScreenTheme && c.txt === 'S') {
+                    ctx.fillStyle = southAzimuthColor;
+                } else {
+                    ctx.fillStyle = cardinalText;
+                }
+                ctx.fillText(c.txt, c.x, c.y);
+            });
 
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
