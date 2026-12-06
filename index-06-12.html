@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>SunClock24</title>
+    <link rel="manifest" href="manifest-index.json">
+    <meta name="theme-color" content="#000000">
+    <link rel="icon" type="image/jpeg" href="IMG_20260808_102945.jpg">
+
+    <!-- Libreria per i calcoli solari e lunari -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.9.0/suncalc.min.js"></script>
+
+    <!-- FontAwesome per le icone -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Librerie per il calcolo Fuso Orario Globale (Ora Legale Automatica) -->
+    <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
+    <script src="timezone-manager.js"></script>
+
+    <!-- Leaflet per la scelta posizione su Mappa Politica -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #000000;
+            --sim-accent: #ff2e4c;
+            --sim-ring: #ff3b4e;
+            --sim-glow: rgba(255, 59, 78, 0.65);
+            color-scheme: dark;
+        }
+        html {
+            background-color: var(--bg-color);
+            transition: background-color 1s ease;
+        }
+        body {
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding-bottom: env(safe-area-inset-bottom);
+            color: #facc15;
+            transition: background-color 1s ease;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* Stile per il logo di CavanWeb nell'angolo sinistro */
+        .logo-link {
+            display: inline-block;
+            width: 38px;
+            height: 38px;
+            flex-shrink: 0;
+            background: transparent;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+        .logo-link:hover {
+            transform: scale(1.05);
+        }
+        .logo-link img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            background: transparent;
+        }
+
+        /* Pillola stato simulazione in alto */
+        #sim-active-badge {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            margin: 0 auto 6px auto;
+            border-radius: 999px;
+            background: rgba(58, 12, 18, 0.92);
+            border: 1.5px solid #ff4d5e;
+            color: #ffd6db;
+            font-size: 0.85rem;
+            font-weight: 700;
+            line-height: 1.1;
+            box-shadow: 0 0 12px rgba(255, 59, 78, 0.35);
+            white-space: nowrap;
+            z-index: 40;
+        }
+        #sim-active-badge .sim-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--sim-ring);
+            box-shadow: 0 0 8px var(--sim-ring);
+            flex-shrink: 0;
+        }
+        body.is-simulated #sim-active-badge {
+            display: inline-flex;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            width: min(98vw, 480px);
+            margin-bottom: 8px;
+            gap: 6px;
+        }
+        h1 {
+            margin: 0;
+            color: #facc15;
+            font-size: 1.15rem;
+            white-space: nowrap;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+        }
+
+        #digital-clock {
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: #39ff14;
+            background: rgba(0,0,0,0.3);
+            padding: 3px 6px;
+            border-radius: 6px;
+            border: 2px solid #334155;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            cursor: pointer;
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+        #digital-clock:hover {
+            background: rgba(0,0,0,0.5);
+        }
+
+        /* Stile per i pulsanti freccia < > */
+        .step-btn {
+            background: rgba(0,0,0,0.3);
+            color: #facc15;
+            border: 2px solid #334155;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .step-btn:hover {
+            background: rgba(0,0,0,0.5);
+            color: #39ff14;
+        }
+
+        .header-box {
+            background: rgba(0,0,0,0.25);
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 2px solid #334155;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-sizing: border-box;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        #date-display-btn {
+            background: none;
+            border: 2px solid transparent;
+            border-radius: 5px;
+            color: #39ff14;
+            font-size: 1.15rem;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 1px 5px;
+            white-space: nowrap;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+        #date-display-btn:hover {
+            color: #70ff33;
+        }
+
+        #btn-now {
+            background: rgba(57, 255, 20, 0.15);
+            color: #39ff14;
+            border: 1px solid rgba(57, 255, 20, 0.35);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            cursor: pointer;
+            white-space: nowrap;
+            text-shadow: 0 0 8px rgba(57,255,20,0.6);
+            transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+        #btn-now:hover {
+            background: rgba(57, 255, 20, 0.3);
+        }
+
+        /* Colori e bordo rosso su data, ora e riquadri quando la simulazione è attiva */
+        body.is-simulated #digital-clock,
+        body.is-simulated #date-display-btn {
+            color: #ff4d5e;
+            border: 2px solid rgba(255, 59, 78, 0.88);
+            background: rgba(20, 6, 10, 0.55);
+            box-shadow: 0 0 10px rgba(255, 59, 78, 0.35);
+            text-shadow: -1px -1px 0 #3b0712, 1px -1px 0 #3b0712, -1px 1px 0 #3b0712, 1px 1px 0 #3b0712, 0 0 8px var(--sim-glow);
+        }
+        body.is-simulated .header-box {
+            border-color: rgba(255, 59, 78, 0.78);
+            box-shadow: 0 4px 14px rgba(255, 59, 78, 0.28);
+        }
+        body.is-simulated #btn-now {
+            background: #facc15;
+            color: #090d16;
+            border: 1.5px solid #fef08a;
+            font-weight: 800;
+            text-shadow: none;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+        }
+        body.is-simulated #btn-now:hover {
+            background: #fde047;
+        }
+        body.is-simulated #clock-face {
+            border-color: var(--sim-ring);
+            box-shadow: 0 0 0 2px rgba(255, 59, 78, 0.45), 0 0 22px rgba(255, 59, 78, 0.75);
+        }
+        body.is-simulated .info-panel-box {
+            border-color: rgba(255, 59, 78, 0.72);
+            box-shadow: 0 4px 14px rgba(255, 59, 78, 0.24);
+        }
+        body.is-simulated #panel-standard-body,
+        body.is-simulated .info-grid span,
+        body.is-simulated #location-text {
+            color: #ff6b81;
+            text-shadow: -1px -1px 0 #450a0a, 1px -1px 0 #450a0a, -1px 1px 0 #450a0a, 1px 1px 0 #450a0a, 0 0 7px var(--sim-glow);
+        }
+        body.is-simulated .timeline-tick.active {
+            border: 2px solid var(--sim-accent);
+            background: rgba(255, 46, 76, 0.2);
+            color: #ff6b81;
+        }
+        /* In simulazione, il giorno di oggi effettivo con la striscia gialla sotto ha anche la data in giallo */
+        body.is-simulated .timeline-tick.is-today:not(.active),
+        body.is-simulated .timeline-tick.is-today:not(.active) > span:first-child {
+            color: #facc15 !important;
+        }
+        body.is-simulated #select-strip-year {
+            color: #ff6b81;
+            border-color: rgba(255, 46, 76, 0.65);
+        }
+
+        #btn-world, #btn-settings {
+            background: rgba(0,0,0,0.3);
+            color: #facc15;
+            border: 2px solid #334155;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            padding: 5px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: bold;
+            white-space: nowrap;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+        }
+        #btn-world:hover, #btn-settings:hover {
+            background: rgba(0,0,0,0.5);
+        }
+
+        #clock-wrapper {
+            position: relative;
+            width: min(90vw, 480px);
+            height: min(90vw, 480px);
+        }
+        #clock-face {
+            width: 100%; height: 100%; border-radius: 50%;
+            background: #000; border: 4px solid #334155;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            position: relative; overflow: hidden;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #clockCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        #moon-canvas {
+            width: 24px !important;
+            height: 24px !important;
+            min-width: 24px !important;
+            min-height: 24px !important;
+            max-width: 24px !important;
+            max-height: 24px !important;
+            border-radius: 50%;
+            box-shadow: 0 0 4px rgba(255,255,255,0.3);
+            object-fit: cover;
+            flex-shrink: 0;
+            position: static !important;
+            background: transparent !important;
+            cursor: pointer;
+        }
+        #moon-canvas:hover {
+            transform: scale(1.1);
+        }
+
+        #moon-clock-canvas {
+            width: 32px !important;
+            height: 32px !important;
+            min-width: 32px !important;
+            min-height: 32px !important;
+            max-width: 32px !important;
+            max-height: 32px !important;
+            border-radius: 50% !important;
+            border: 2px solid rgba(255, 255, 255, 0.4) !important;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5) !important;
+            background: transparent !important;
+            display: block !important;
+            position: absolute !important;
+            top: -16px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            z-index: 15 !important;
+        }
+
+        #sun-clock-canvas {
+            width: 32px !important;
+            height: 32px !important;
+            min-width: 32px !important;
+            min-height: 32px !important;
+            max-width: 32px !important;
+            max-height: 32px !important;
+            border-radius: 50% !important;
+            border: 2px solid rgba(255, 215, 0, 0.6) !important;
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.7) !important;
+            background: transparent !important;
+            display: block !important;
+            position: absolute !important;
+            top: -16px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            z-index: 16 !important;
+        }
+
+        .hand {
+            position: absolute; bottom: 50%; left: 50%;
+            transform-origin: bottom center;
+            border-top-left-radius: 4px; border-top-right-radius: 4px;
+            z-index: 10;
+        }
+
+        #hand-hour {
+            width: 6px; height: 38%;
+            background: #ff007f;
+            box-shadow: 0 0 12px #ff007f, 0 0 4px #cc0066;
+            z-index: 12;
+        }
+        #hand-hour::after {
+            content: none !important;
+        }
+
+        #hand-minute {
+            width: 4px; height: 42%;
+            background: #39ff14;
+            box-shadow: 0 0 12px #39ff14, 0 0 4px #22c55e;
+            z-index: 11;
+        }
+        #hand-second { width: 2px; height: 46%; background: #a855f7; z-index: 10; }
+
+        #hand-moon {
+            width: 4px; height: 18%;
+            background: #ffffff;
+            box-shadow: 0 0 12px #ffffff, 0 0 4px #e2e8f0;
+            z-index: 9;
+        }
+        #hand-moon::after {
+            content: none !important;
+        }
+
+        #center-dot {
+            position: absolute; width: 14px; height: 14px;
+            background: #ff007f; border: 2px solid #fff; border-radius: 50%;
+            top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 20;
+            box-shadow: 0 0 8px #ff007f;
+        }
+
+        #bottom-panels-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: min(90vw, 480px);
+            margin-top: 12px;
+            box-sizing: border-box;
+        }
+
+        .info-panel-box {
+            width: 100%;
+            height: 176px;
+            background: rgba(0,0,0,0.25);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 1.05rem;
+            color: #39ff14;
+            text-align: center;
+            border: 2px solid #334155;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+            font-weight: bold;
+            line-height: 1.35;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .panel-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid rgba(51,65,85,0.6);
+            padding-bottom: 6px;
+        }
+
+        .panel-moon-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex: 1;
+        }
+
+        .switch-strip-btn {
+            background: rgba(56, 189, 248, 0.2);
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-shadow: none;
+            flex-shrink: 0;
+        }
+        .switch-strip-btn.active {
+            background: #ef4444;
+            color: #ffffff;
+            border-color: #ef4444;
+        }
+
+        #panel-standard-body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex: 1;
+            cursor: pointer;
+        }
+
+        /* Striscia Annuale con Cursore Centrale Fisso e Selettore Anno */
+        #panel-strip-body {
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: 1;
+            padding-top: 2px;
+            text-shadow: none;
+        }
+        #panel-strip-body.active {
+            display: flex;
+        }
+
+        .timeline-wrapper {
+            position: relative;
+            width: 100%;
+            height: 76px;
+        }
+
+        .timeline-center-cursor {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #ff007f;
+            box-shadow: 0 0 8px #ff007f;
+            transform: translateX(-50%);
+            pointer-events: none;
+            z-index: 15;
+        }
+        .timeline-center-cursor::before {
+            content: "▼";
+            position: absolute;
+            top: -3px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.65rem;
+            color: #ff007f;
+        }
+
+        .strip-side-cursor {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 20;
+            width: 28px;
+            height: 38px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.92);
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .strip-side-cursor:hover {
+            background: rgba(2, 132, 199, 0.92);
+            color: #ffffff;
+        }
+        .strip-side-cursor.left {
+            left: 4px;
+        }
+        .strip-side-cursor.right {
+            right: 4px;
+        }
+
+        .timeline-viewport {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            display: flex;
+            align-items: center;
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid #334155;
+            border-radius: 6px;
+            scrollbar-width: none;
+            touch-action: pan-x;
+        }
+        .timeline-viewport::-webkit-scrollbar { display: none; }
+
+        .timeline-track {
+            display: flex;
+            align-items: center;
+            padding: 0 50%;
+            gap: 4px;
+        }
+
+        .timeline-tick {
+            flex: 0 0 52px;
+            height: 60px;
+            border-radius: 5px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            color: #cbd5e1;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: border-color 0.12s, background 0.12s;
+        }
+        .timeline-tick.active {
+            border: 2px solid #39ff14;
+            background: rgba(57, 255, 20, 0.16);
+            color: #39ff14;
+            font-weight: bold;
+        }
+        .timeline-tick.is-today {
+            border-bottom: 2px solid #facc15;
+        }
+
+        .strip-footer-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.74rem;
+            color: #cbd5e1;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .year-selector-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .year-mini-btn {
+            background: #1e293b;
+            color: #facc15;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 0.72rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .year-mini-btn:hover {
+            color: #39ff14;
+        }
+
+        #select-strip-year {
+            background: #0f172a;
+            color: #39ff14;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 1px 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-top: 8px;
+            font-size: 1.15rem;
+        }
+        .info-grid span {
+            color: #39ff14;
+            font-weight: bold;
+            text-shadow: -1px -1px 0 #ff0000, 1px -1px 0 #ff0000, -1px 1px 0 #ff0000, 1px 1px 0 #ff0000, 0 0 6px #ff0000;
+        }
+
+        .moon-grid-item {
+            color: #ffffff !important;
+            font-size: 0.82rem;
+            font-weight: bold !important;
+            opacity: 1 !important;
+            line-height: 1.25;
+            text-shadow: none !important;
+            -webkit-text-stroke: 0px transparent !important;
+        }
+        .moon-grid-item span {
+            color: #ffffff !important;
+            font-size: 0.95rem !important;
+            font-weight: bold !important;
+            text-shadow: none !important;
+            -webkit-text-stroke: 0px transparent !important;
+        }
+
+        table.times-table tr.table-section-header,
+        table.times-table tr.table-section-header td {
+            background: #dc2626 !important;
+            color: #ffffff !important;
+            font-weight: bold;
+        }
+
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 100; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: #1e293b; padding: 16px; border-radius: 12px;
+            width: 92%; max-width: 380px; max-height: 86vh; overflow-y: auto;
+            border: 1px solid #475569; box-shadow: 0 10px 25px rgba(0,0,0,0.5); box-sizing: border-box; color: #f8fafc;
+        }
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #334155; padding-bottom: 6px; margin-bottom: 10px;
+        }
+        .close-btn { background: none; border: none; color: #f8fafc; font-size: 1.2rem; cursor: pointer; }
+
+        table.times-table { width: 100%; border-collapse: collapse; font-size: 0.80rem; }
+        table.times-table td { padding: 4px 7px; border-bottom: 1px solid #334155; text-align: left; line-height: 1.2; }
+
+        .compact-top-actions {
+            background: #0f172a;
+            padding: 6px;
+            border-radius: 6px;
+            border: 1px solid #475569;
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .compact-top-btn {
+            flex: 1;
+            min-width: 0;
+            text-align: center;
+            background: #334155;
+            color: #f8fafc;
+            text-decoration: none;
+            padding: 5px 6px;
+            border-radius: 5px;
+            font-size: 0.76rem;
+            font-weight: bold;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            box-sizing: border-box;
+        }
+        .compact-dst-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .compact-dst-btn {
+            flex: 1;
+            min-width: 0;
+            padding: 5px 6px;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 5px;
+            font-size: 0.74rem;
+            font-weight: bold;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        .form-group { margin-bottom: 10px; text-align: left; }
+        .form-group label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 3px; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 6px 8px; background: #0f172a;
+            border: 1px solid #475569; color: #fff; border-radius: 6px; box-sizing: border-box;
+            font-size: 0.85rem;
+        }
+
+        .tz-map-stage {
+            padding: 12px;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            background: #000000;
+            flex: 1;
+            min-height: 55vh;
+        }
+        .tz-map-viewport {
+            width: 100%;
+            min-height: 55vh;
+            max-height: 75vh;
+            overflow: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            touch-action: pan-x pan-y pinch-zoom;
+        }
+        #tz-map-img {
+            width: 100%;
+            max-width: none;
+            min-width: 100%;
+            height: auto;
+            object-fit: contain;
+            display: block;
+            border-radius: 6px;
+            transform-origin: center center;
+            transition: transform 0.14s ease-out;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sim-active-badge" role="status" aria-live="polite">
+        <span class="sim-dot"></span>
+        <span>Sim. attiva</span>
+    </div>
+
+    <header>
+        <a href="https://www.cavanweb.com/" class="logo-link" title="Visita CavanWeb">
+            <img src="SfondoN-512.png" alt="CavanWeb Logo">
+        </a>
+
+        <h1>SunClock24</h1>
+
+        <div style="display: flex; align-items: center; gap: 3px;">
+            <button class="step-btn" onclick="changeHour(-1)" title="Un'ora indietro">&lt;</button>
+            <input type="time" id="input-time" style="display:none;" onchange="onTimeChanged(this.value)">
+            <div id="digital-clock" onclick="document.getElementById('input-time').showPicker()">00:00:00</div>
+            <button class="step-btn" onclick="changeHour(1)" title="Un'ora in avanti">&gt;</button>
+        </div>
+
+        <div class="header-box">
+            <button class="step-btn" onclick="changeDate(-1)" title="Un giorno indietro">&lt;</button>
+            <input type="date" id="input-date" style="display:none;" onchange="onDateChanged(this.value)">
+            <button id="date-display-btn" onclick="document.getElementById('input-date').showPicker()">--/--/----</button>
+            <button class="step-btn" onclick="changeDate(1)" title="Un giorno in avanti">&gt;</button>
+            <button id="btn-now" onclick="resetToNow()">Adesso</button>
+        </div>
+
+        <button id="btn-world" onclick="window.location.href='world.html'">🌍</button>
+        <button id="btn-settings" onclick="toggleSettingsModal(true)">⚙️</button>
+    </header>
+
+    <div id="clock-wrapper">
+        <div id="clock-face">
+            <canvas id="clockCanvas" width="500" height="500"></canvas>
+
+            <div class="hand" id="hand-hour">
+                <canvas id="sun-clock-canvas" width="32" height="32"></canvas>
+            </div>
+            <div class="hand" id="hand-minute"></div>
+            <div class="hand" id="hand-second"></div>
+            <div class="hand" id="hand-moon">
+                <canvas id="moon-clock-canvas" width="32" height="32"></canvas>
+            </div>
+            <div id="center-dot"></div>
+        </div>
+    </div>
+
+    <div id="bottom-panels-container">
+        <div class="info-panel-box">
+            <div class="panel-top-bar">
+                <div class="panel-moon-trigger">
+                    <canvas id="moon-canvas" width="24" height="24" onclick="toggleTimesModal(true)" title="Clicca per aprire tutti i tempi solari e lunari"></canvas>
+                    <span id="moon-phase-name" onclick="toggleMoonModal(true)" style="font-size: 0.95rem; color: #facc15; font-weight: bold; cursor: pointer;" title="Clicca per aprire il dettaglio lunare">Caricamento...</span>
+                </div>
+                <button id="btn-toggle-year-strip" class="switch-strip-btn" onclick="toggleYearStrip()">⏱️ Striscia</button>
+            </div>
+
+            <div id="panel-standard-body" onclick="toggleTimesModal(true)" title="Clicca per aprire tutti i tempi solari e lunari">
+                <div id="location-text">Ricerca posizione in corso...</div>
+                <div class="info-grid">
+                    <div>Sorge (sole):<br><span id="txt-sunrise">--:--</span></div>
+                    <div>Tramonta (sole):<br><span id="txt-sunset">--:--</span></div>
+                    <div class="moon-grid-item">Sorge (luna):<br><span id="moon-rise">--:--</span></div>
+                    <div class="moon-grid-item">Tramonta (luna):<br><span id="moon-set">--:--</span></div>
+                </div>
+            </div>
+
+            <div id="panel-strip-body">
+                <div class="timeline-wrapper">
+                    <button type="button" id="strip-cursor-left" class="strip-side-cursor left" aria-label="Scorri a sinistra" title="Scorri a sinistra (tieni premuto per scorrimento veloce)">◀</button>
+                    <div class="timeline-center-cursor"></div>
+                    <div class="timeline-viewport" id="timeline-viewport">
+                        <div class="timeline-track" id="timeline-track"></div>
+                    </div>
+                    <button type="button" id="strip-cursor-right" class="strip-side-cursor right" aria-label="Scorri a destra" title="Scorri a destra (tieni premuto per scorrimento veloce)">▶</button>
+                </div>
+                <div class="strip-footer-info">
+                    <div class="year-selector-box">
+                        <span>Anno:</span>
+                        <button type="button" class="year-mini-btn" onclick="stepYear(-1)" title="Anno precedente">&lt;</button>
+                        <select id="select-strip-year" onchange="onYearSelectChanged(this.value)"></select>
+                        <button type="button" class="year-mini-btn" onclick="stepYear(1)" title="Anno successivo">&gt;</button>
+                    </div>
+                    <span style="color:#facc15;">Giallo = Oggi</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Dettaglio Fase Lunare -->
+    <div id="modal-moon" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target === this) toggleMoonModal(false);">
+        <div style="background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 20px; width: 100%; max-width: 340px; text-align: center; color: #f8fafc; box-shadow: 0 10px 25px rgba(0,0,0,0.6);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="margin: 0; font-size: 1.15rem; color: #facc15;">🌙 Dettaglio Lunare</h3>
+                <button onclick="toggleMoonModal(false)" style="background: #ef4444; color: white; border: none; border-radius: 8px; padding: 4px 10px; font-weight: bold; cursor: pointer;">✕</button>
+            </div>
+
+            <div style="margin: 12px auto; display: flex; justify-content: center;">
+                <canvas id="big-moon-canvas" width="180" height="180" style="border-radius: 50%; box-shadow: 0 0 25px rgba(255,255,255,0.18);"></canvas>
+            </div>
+
+            <div id="big-moon-phase-title" style="font-size: 1.2rem; font-weight: bold; margin-bottom: 4px;">--</div>
+            <div id="big-moon-date-display" style="font-size: 0.9rem; color: #94a3b8; margin-bottom: 14px;">--/--/---- --:--</div>
+
+            <div style="background: #1e293b; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <button onclick="changeDate(-1)" style="background: #334155; color: white; border: none; border-radius: 8px; padding: 6px 14px; font-size: 1rem; cursor: pointer;">◀ -1g</button>
+                    <span style="font-size: 0.9rem; font-weight: bold;">Giorni</span>
+                    <button onclick="changeDate(1)" style="background: #334155; color: white; border: none; border-radius: 8px; padding: 6px 14px; font-size: 1rem; cursor: pointer;">+1g ▶</button>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <button onclick="changeHour(-1)" style="background: #334155; color: white; border: none; border-radius: 8px; padding: 6px 14px; font-size: 1rem; cursor: pointer;">◀ -1h</button>
+                    <span style="font-size: 0.9rem; font-weight: bold;">Ore</span>
+                    <button onclick="changeHour(1)" style="background: #334155; color: white; border: none; border-radius: 8px; padding: 6px 14px; font-size: 1rem; cursor: pointer;">+1h ▶</button>
+                </div>
+            </div>
+
+            <div id="moon-modal-riseset-strip" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; padding: 8px 10px; border-radius: 10px; background: #1e293b; border: 1px solid #334155; font-size: 0.85rem; font-weight: bold; color: #e2e8f0; line-height: 1.25;">
+                <div>🌙 Sorge (luna):<br><span id="modal-moon-rise" style="color: #ffffff; font-size: 0.96rem; font-weight: bold;">--:--</span></div>
+                <div>🌘 Tramonta (luna):<br><span id="modal-moon-set" style="color: #ffffff; font-size: 0.96rem; font-weight: bold;">--:--</span></div>
+            </div>
+
+            <button onclick="resetToNow()" style="width: 100%; background: #3b82f6; color: white; border: none; border-radius: 8px; padding: 8px; font-weight: bold; cursor: pointer;">Torna ad Adesso</button>
+        </div>
+    </div>
+
+    <!-- Modale Tabella Tutti i Tempi -->
+    <div id="modal-times" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <strong>Tutti i tempi solari e lunari</strong>
+                <button class="close-btn" onclick="toggleTimesModal(false)">✕</button>
+            </div>
+            <table class="times-table">
+                <tbody id="times-table-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modale Impostazioni -->
+    <div id="modal-settings" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <strong>Imposta Fuso e Posizione</strong>
+                <button class="close-btn" onclick="toggleSettingsModal(false)">✕</button>
+            </div>
+
+            <div class="compact-top-actions">
+                <a href="https://cavannastefano-sudo.github.io/OpenMeteo/openwmap2.html" target="_blank" class="compact-top-btn">
+                    <i class="fa-solid fa-cloud-sun text-amber-400"></i> MeteoCWEB
+                </a>
+                <a href="https://cavannastefano-sudo.github.io/lista.m3u/" target="_blank" class="compact-top-btn">
+                    <i class="fa-solid fa-tv text-blue-400"></i> IPTV
+                </a>
+            </div>
+
+            <div id="primary-location-box" style="margin: 0 0 8px 0;">
+                <button type="button" id="btn-toggle-primary-place" onclick="togglePrimaryPlaceDrawer()" style="width: 100%; padding: 7px 10px; border-radius: 6px; background: #0f172a; color: #38bdf8; border: 1px solid #475569; font-size: 0.82rem; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;">
+                    <span>📍 Posizione primaria</span>
+                    <span id="primary-place-arrow">▼</span>
+                </button>
+
+                <div id="primary-place-drawer" style="display: none; margin-top: 6px; padding: 8px; border-radius: 6px; background: #0f172a; border: 1px solid #475569; box-sizing: border-box;">
+                    <div id="primary-place-status" style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 7px; line-height: 1.3;"></div>
+
+                    <div style="display: flex; gap: 5px; margin-bottom: 6px;">
+                        <input type="text" id="primary-city-input" placeholder="Cerca città (es. Roma)..." style="flex: 1; min-width: 0; padding: 6px 8px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.8rem; box-sizing: border-box;">
+                        <button type="button" onclick="searchAndSetPrimaryCity()" style="padding: 6px 9px; border-radius: 5px; border: 1px solid #475569; background: #0284c7; color: #ffffff; font-size: 0.78rem; font-weight: bold; cursor: pointer; white-space: nowrap;">Cerca</button>
+                    </div>
+
+                    <div style="display: flex; gap: 5px; margin-bottom: 6px;">
+                        <input type="number" step="any" id="primary-lat-input" placeholder="Lat" style="flex: 1; min-width: 0; padding: 6px 7px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.78rem; box-sizing: border-box;">
+                        <input type="number" step="any" id="primary-lon-input" placeholder="Lon" style="flex: 1; min-width: 0; padding: 6px 7px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.78rem; box-sizing: border-box;">
+                        <button type="button" onclick="saveManualPrimaryCoords()" style="padding: 6px 9px; border-radius: 5px; border: 1px solid #475569; background: #15803d; color: #ffffff; font-size: 0.78rem; font-weight: bold; cursor: pointer; white-space: nowrap;">Salva</button>
+                    </div>
+
+                    <button type="button" onclick="restoreGpsPrimaryLocation()" style="width: 100%; padding: 6px 9px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #fef08a; font-size: 0.8rem; font-weight: bold; cursor: pointer; box-sizing: border-box;">
+                        📡 GPS
+                    </button>
+
+                    <button type="button" onclick="openPoliticalPickerModal()" style="width: 100%; margin-top: 6px; padding: 6px 9px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #38bdf8; font-size: 0.8rem; font-weight: bold; cursor: pointer; box-sizing: border-box;">
+                        🗺️ Mappa politica
+                    </button>
+                </div>
+            </div>
+
+            <div id="gps-status-banner" style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px; padding: 6px 8px; border-radius: 6px; background: #0f172a; border: 1px solid #475569; color: #f8fafc; font-size: 0.78rem; font-weight: bold; text-align: center;">
+                <span id="gps-status-dot">🟢</span>
+                <span id="gps-status-text">Posizione attiva</span>
+            </div>
+
+            <div class="form-group">
+                <label>🌍 Fuso Orario Solare Base (UTC):</label>
+                <select id="timezone-preset" onchange="applyTimezonePreset()">
+                    <option value="-12">(UTC-12:00) Isola Baker</option>
+                    <option value="-11">(UTC-11:00) Niue, Samoa</option>
+                    <option value="-10">(UTC-10:00) Hawaii, Tahiti</option>
+                    <option value="-9">(UTC-09:00) Alaska</option>
+                    <option value="-8">(UTC-08:00) Pacific Time (USA / Canada)</option>
+                    <option value="-7">(UTC-07:00) Mountain Time (USA / Canada)</option>
+                    <option value="-6">(UTC-06:00) Central Time (USA / Canada)</option>
+                    <option value="-5">(UTC-05:00) Eastern Time (USA / Canada)</option>
+                    <option value="-4">(UTC-04:00) Caraibi, Santiago</option>
+                    <option value="-3">(UTC-03:00) Buenos Aires, Brasilia</option>
+                    <option value="-2">(UTC-02:00) Isola Georgia del Sud</option>
+                    <option value="-1">(UTC-01:00) Azzorre</option>
+                    <option value="0">(UTC+00:00) Londra, Lisbona</option>
+                    <option value="1" selected>(UTC+01:00) Roma, Piacenza, Parigi</option>
+                    <option value="2">(UTC+02:00) Il Cairo, Atene</option>
+                    <option value="3">(UTC+03:00) Mosca, Istanbul</option>
+                    <option value="4">(UTC+04:00) Dubai</option>
+                    <option value="5">(UTC+05:00) Islamabad</option>
+                    <option value="5.5">(UTC+05:30) Nuova Delhi</option>
+                    <option value="6">(UTC+06:00) Almaty</option>
+                    <option value="7">(UTC+07:00) Bangkok</option>
+                    <option value="8">(UTC+08:00) Pechino, Singapore</option>
+                    <option value="9">(UTC+09:00) Tokyo, Seul</option>
+                    <option value="9.5">(UTC+09:30) Darwin</option>
+                    <option value="10">(UTC+10:00) Sydney</option>
+                    <option value="11">(UTC+11:00) Isole Salomone</option>
+                    <option value="12">(UTC+12:00) Auckland</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="background: #0f172a; padding: 8px 10px; border-radius: 6px; border: 1px solid #475569;">
+                <label style="display: flex; align-items: center; gap: 8px; color: #facc15; cursor: pointer; font-size: 0.86rem; margin-bottom: 6px; font-weight: bold;">
+                    <input type="checkbox" id="auto-dst-toggle" onchange="toggleAutoDST(this.checked)" style="width: 16px; height: 16px; cursor: pointer;">
+                    🤖 Ora Legale Automatica (Mondo)
+                </label>
+                <div id="manual-dst-box" style="display: flex; align-items: center; gap: 8px; margin-left: 4px; transition: opacity 0.3s ease;">
+                    <input type="checkbox" id="manual-dst-toggle" onchange="toggleManualDST(this.checked)" style="width: 16px; height: 16px; cursor: pointer;">
+                    <label for="manual-dst-toggle" style="margin: 0; color: #f8fafc; cursor: pointer; font-size: 0.82rem;">☀️ Attiva Ora Legale (+1h) Manuale</label>
+                </div>
+
+                <div class="compact-dst-row">
+                    <button type="button" onclick="toggleDstRulesModal(true)" class="compact-dst-btn" style="color: #38bdf8;">
+                        🌍 Regole fuso
+                    </button>
+                    <button type="button" id="btn-open-tz-map" onclick="openWorldMapPage()" class="compact-dst-btn" style="color: #facc15;">
+                        🗺️ Mappa
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Cerca Località (es. Piacenza, Roma, Tokyo):</label>
+                <div style="display: flex; gap: 6px;">
+                    <input type="text" id="input-city" placeholder="Nome città...">
+                    <button class="action-btn" onclick="searchCity()" style="padding: 6px 10px; border: 1px solid #475569; border-radius: 6px;">Cerca</button>
+                </div>
+                <div id="search-status" style="font-size: 0.78rem; color: #38bdf8; margin-top: 6px; line-height: 1.3;"></div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #334155; margin: 10px 0;">
+
+            <div class="form-group" style="background: #0f172a; padding: 10px; border-radius: 10px; border: 1px solid #334155;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; font-weight: bold;">📍 Coordinate attuali</span>
+                    <span id="settings-tz-badge" style="font-size: 0.74rem; color: #facc15; background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.35); padding: 2px 7px; border-radius: 999px; font-weight: bold;">UTC +1</span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+                    <div style="background: #1e293b; border: 1px solid #475569; border-radius: 8px; padding: 7px 8px; text-align: center;">
+                        <div style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 2px;">Latitudine</div>
+                        <div id="settings-lat-display" style="font-size: 1.05rem; font-weight: bold; color: #38bdf8; letter-spacing: 0.3px;">45,05° N</div>
+                    </div>
+                    <div style="background: #1e293b; border: 1px solid #475569; border-radius: 8px; padding: 7px 8px; text-align: center;">
+                        <div style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 2px;">Longitudine</div>
+                        <div id="settings-lon-display" style="font-size: 1.05rem; font-weight: bold; color: #39ff14; letter-spacing: 0.3px;">9,69° E</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top: 10px;">
+                <button class="action-btn" style="width: 100%; background: #334155; color: #f8fafc; padding: 7px 10px; font-size: 0.85rem; border-radius: 6px; border: 1px solid #475569; font-weight: bold; cursor: pointer;" onclick="useGPSLocation()">Usa GPS (Posizione Attuale)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Mappa Politica per scelta posizione primaria -->
+    <div id="modal-political-picker" class="modal" style="z-index: 1200; padding: 10px; box-sizing: border-box;" onclick="if(event.target === this) closePoliticalPickerModal();">
+        <div style="background: #0f172a; border: 1px solid #475569; border-radius: 12px; width: 96vw; max-width: 760px; height: 82vh; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.85); color: #f8fafc;">
+            <div class="modal-header" style="padding: 10px 14px; margin-bottom: 0; background: #020617;">
+                <strong style="color: #facc15; font-size: 0.98rem;">🗺️ Scegli posizione su Mappa Politica</strong>
+                <button type="button" class="close-btn" onclick="closePoliticalPickerModal()">✕</button>
+            </div>
+            <div id="political-picker-hint" style="padding: 6px 12px; font-size: 0.78rem; color: #cbd5e1; background: #151e32; border-bottom: 1px solid #334155;">
+                Tocca o clicca un punto sulla mappa politica per impostare la posizione primaria.
+            </div>
+            <div id="political-picker-map" style="flex: 1; width: 100%; min-height: 260px; background: #111827;"></div>
+        </div>
+    </div>
+
+    <!-- Modale Regole Ora Legale nel Mondo -->
+    <div id="modal-dst-rules" class="modal" style="z-index: 1050;" onclick="if(event.target === this) toggleDstRulesModal(false);">
+        <div class="modal-content" style="max-width: 440px;">
+            <div class="modal-header">
+                <strong style="color: #facc15;">🌍 Regole Ora Legale nel Mondo</strong>
+                <button type="button" class="close-btn" onclick="toggleDstRulesModal(false)">✕</button>
+            </div>
+            <div id="dst-rules-modal-body" style="font-size: 0.88rem; line-height: 1.45; color: #f8fafc;"></div>
+        </div>
+    </div>
+
+    <!-- Modale Mappa dei Fusi Orari -->
+    <div id="modal-tz-map" class="modal" style="z-index: 1100; padding: 10px; box-sizing: border-box;" onclick="if(event.target === this) toggleTimeZoneMapModal(false);">
+        <div style="background: #0f172a; border: 1px solid #38bdf8; border-radius: 12px; width: 96vw; max-width: 1200px; height: 90vh; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.85); color: #f8fafc;">
+            <div class="modal-header" style="padding: 10px 14px; margin-bottom: 0; background: #020617;">
+                <strong style="color: #facc15; font-size: 1rem;">🗺️ Mappa dei Fusi Orari</strong>
+                <button type="button" class="close-btn" onclick="toggleTimeZoneMapModal(false)">✕</button>
+            </div>
+            <div class="tz-map-stage">
+                <div class="tz-map-viewport" id="tz-map-viewport">
+                    <img
+                        id="tz-map-img"
+                        src="time-zones3000.gif"
+                        alt="Mappa dei fusi orari"
+                    >
+                </div>
+                <div id="tz-map-zoom-controls" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                    <button type="button" onclick="zoomTzMapOut()" title="Riduci zoom" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer;">-</button>
+                    <span id="tz-map-zoom-label" style="min-width:52px;text-align:center;font-weight:bold;color:#facc15;">100%</span>
+                    <button type="button" onclick="zoomTzMapIn()" title="Aumenta zoom" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer;">+</button>
+                    <button type="button" onclick="resetTzMapZoom()" title="Ripristina zoom" style="background:#1e293b;color:#f8fafc;border:1px solid #64748b;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer;">1:1</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+
+    <script>
+        (function syncSimulatedTimeColorsAndTodayExit() {
+            let isExitingToToday = false;
+
+            const rgbToHex = (rgbStr) => {
+                if (!rgbStr) return null;
+                if (rgbStr.startsWith('#')) return rgbStr;
+                const match = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+                if (!match) return null;
+                const r = Number(match[1]).toString(16).padStart(2, '0');
+                const g = Number(match[2]).toString(16).padStart(2, '0');
+                const b = Number(match[3]).toString(16).padStart(2, '0');
+                return `#${r}${g}${b}`;
+            };
+
+            const syncDynamicThemeColor = () => {
+                const metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (!metaTheme) return;
+
+                const bodyBg = getComputedStyle(document.body).backgroundColor;
+                const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+                const rootVar = getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim();
+
+                const rawColor = (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent')
+                    ? bodyBg
+                    : ((htmlBg && htmlBg !== 'rgba(0, 0, 0, 0)' && htmlBg !== 'transparent') ? htmlBg : rootVar);
+
+                const hexColor = rgbToHex(rawColor) || rawColor;
+                if (hexColor && metaTheme.getAttribute('content') !== hexColor) {
+                    metaTheme.setAttribute('content', hexColor);
+                }
+            };
+
+            const readSimFlag = () => {
+                if (typeof isCustomTime !== 'undefined') return Boolean(isCustomTime);
+                if (typeof isSimulatedTime !== 'undefined') return Boolean(isSimulatedTime);
+                if (typeof isSimulating !== 'undefined') return Boolean(isSimulating);
+                if (typeof simMode !== 'undefined') return Boolean(simMode);
+                try {
+                    return localStorage.getItem('sunclock_is_sim') === 'true';
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            const getCurrentSimulatedDateObj = () => {
+                const candidates = [
+                    window.simulatedDate,
+                    window.simDate,
+                    window.currentDate,
+                    window.activeDate,
+                    window.clockDate,
+                    window.selectedDate
+                ];
+                for (let i = 0; i < candidates.length; i++) {
+                    const c = candidates[i];
+                    if (c instanceof Date && !Number.isNaN(c.getTime())) return c;
+                    if (typeof c === 'number' && Number.isFinite(c)) {
+                        const d = new Date(c);
+                        if (!Number.isNaN(d.getTime())) return d;
+                    }
+                    if (typeof c === 'string' && c.trim()) {
+                        const d = new Date(c);
+                        if (!Number.isNaN(d.getTime())) return d;
+                    }
+                }
+
+                try {
+                    const tsRaw = localStorage.getItem('sunclock_sim_ts');
+                    if (tsRaw) {
+                        const tsNum = parseInt(tsRaw, 10);
+                        if (!Number.isNaN(tsNum) && Number.isFinite(tsNum)) {
+                            const d = new Date(tsNum);
+                            if (!Number.isNaN(d.getTime())) return d;
+                        }
+                    }
+                } catch (e) {}
+
+                const dateBtn = document.getElementById('date-display-btn');
+                const clockEl = document.getElementById('digital-clock');
+                if (dateBtn && clockEl) {
+                    const dMatch = (dateBtn.textContent || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                    const tMatch = (clockEl.textContent || '').trim().match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
+                    if (dMatch && tMatch) {
+                        const dd = parseInt(dMatch[1], 10);
+                        const mm = parseInt(dMatch[2], 10) - 1;
+                        const yyyy = parseInt(dMatch[3], 10);
+                        const hh = parseInt(tMatch[1], 10);
+                        const mi = parseInt(tMatch[2], 10);
+                        const ss = tMatch[3] ? parseInt(tMatch[3], 10) : 0;
+                        const parsed = new Date(yyyy, mm, dd, hh, mi, ss);
+                        if (!Number.isNaN(parsed.getTime())) return parsed;
+                    }
+                }
+
+                return null;
+            };
+
+            const isSameCalendarDayAsToday = (d) => {
+                if (!(d instanceof Date) || Number.isNaN(d.getTime())) return false;
+                const now = new Date();
+                return (
+                    d.getFullYear() === now.getFullYear() &&
+                    d.getMonth() === now.getMonth() &&
+                    d.getDate() === now.getDate()
+                );
+            };
+
+            const exitSimulationToLiveNow = () => {
+                if (isExitingToToday) return;
+                if (!readSimFlag()) return;
+                isExitingToToday = true;
+                try {
+                    if (typeof resetToNow === 'function' && !resetToNow._simColorHooked) {
+                        resetToNow();
+                    } else if (typeof resetToNow === 'function' && resetToNow._orig) {
+                        resetToNow._orig();
+                    } else {
+                        try {
+                            localStorage.setItem('sunclock_is_sim', 'false');
+                            localStorage.removeItem('sunclock_sim_ts');
+                            localStorage.removeItem('sunclock_sim_datetime');
+                        } catch (e) {}
+                    }
+                } finally {
+                    setTimeout(() => {
+                        isExitingToToday = false;
+                        applySimClass();
+                    }, 60);
+                }
+            };
+
+            const checkManualBarLandedOnToday = () => {
+                if (!readSimFlag()) return;
+                const simDate = getCurrentSimulatedDateObj();
+                if (simDate && isSameCalendarDayAsToday(simDate)) {
+                    exitSimulationToLiveNow();
+                }
+            };
+
+            const applySimClass = () => {
+                document.body.classList.toggle('is-simulated', readSimFlag());
+                syncDynamicThemeColor();
+            };
+
+            const hookFn = (name) => {
+                const orig = window[name];
+                if (typeof orig !== 'function' || orig._simColorHooked) return;
+                const wrapped = function (...args) {
+                    const res = orig.apply(this, args);
+                    applySimClass();
+                    return res;
+                };
+                wrapped._orig = orig;
+                wrapped._simColorHooked = true;
+                window[name] = wrapped;
+            };
+
+            const hookAll = () => {
+                [
+                    'changeHour',
+                    'changeDate',
+                    'onTimeChanged',
+                    'onDateChanged',
+                    'resetToNow',
+                    'stepYear',
+                    'onYearSelectChanged',
+                    'updateClock',
+                    'renderClock'
+                ].forEach(hookFn);
+                applySimClass();
+            };
+
+            let manualBarInteractionActive = false;
+            let scrollSettleTimer = null;
+
+            const markManualBarInteraction = () => {
+                manualBarInteractionActive = true;
+                clearTimeout(scrollSettleTimer);
+                scrollSettleTimer = setTimeout(() => {
+                    if (manualBarInteractionActive) {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }
+                }, 140);
+            };
+
+            const viewport = document.getElementById('timeline-viewport');
+            if (viewport) {
+                viewport.addEventListener('pointerdown', () => {
+                    manualBarInteractionActive = true;
+                }, { passive: true });
+                viewport.addEventListener('touchstart', () => {
+                    manualBarInteractionActive = true;
+                }, { passive: true });
+                viewport.addEventListener('mousedown', () => {
+                    manualBarInteractionActive = true;
+                });
+                viewport.addEventListener('wheel', markManualBarInteraction, { passive: true });
+                viewport.addEventListener('scroll', () => {
+                    applySimClass();
+                    if (manualBarInteractionActive) {
+                        markManualBarInteraction();
+                    }
+                }, { passive: true });
+                viewport.addEventListener('touchend', () => {
+                    setTimeout(() => {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }, 80);
+                }, { passive: true });
+                viewport.addEventListener('mouseup', () => {
+                    setTimeout(() => {
+                        manualBarInteractionActive = false;
+                        checkManualBarLandedOnToday();
+                    }, 80);
+                });
+            }
+
+            ['strip-cursor-left', 'strip-cursor-right', 'select-strip-year'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('change', () => setTimeout(checkManualBarLandedOnToday, 50));
+                el.addEventListener('mouseup', () => setTimeout(checkManualBarLandedOnToday, 80));
+                el.addEventListener('touchend', () => setTimeout(checkManualBarLandedOnToday, 80), { passive: true });
+            });
+
+            document.querySelectorAll('.year-mini-btn').forEach((btn) => {
+                btn.addEventListener('click', () => setTimeout(checkManualBarLandedOnToday, 50));
+            });
+
+            hookAll();
+            setTimeout(hookAll, 120);
+            setInterval(applySimClass, 500);
+        })();
+
+        (function setupMainStripSideCursors() {
+            const viewport = document.getElementById('timeline-viewport');
+            const leftBtn = document.getElementById('strip-cursor-left');
+            const rightBtn = document.getElementById('strip-cursor-right');
+            const stripBody = document.getElementById('panel-strip-body');
+            if (!viewport || !leftBtn || !rightBtn) return;
+
+            let holdAnimId = null;
+            let holdTimeout = null;
+            let currentDir = 0;
+
+            const isStripReady = () => {
+                if (typeof isStripOpen !== 'undefined') return Boolean(isStripOpen);
+                if (stripBody) return stripBody.classList.contains('active') || stripBody.offsetParent !== null;
+                return viewport.offsetParent !== null;
+            };
+
+            const notifyStripScroll = () => {
+                viewport.dispatchEvent(new Event('scroll'));
+            };
+
+            const stepFast = (dir) => {
+                const stepPx = Math.max(140, Math.round(viewport.clientWidth * 0.65));
+                viewport.scrollLeft += dir * stepPx;
+                notifyStripScroll();
+            };
+
+            const startContinuousScroll = (dir) => {
+                if (!isStripReady()) return;
+                stopContinuousScroll();
+                currentDir = dir;
+                stepFast(dir);
+
+                holdTimeout = setTimeout(() => {
+                    const speedPxPerFrame = 18;
+                    const tick = () => {
+                        if (currentDir !== dir || !isStripReady()) {
+                            stopContinuousScroll();
+                            return;
+                        }
+                        viewport.scrollLeft += dir * speedPxPerFrame;
+                        notifyStripScroll();
+                        holdAnimId = requestAnimationFrame(tick);
+                    };
+                    holdAnimId = requestAnimationFrame(tick);
+                }, 180);
+            };
+
+            const stopContinuousScroll = () => {
+                currentDir = 0;
+                clearTimeout(holdTimeout);
+                if (holdAnimId) {
+                    cancelAnimationFrame(holdAnimId);
+                    holdAnimId = null;
+                }
+            };
+
+            const bindCursorEvents = (btn, dir) => {
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    startContinuousScroll(dir);
+                });
+
+                btn.addEventListener('touchstart', (e) => {
+                    e.stopPropagation();
+                    startContinuousScroll(dir);
+                }, { passive: true });
+            };
+
+            bindCursorEvents(leftBtn, -1);
+            bindCursorEvents(rightBtn, 1);
+
+            window.addEventListener('mouseup', stopContinuousScroll);
+            window.addEventListener('touchend', stopContinuousScroll);
+            window.addEventListener('touchcancel', stopContinuousScroll);
+            window.addEventListener('blur', stopContinuousScroll);
+        })();
+    </script>
+</body>
+</html>
