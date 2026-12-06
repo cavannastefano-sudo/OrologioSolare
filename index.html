@@ -1118,6 +1118,35 @@
         (function syncSimulatedTimeColorsAndTodayExit() {
             let isExitingToToday = false;
 
+            const rgbToHex = (rgbStr) => {
+                if (!rgbStr) return null;
+                if (rgbStr.startsWith('#')) return rgbStr;
+                const match = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+                if (!match) return null;
+                const r = Number(match[1]).toString(16).padStart(2, '0');
+                const g = Number(match[2]).toString(16).padStart(2, '0');
+                const b = Number(match[3]).toString(16).padStart(2, '0');
+                return `#${r}${g}${b}`;
+            };
+
+            const syncDynamicThemeColor = () => {
+                const metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (!metaTheme) return;
+
+                const bodyBg = getComputedStyle(document.body).backgroundColor;
+                const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+                const rootVar = getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim();
+
+                const rawColor = (bodyBg && bodyBg !== 'rgba(0, 0, 0, 0)' && bodyBg !== 'transparent')
+                    ? bodyBg
+                    : ((htmlBg && htmlBg !== 'rgba(0, 0, 0, 0)' && htmlBg !== 'transparent') ? htmlBg : rootVar);
+
+                const hexColor = rgbToHex(rawColor) || rawColor;
+                if (hexColor && metaTheme.getAttribute('content') !== hexColor) {
+                    metaTheme.setAttribute('content', hexColor);
+                }
+            };
+
             const readSimFlag = () => {
                 if (typeof isCustomTime !== 'undefined') return Boolean(isCustomTime);
                 if (typeof isSimulatedTime !== 'undefined') return Boolean(isSimulatedTime);
@@ -1227,6 +1256,7 @@
 
             const applySimClass = () => {
                 document.body.classList.toggle('is-simulated', readSimFlag());
+                syncDynamicThemeColor();
             };
 
             const hookFn = (name) => {
