@@ -1527,21 +1527,24 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
+            // Nel Tema Schermo l'interno della bussola resta fisso (nf = 0); nel Blu Classico segue la notte
+            const innerNf = isScreenTheme ? 0 : nf;
+
             const stripeEven = isScreenTheme
-                ? mixHex('#23303a', '#090d11', nf)
-                : mixHex('#4ea846', '#143319', nf);
+                ? '#23303a'
+                : mixHex('#4ea846', '#143319', innerNf);
             const stripeOdd = isScreenTheme
-                ? mixHex('#263540', '#0c1116', nf)
-                : mixHex('#5bb852', '#1b4222', nf);
+                ? '#263540'
+                : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? mixRgba([28, 39, 48, 0.72], [6, 9, 12, 0.85], nf)
-                : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
+                ? 'rgba(28, 39, 48, 0.72)'
+                : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
-                ? mixRgba([148, 163, 184, 0.28], [148, 163, 184, 0.20], nf)
-                : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
+                ? 'rgba(148, 163, 184, 0.28)'
+                : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
             const tickStroke = isScreenTheme
-                ? mixHex('#3d7e91', '#4ea8be', nf)
-                : mixHex('#0f2912', '#86efac', nf);
+                ? '#3d7e91'
+                : mixHex('#0f2912', '#86efac', innerNf);
             const degreeText = isScreenTheme ? '#d7e2e8' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#182229' : '#0f172a';
             const cardinalText = isScreenTheme ? '#dce6ec' : '#ffffff';
@@ -1723,8 +1726,8 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? mixRgba([78, 86, 118, 0.34], [48, 54, 78, 0.22], nf)
-                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
+                    ? 'rgba(78, 86, 118, 0.34)'
+                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
 
@@ -1744,8 +1747,8 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? mixRgba([95, 108, 148, 0.36], [58, 66, 94, 0.24], nf)
-                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], nf);
+                    ? 'rgba(95, 108, 148, 0.36)'
+                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], innerNf);
                 ctx.fill();
             } else if (todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => {
@@ -1759,8 +1762,8 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? mixRgba([95, 108, 148, 0.42], [58, 66, 94, 0.26], nf)
-                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
+                    ? 'rgba(95, 108, 148, 0.42)'
+                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
                 ctx.fill();
             }
 
@@ -1777,17 +1780,17 @@
             };
             drawArcPts(
                 juneArc.pts,
-                isScreenTheme ? mixHex('#6b779c', '#3c435c', nf) : mixHex('#eab308', '#a16207', nf),
+                isScreenTheme ? '#6b779c' : mixHex('#eab308', '#a16207', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 decArc.pts,
-                isScreenTheme ? mixHex('#647094', '#373e54', nf) : mixHex('#f59e0b', '#9a3412', nf),
+                isScreenTheme ? '#647094' : mixHex('#f59e0b', '#9a3412', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? mixHex('#8fa0cc', '#576282', nf) : mixHex('#f97316', '#ea580c', nf),
+                isScreenTheme ? '#8fa0cc' : mixHex('#f97316', '#ea580c', innerNf),
                 isScreenTheme ? 2.4 : 3.2
             );
 
@@ -1796,7 +1799,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? mixHex('#7c8cb8', '#556182', nf) : mixHex('#fb923c', '#f59e0b', nf);
+                ctx.strokeStyle = isScreenTheme ? '#7c8cb8' : mixHex('#fb923c', '#f59e0b', innerNf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -1947,14 +1950,14 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf);
+                ctx.strokeStyle = mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = mixHex('#0f172a', '#e2e8f0', nf);
+                ctx.fillStyle = mixHex('#0f172a', '#e2e8f0', innerNf);
                 ctx.fill();
                 ctx.restore();
             }
