@@ -761,6 +761,21 @@
             box-shadow: 0 0 6px rgba(15, 23, 42, 0.75);
         }
 
+        .celestial-map-icon {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            pointer-events: none !important;
+        }
+
+        .celestial-map-icon img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        }
+
         @media (max-width: 820px) {
             .app-frame {
                 padding: 3px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
@@ -969,6 +984,192 @@
 
         function safeRemoveStorage(key) {
             try { localStorage.removeItem(key); } catch (e) {}
+        }
+
+        // ==========================================
+        // ICONE REALISTICHE SOLE E LUNA (DA INDEX.HTML)
+        // ==========================================
+        const realMoonImage = new Image();
+        realMoonImage.src = 'luna.jpg';
+        realMoonImage.onload = () => {
+            try {
+                if (typeof applySunAndCompassState === 'function') {
+                    applySunAndCompassState();
+                }
+            } catch (e) {}
+        };
+
+        function getMoonIlluminationForDate(date) {
+            const sc = window.SunCalc;
+            if (sc) {
+                try {
+                    if (typeof sc.getMoonData === 'function') {
+                        const d = sc.getMoonData(date);
+                        if (d && d.illumination && typeof d.illumination.phase === 'number') {
+                            return d.illumination;
+                        }
+                    }
+                    if (typeof sc.getMoonIllumination === 'function') {
+                        const ill = sc.getMoonIllumination(date);
+                        if (ill && typeof ill.phase === 'number') {
+                            return ill;
+                        }
+                    }
+                } catch (e) {}
+            }
+            const synodicMonth = 29.53058867;
+            const daysSinceNew = ((date.getTime() - Date.UTC(2000, 0, 6, 18, 14, 0)) / 86400000) % synodicMonth;
+            const phase = ((daysSinceNew / synodicMonth) + 1) % 1;
+            return { phase, fraction: (1 - Math.cos(phase * Math.PI * 2)) / 2 };
+        }
+
+        function drawRealisticSunOnCanvas(ctx, cxCenter, cyCenter, r, isUp = true) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cxCenter, cyCenter, r, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+
+            if (isUp) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(cxCenter - r - 2, cyCenter - r - 2, (r + 2) * 2, (r + 2) * 2);
+
+                const sunGrad = ctx.createRadialGradient(
+                    cxCenter - r * 0.25, cyCenter - r * 0.25, Math.max(1, r * 0.12),
+                    cxCenter, cyCenter, r
+                );
+                sunGrad.addColorStop(0, '#ffffff');
+                sunGrad.addColorStop(0.25, '#fef08a');
+                sunGrad.addColorStop(0.6, '#f59e0b');
+                sunGrad.addColorStop(1, '#c2410c');
+
+                ctx.fillStyle = sunGrad;
+                ctx.beginPath();
+                ctx.arc(cxCenter, cyCenter, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.beginPath();
+                ctx.arc(cxCenter - r * 0.24, cyCenter - r * 0.24, r * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cxCenter + r * 0.24, cyCenter + r * 0.24, r * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const nightGrad = ctx.createRadialGradient(
+                    cxCenter - r * 0.2, cyCenter - r * 0.2, Math.max(1, r * 0.15),
+                    cxCenter, cyCenter, r
+                );
+                nightGrad.addColorStop(0, '#991b1b');
+                nightGrad.addColorStop(0.65, '#450a0a');
+                nightGrad.addColorStop(1, '#1c1917');
+                ctx.fillStyle = nightGrad;
+                ctx.beginPath();
+                ctx.arc(cxCenter, cyCenter, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+
+            ctx.strokeStyle = isUp ? 'rgba(254, 240, 138, 0.92)' : 'rgba(252, 165, 165, 0.72)';
+            ctx.lineWidth = Math.max(1.5, r * 0.11);
+            ctx.beginPath();
+            ctx.arc(cxCenter, cyCenter, r, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        function drawRealisticMoonOnCanvas(ctx, cxCenter, cyCenter, r, illumination, isUp = true) {
+            const tau = Math.PI * 2;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cxCenter, cyCenter, r, 0, tau);
+            ctx.closePath();
+            ctx.clip();
+
+            if (realMoonImage.complete && realMoonImage.naturalWidth !== 0) {
+                const zoomFactor = 1.55;
+                const drawSize = r * 2 * zoomFactor;
+                const offset = (drawSize - (r * 2)) / 2;
+                ctx.drawImage(
+                    realMoonImage,
+                    (cxCenter - r) - offset,
+                    (cyCenter - r) - offset,
+                    drawSize,
+                    drawSize
+                );
+            } else {
+                const bgGrad = ctx.createRadialGradient(
+                    cxCenter - r * 0.3, cyCenter - r * 0.3, r * 0.1,
+                    cxCenter, cyCenter, r
+                );
+                bgGrad.addColorStop(0, '#f1f5f9');
+                bgGrad.addColorStop(0.4, '#cbd5e1');
+                bgGrad.addColorStop(0.8, '#64748b');
+                bgGrad.addColorStop(1, '#334155');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(cxCenter - r - 2, cyCenter - r - 2, (r + 2) * 2, (r + 2) * 2);
+            }
+
+            if (illumination && typeof illumination.phase !== 'undefined') {
+                const phase = illumination.phase;
+                const d = r * Math.cos(phase * tau);
+
+                ctx.fillStyle = isUp ? 'rgba(0, 0, 0, 0.88)' : 'rgba(15, 23, 42, 0.90)';
+                ctx.beginPath();
+
+                const isWaxing = phase <= 0.5;
+                ctx.arc(cxCenter, cyCenter, r, -Math.PI / 2, Math.PI / 2, isWaxing);
+
+                const outerRx = Math.abs(d);
+                const sweepFlag = (d >= 0) === isWaxing;
+                ctx.ellipse(cxCenter, cyCenter, outerRx, r, 0, Math.PI / 2, -Math.PI / 2, sweepFlag);
+
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            if (!isUp) {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+                ctx.fillRect(cxCenter - r - 2, cyCenter - r - 2, (r + 2) * 2, (r + 2) * 2);
+            }
+
+            ctx.restore();
+
+            ctx.strokeStyle = isUp ? 'rgba(255, 255, 255, 0.85)' : 'rgba(148, 163, 184, 0.72)';
+            ctx.lineWidth = Math.max(1.5, r * 0.11);
+            ctx.beginPath();
+            ctx.arc(cxCenter, cyCenter, r, 0, tau);
+            ctx.stroke();
+        }
+
+        function createSunMapIcon(isUp = true, size = 34) {
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+            drawRealisticSunOnCanvas(ctx, size / 2, size / 2, size / 2 - 2.5, isUp);
+            return L.divIcon({
+                className: 'celestial-map-icon',
+                html: `<img src="${c.toDataURL('image/png')}" alt="Sole" />`,
+                iconSize: [size, size],
+                iconAnchor: [size / 2, size / 2]
+            });
+        }
+
+        function createMoonMapIcon(date, isUp = true, size = 32) {
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+            const illum = getMoonIlluminationForDate(date);
+            drawRealisticMoonOnCanvas(ctx, size / 2, size / 2, size / 2 - 2.5, illum, isUp);
+            return L.divIcon({
+                className: 'celestial-map-icon',
+                html: `<img src="${c.toDataURL('image/png')}" alt="Luna" />`,
+                iconSize: [size, size],
+                iconAnchor: [size / 2, size / 2]
+            });
         }
 
         const DEFAULT_STEP_AMOUNT = 15;
@@ -1658,13 +1859,8 @@
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                ctx.beginPath();
-                ctx.arc(mx, my, 23, 0, Math.PI * 2);
-                ctx.fillStyle = moonPos.isUp ? '#fef3c7' : '#475569';
-                ctx.fill();
-                ctx.lineWidth = 3.6;
-                ctx.strokeStyle = moonPos.isUp ? '#d97706' : '#cbd5e1';
-                ctx.stroke();
+                const moonIllum = getMoonIlluminationForDate(activeDate);
+                drawRealisticMoonOnCanvas(ctx, mx, my, 23, moonIllum, moonPos.isUp);
             }
 
             if (sunNow) {
@@ -1680,13 +1876,7 @@
                 ctx.lineWidth = 4.2;
                 ctx.stroke();
 
-                ctx.beginPath();
-                ctx.arc(sx, sy, sunNow.isUp ? 27 : 23, 0, Math.PI * 2);
-                ctx.fillStyle = sunNow.isUp ? '#fef08a' : '#7f1d1d';
-                ctx.fill();
-                ctx.lineWidth = 3.8;
-                ctx.strokeStyle = sunNow.isUp ? '#f97316' : '#fca5a5';
-                ctx.stroke();
+                drawRealisticSunOnCanvas(ctx, sx, sy, sunNow.isUp ? 27 : 23, sunNow.isUp);
             }
 
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
@@ -2440,13 +2630,10 @@
             const moonLocal = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
             const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
 
-            L.circleMarker([subMoon.lat, subMoon.lon], {
-                radius: 8.5,
-                color: moonIsUp ? '#785a28' : '#1e293b',
-                weight: 2,
-                fillColor: moonIsUp ? '#f5ebd1' : '#334155',
-                fillOpacity: moonIsUp ? 0.96 : 0.78,
-                interactive: false
+            L.marker([subMoon.lat, subMoon.lon], {
+                icon: createMoonMapIcon(activeDate, moonIsUp, 32),
+                interactive: false,
+                zIndexOffset: 750
             })
                 .bindTooltip(
                     `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°${moonIsUp ? '' : ' (Sotto orizzonte qui)'}`,
@@ -2469,13 +2656,10 @@
                 interactive: false
             }).addTo(sunGroup);
 
-            L.circleMarker(moonPt, {
-                radius: 8.5,
-                color: moonPos.isUp ? '#b45309' : '#0f172a',
-                weight: 2,
-                fillColor: moonPos.isUp ? '#fef3c7' : '#334155',
-                fillOpacity: moonPos.isUp ? 1 : 0.85,
-                interactive: false
+            L.marker(moonPt, {
+                icon: createMoonMapIcon(activeDate, moonPos.isUp, 34),
+                interactive: false,
+                zIndexOffset: 800
             })
                 .bindTooltip(
                     `🌕 Luna • Azimut: ${moonPos.azimuthDeg.toFixed(1)}° • Altitudine: ${moonPos.elevationDeg.toFixed(1)}°${moonPos.isUp ? '' : ' (Sotto orizzonte)'}`,
@@ -2856,13 +3040,10 @@
                 })
             }).addTo(sunGroup);
 
-            L.circleMarker([currentSunLat, sub.lon], {
-                radius: 9,
-                color: '#ffffff',
-                weight: 2,
-                fillColor: '#ef4444',
-                fillOpacity: 1,
-                interactive: false
+            L.marker([currentSunLat, sub.lon], {
+                icon: createSunMapIcon(true, 34),
+                interactive: false,
+                zIndexOffset: 760
             })
                 .bindTooltip(
                     `☀️ Posizione Sole: ${sub.lat.toFixed(2)}°, ${sub.lon.toFixed(2)}°`,
@@ -3119,13 +3300,10 @@
                 interactive: false
             }).addTo(sunGroup);
 
-            L.circleMarker(sunCurrentPt, {
-                radius: sun.isUp ? 9.5 : 8.5,
-                color: '#ffffff',
-                weight: 2,
-                fillColor: sun.isUp ? '#ef4444' : '#64748b',
-                fillOpacity: 1,
-                interactive: false
+            L.marker(sunCurrentPt, {
+                icon: createSunMapIcon(sun.isUp, 36),
+                interactive: false,
+                zIndexOffset: 810
             })
                 .bindTooltip(
                     `☀️ Azimut: ${sun.azimuthDeg.toFixed(1)}° • Altitudine: ${sun.elevationDeg.toFixed(1)}°${sun.isUp ? '' : ' (Notte)'}`,
