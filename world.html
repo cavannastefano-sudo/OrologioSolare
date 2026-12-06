@@ -1554,7 +1554,6 @@
             const minSide = Math.min(w, h);
             const isScreenTheme = blueCompassTheme === 'screen';
 
-            // Stessa larghezza contenuta del bordo per entrambi i temi ("Scuro elegante" e "Campo da calcio")
             const outerR = minSide * 0.456;
             const innerR = outerR * 0.845;
             const maxOuterDrawR = minSide * 0.466;
@@ -1588,7 +1587,7 @@
                 ? '#08062E'
                 : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? 'rgba(8, 6, 46, 0.55)'
+                ? 'rgba(8, 6, 46, 0.52)'
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
                 ? 'rgba(148, 163, 184, 0.36)'
@@ -1597,9 +1596,8 @@
                 ? 'rgba(203, 213, 225, 0.72)'
                 : mixHex('#0f2912', '#86efac', innerNf);
             const dayOuterFillColor = isScreenTheme
-                ? 'rgba(58, 54, 87, 0.78)'
+                ? 'rgba(110, 116, 130, 0.36)'
                 : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
-            const southAzimuthColor = '#7dd3fc';
             const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
             const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
@@ -1694,7 +1692,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(250, 204, 21, 0.24)'
+                    ? 'rgba(250, 204, 21, 0.22)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1703,7 +1701,6 @@
             const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
             const todayArc = buildDayArcCanvas(todayDecl, 120);
 
-            // Settore del giorno fino al bordo esterno outerR (attraverso la fascia con i numeri)
             if (todayArc.full && todayArc.azPts.length > 1) {
                 ctx.beginPath();
                 ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
@@ -1833,8 +1830,8 @@
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? '#8680b8' : mixHex('#f97316', '#ea580c', innerNf),
-                isScreenTheme ? 2.4 : 3.2
+                isScreenTheme ? '#94a3b8' : mixHex('#f97316', '#ea580c', innerNf),
+                isScreenTheme ? 2.2 : 3.2
             );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -1842,7 +1839,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? '#716ca3' : mixHex('#fb923c', '#f59e0b', innerNf);
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : mixHex('#fb923c', '#f59e0b', innerNf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -1918,8 +1915,6 @@
                 }
                 if (isScreenTheme && c.txt === 'N') {
                     ctx.fillStyle = '#f87171';
-                } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = southAzimuthColor;
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -1931,7 +1926,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -1960,7 +1955,7 @@
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
                         ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.95)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.78)' : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
