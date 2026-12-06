@@ -1596,7 +1596,7 @@
                 ? 'rgba(203, 213, 225, 0.72)'
                 : mixHex('#0f2912', '#86efac', innerNf);
             const dayOuterFillColor = isScreenTheme
-                ? 'rgba(110, 116, 130, 0.36)'
+                ? 'rgba(51, 47, 74, 0.55)'
                 : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
             const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1624,9 +1624,6 @@
                     ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
                     ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
                 }
-            }
-
-            if (!isScreenTheme) {
                 ctx.beginPath();
                 ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
                 ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
@@ -1726,14 +1723,6 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = dayOuterFillColor;
-                ctx.fill();
-            }
-
-            if (isScreenTheme) {
-                ctx.beginPath();
-                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-                ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
-                ctx.fillStyle = ringOverlay;
                 ctx.fill();
             }
 
