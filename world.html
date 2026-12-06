@@ -1700,35 +1700,49 @@
             }
 
             if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
-                const horizonPts = (azFrom, azTo, steps = 24) => {
-                    const diff = ((azTo - azFrom + 540) % 360) - 180;
-                    const out = [];
-                    for (let i = 0; i <= steps; i++) {
-                        const az = (azFrom + (diff * i) / steps + 360) % 360;
-                        const rad = azToRad(az);
-                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
-                    }
-                    return out;
-                };
-                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
-                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
-                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
+                const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
+                const cosJune = Math.max(-1, Math.min(1, -Math.tan(latRad) * Math.tan(juneDecl)));
+                const cosDec = Math.max(-1, Math.min(1, -Math.tan(latRad) * Math.tan(decDecl)));
+                const haJune = Math.acos(cosJune);
+                const haDec = Math.acos(cosDec);
+                const stepsHalf = 60;
 
-                ctx.beginPath();
-                poly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                if (isScreenTheme) {
-                    ctx.fillStyle = '#08062E';
+                const sampleHalfArc = (declRad, haMax, fromZeroToEnd, sign) => {
+                    const arr = [];
+                    for (let i = 0; i <= stepsHalf; i++) {
+                        const t = fromZeroToEnd ? (i / stepsHalf) : (1 - i / stepsHalf);
+                        const ha = sign * t * haMax;
+                        const p = computeSunFromHourAngle(latRad, declRad, ha);
+                        const r = projectElevToRadius(p.elevationDeg);
+                        const rad = azToRad(p.azimuthDeg);
+                        arr.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+                    }
+                    return arr;
+                };
+
+                const fillSeasonHalf = (sign) => {
+                    const juneHalf = sampleHalfArc(juneDecl, haJune, true, sign);
+                    const decHalf = sampleHalfArc(decDecl, haDec, false, sign);
+                    const halfPoly = [...juneHalf, ...decHalf];
+                    if (halfPoly.length < 3) return;
+
+                    ctx.beginPath();
+                    halfPoly.forEach((pt, idx) => {
+                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                        else ctx.lineTo(pt.x, pt.y);
+                    });
+                    ctx.closePath();
+
+                    if (isScreenTheme) {
+                        ctx.fillStyle = 'rgba(217, 155, 38, 0.13)';
+                    } else {
+                        ctx.fillStyle = mixRgba([250, 204, 21, 0.16], [202, 138, 4, 0.11], innerNf);
+                    }
                     ctx.fill();
-                    ctx.fillStyle = 'rgba(217, 155, 38, 0.14)';
-                    ctx.fill();
-                } else {
-                    ctx.fillStyle = mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
-                    ctx.fill();
-                }
+                };
+
+                fillSeasonHalf(-1);
+                fillSeasonHalf(1);
             }
 
             ctx.beginPath();
