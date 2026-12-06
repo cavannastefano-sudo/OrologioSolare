@@ -1553,9 +1553,11 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const isScreenTheme = blueCompassTheme === 'screen';
-            const outerR = isScreenTheme ? minSide * 0.456 : minSide * 0.492;
-            const innerR = isScreenTheme ? outerR * 0.845 : outerR * 0.805;
-            const maxOuterDrawR = isScreenTheme ? minSide * 0.466 : minSide * 0.497;
+
+            // Stessa larghezza contenuta del bordo per entrambi i temi ("Scuro elegante" e "Campo da calcio")
+            const outerR = minSide * 0.456;
+            const innerR = outerR * 0.845;
+            const maxOuterDrawR = minSide * 0.466;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1702,11 +1704,20 @@
             const todayArc = buildDayArcCanvas(todayDecl, 120);
 
             if (todayArc.full && todayArc.azPts.length > 1) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+                ctx.clip();
                 ctx.beginPath();
                 ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
                 ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
+                ctx.restore();
             } else if (todayArc.azPts.length > 1) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+                ctx.clip();
                 const outerSectorPts = todayArc.azPts.map((az) => {
                     const rad = azToRad(az);
                     return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
@@ -1719,6 +1730,7 @@
                 ctx.closePath();
                 ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
+                ctx.restore();
             }
 
             ctx.beginPath();
