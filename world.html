@@ -987,8 +987,11 @@
         }
 
         // ==========================================
-        // ICONE REALISTICHE SOLE E LUNA (DA INDEX.HTML)
+        // ICONE REALISTICHE SOLE E LUNA (DIMENSIONI UNIFORMI)
         // ==========================================
+        const COMPASS_BODY_RADIUS = 18;
+        const MAP_BODY_SIZE = 36;
+
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
         realMoonImage.onload = () => {
@@ -1023,7 +1026,7 @@
             return { phase, fraction: (1 - Math.cos(phase * Math.PI * 2)) / 2 };
         }
 
-        function drawRealisticSunOnCanvas(ctx, cxCenter, cyCenter, r, isUp = true) {
+        function drawRealisticSunOnCanvas(ctx, cxCenter, cyCenter, r = COMPASS_BODY_RADIUS, isUp = true) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(cxCenter, cyCenter, r, 0, Math.PI * 2);
@@ -1079,7 +1082,7 @@
             ctx.stroke();
         }
 
-        function drawRealisticMoonOnCanvas(ctx, cxCenter, cyCenter, r, illumination, isUp = true) {
+        function drawRealisticMoonOnCanvas(ctx, cxCenter, cyCenter, r = COMPASS_BODY_RADIUS, illumination, isUp = true) {
             const tau = Math.PI * 2;
             ctx.save();
             ctx.beginPath();
@@ -1143,7 +1146,7 @@
             ctx.stroke();
         }
 
-        function createSunMapIcon(isUp = true, size = 34) {
+        function createSunMapIcon(isUp = true, size = MAP_BODY_SIZE) {
             const c = document.createElement('canvas');
             c.width = size;
             c.height = size;
@@ -1157,7 +1160,7 @@
             });
         }
 
-        function createMoonMapIcon(date, isUp = true, size = 32) {
+        function createMoonMapIcon(date, isUp = true, size = MAP_BODY_SIZE) {
             const c = document.createElement('canvas');
             c.width = size;
             c.height = size;
@@ -1860,7 +1863,7 @@
                 ctx.setLineDash([]);
 
                 const moonIllum = getMoonIlluminationForDate(activeDate);
-                drawRealisticMoonOnCanvas(ctx, mx, my, 23, moonIllum, moonPos.isUp);
+                drawRealisticMoonOnCanvas(ctx, mx, my, COMPASS_BODY_RADIUS, moonIllum, moonPos.isUp);
             }
 
             if (sunNow) {
@@ -1876,7 +1879,7 @@
                 ctx.lineWidth = 4.2;
                 ctx.stroke();
 
-                drawRealisticSunOnCanvas(ctx, sx, sy, sunNow.isUp ? 27 : 23, sunNow.isUp);
+                drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
             }
 
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
@@ -2631,7 +2634,7 @@
             const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
 
             L.marker([subMoon.lat, subMoon.lon], {
-                icon: createMoonMapIcon(activeDate, moonIsUp, 32),
+                icon: createMoonMapIcon(activeDate, moonIsUp, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 750
             })
@@ -2657,7 +2660,7 @@
             }).addTo(sunGroup);
 
             L.marker(moonPt, {
-                icon: createMoonMapIcon(activeDate, moonPos.isUp, 34),
+                icon: createMoonMapIcon(activeDate, moonPos.isUp, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 800
             })
@@ -3041,7 +3044,7 @@
             }).addTo(sunGroup);
 
             L.marker([currentSunLat, sub.lon], {
-                icon: createSunMapIcon(true, 34),
+                icon: createSunMapIcon(true, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 760
             })
@@ -3301,7 +3304,7 @@
             }).addTo(sunGroup);
 
             L.marker(sunCurrentPt, {
-                icon: createSunMapIcon(sun.isUp, 36),
+                icon: createSunMapIcon(sun.isUp, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 810
             })
