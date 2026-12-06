@@ -1508,7 +1508,7 @@
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
 
-            // Tema Schermo: sfondo esterno verdone scuro (#1e2c2e) di giorno, nero (#000000) di notte
+            // Tema Schermo: solo lo sfondo esterno diventa nero (#000000) la notte
             const outerBgColor = isScreenTheme
                 ? mixHex('#1e2c2e', '#000000', nf)
                 : mixHex('#1e3a8a', '#000000', nf);
@@ -1525,17 +1525,17 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
-            // Nel Tema Schermo l'interno della bussola resta FISSO di quel blu navy (#161f52)
+            // Nel Tema Schermo l'interno della bussola resta FISSO su #08062E e il triangolo su #3A3657
             const innerNf = isScreenTheme ? 0 : nf;
 
             const stripeEven = isScreenTheme
-                ? '#161f52'
+                ? '#08062E'
                 : mixHex('#4ea846', '#143319', innerNf);
             const stripeOdd = isScreenTheme
-                ? '#161f52'
+                ? '#08062E'
                 : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? 'rgba(13, 18, 56, 0.78)'
+                ? 'rgba(8, 6, 46, 0.55)'
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
                 ? 'rgba(148, 163, 184, 0.34)'
@@ -1544,9 +1544,9 @@
                 ? '#4da8be'
                 : mixHex('#0f2912', '#86efac', innerNf);
             const degreeText = isScreenTheme ? '#e2e8f0' : '#ffffff';
-            const degreeStroke = isScreenTheme ? '#0b1033' : '#0f172a';
+            const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
             const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
-            const cardinalStroke = isScreenTheme ? '#0b1033' : '#0f172a';
+            const cardinalStroke = isScreenTheme ? '#08062E' : '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1569,6 +1569,114 @@
                     ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
                     ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
                 }
+            }
+
+            const year = activeDate.getUTCFullYear();
+            const juneDate = new Date(Date.UTC(year, 5, 21, 12, 0, 0));
+            const decDate = new Date(Date.UTC(year, 11, 21, 12, 0, 0));
+            const juneDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(juneDate)).decl;
+            const decDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(decDate)).decl;
+
+            const buildDayArcCanvas = (declRad, steps = 120) => {
+                const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
+                const cosHa = -Math.tan(latRad) * Math.tan(declRad);
+                if (cosHa > 1) return { pts: [], azPts: [], riseAz: null, setAz: null, full: false };
+                if (cosHa < -1) {
+                    const pts = [];
+                    const azPts = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const ha = -Math.PI + (2 * Math.PI * i) / steps;
+                        const p = computeSunFromHourAngle(latRad, declRad, ha);
+                        const r = projectElevToRadius(p.elevationDeg);
+                        const rad = azToRad(p.azimuthDeg);
+                        azPts.push(p.azimuthDeg);
+                        pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+                    }
+                    return { pts, azPts, riseAz: null, setAz: null, full: true };
+                }
+                const haMax = Math.acos(cosHa);
+                const pts = [];
+                const azPts = [];
+                let riseAz = 90;
+                let setAz = 270;
+                for (let i = 0; i <= steps; i++) {
+                    const ha = -haMax + (2 * haMax * i) / steps;
+                    const p = computeSunFromHourAngle(latRad, declRad, ha);
+                    if (i === 0) riseAz = p.azimuthDeg;
+                    if (i === steps) setAz = p.azimuthDeg;
+                    const r = projectElevToRadius(p.elevationDeg);
+                    const rad = azToRad(p.azimuthDeg);
+                    azPts.push(p.azimuthDeg);
+                    pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+                }
+                return { pts, azPts, riseAz, setAz, full: false };
+            };
+
+            const juneArc = buildDayArcCanvas(juneDecl, 120);
+            const decArc = buildDayArcCanvas(decDecl, 120);
+
+            if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
+                const horizonPts = (azFrom, azTo, steps = 24) => {
+                    const diff = ((azTo - azFrom + 540) % 360) - 180;
+                    const out = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const az = (azFrom + (diff * i) / steps + 360) % 360;
+                        const rad = azToRad(az);
+                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
+                    }
+                    return out;
+                };
+                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
+                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
+                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
+
+                ctx.beginPath();
+                poly.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = isScreenTheme
+                    ? 'rgba(58, 54, 87, 0.30)'
+                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
+                ctx.fill();
+            }
+
+            const dayOfYear = getDayOfYearUTC(activeDate);
+            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
+            const todayArc = buildDayArcCanvas(todayDecl, 120);
+
+            // Triangolo / settore del giorno esattamente #3A3657 nel Tema Schermo
+            if (todayArc.full && todayArc.azPts.length > 1) {
+                const outerPoly = todayArc.azPts.map((az) => {
+                    const rad = azToRad(az);
+                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
+                });
+                ctx.beginPath();
+                outerPoly.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = isScreenTheme
+                    ? '#3A3657'
+                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], innerNf);
+                ctx.fill();
+            } else if (todayArc.azPts.length > 1) {
+                const outerSectorPts = todayArc.azPts.map((az) => {
+                    const rad = azToRad(az);
+                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
+                });
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                outerSectorPts.forEach((pt) => {
+                    ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                ctx.fillStyle = isScreenTheme
+                    ? '#3A3657'
+                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+                ctx.fill();
             }
 
             ctx.beginPath();
@@ -1658,113 +1766,6 @@
             ctx.lineWidth = isScreenTheme ? 2.4 : 1.6;
             ctx.stroke();
 
-            const year = activeDate.getUTCFullYear();
-            const juneDate = new Date(Date.UTC(year, 5, 21, 12, 0, 0));
-            const decDate = new Date(Date.UTC(year, 11, 21, 12, 0, 0));
-            const juneDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(juneDate)).decl;
-            const decDecl = getSolarDeclinationAndEqTime(getDayOfYearUTC(decDate)).decl;
-
-            const buildDayArcCanvas = (declRad, steps = 120) => {
-                const latRad = Math.max(-89.99, Math.min(89.99, currentLat)) * DEG2RAD;
-                const cosHa = -Math.tan(latRad) * Math.tan(declRad);
-                if (cosHa > 1) return { pts: [], azPts: [], riseAz: null, setAz: null, full: false };
-                if (cosHa < -1) {
-                    const pts = [];
-                    const azPts = [];
-                    for (let i = 0; i <= steps; i++) {
-                        const ha = -Math.PI + (2 * Math.PI * i) / steps;
-                        const p = computeSunFromHourAngle(latRad, declRad, ha);
-                        const r = projectElevToRadius(p.elevationDeg);
-                        const rad = azToRad(p.azimuthDeg);
-                        azPts.push(p.azimuthDeg);
-                        pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
-                    }
-                    return { pts, azPts, riseAz: null, setAz: null, full: true };
-                }
-                const haMax = Math.acos(cosHa);
-                const pts = [];
-                const azPts = [];
-                let riseAz = 90;
-                let setAz = 270;
-                for (let i = 0; i <= steps; i++) {
-                    const ha = -haMax + (2 * haMax * i) / steps;
-                    const p = computeSunFromHourAngle(latRad, declRad, ha);
-                    if (i === 0) riseAz = p.azimuthDeg;
-                    if (i === steps) setAz = p.azimuthDeg;
-                    const r = projectElevToRadius(p.elevationDeg);
-                    const rad = azToRad(p.azimuthDeg);
-                    azPts.push(p.azimuthDeg);
-                    pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
-                }
-                return { pts, azPts, riseAz, setAz, full: false };
-            };
-
-            const juneArc = buildDayArcCanvas(juneDecl, 120);
-            const decArc = buildDayArcCanvas(decDecl, 120);
-
-            if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
-                const horizonPts = (azFrom, azTo, steps = 24) => {
-                    const diff = ((azTo - azFrom + 540) % 360) - 180;
-                    const out = [];
-                    for (let i = 0; i <= steps; i++) {
-                        const az = (azFrom + (diff * i) / steps + 360) % 360;
-                        const rad = azToRad(az);
-                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
-                    }
-                    return out;
-                };
-                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
-                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
-                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
-
-                ctx.beginPath();
-                poly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(54, 63, 110, 0.34)'
-                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
-                ctx.fill();
-            }
-
-            const dayOfYear = getDayOfYearUTC(activeDate);
-            const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
-            const todayArc = buildDayArcCanvas(todayDecl, 120);
-
-            if (todayArc.full && todayArc.azPts.length > 1) {
-                const outerPoly = todayArc.azPts.map((az) => {
-                    const rad = azToRad(az);
-                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                });
-                ctx.beginPath();
-                outerPoly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(54, 63, 110, 0.72)'
-                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], innerNf);
-                ctx.fill();
-            } else if (todayArc.azPts.length > 1) {
-                const outerSectorPts = todayArc.azPts.map((az) => {
-                    const rad = azToRad(az);
-                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                });
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                outerSectorPts.forEach((pt) => {
-                    ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(54, 63, 110, 0.85)'
-                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
-                ctx.fill();
-            }
-
             const drawArcPts = (pts, color, width) => {
                 if (!pts || pts.length < 2) return;
                 ctx.beginPath();
@@ -1778,17 +1779,17 @@
             };
             drawArcPts(
                 juneArc.pts,
-                isScreenTheme ? '#5a67a6' : mixHex('#eab308', '#a16207', innerNf),
+                isScreenTheme ? '#5f5a87' : mixHex('#eab308', '#a16207', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 decArc.pts,
-                isScreenTheme ? '#505c99' : mixHex('#f59e0b', '#9a3412', innerNf),
+                isScreenTheme ? '#54507a' : mixHex('#f59e0b', '#9a3412', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? '#7c8ce0' : mixHex('#f97316', '#ea580c', innerNf),
+                isScreenTheme ? '#8680b8' : mixHex('#f97316', '#ea580c', innerNf),
                 isScreenTheme ? 2.4 : 3.2
             );
 
@@ -1797,7 +1798,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? '#6d7cc9' : mixHex('#fb923c', '#f59e0b', innerNf);
+                ctx.strokeStyle = isScreenTheme ? '#716ca3' : mixHex('#fb923c', '#f59e0b', innerNf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -1875,7 +1876,6 @@
                     ctx.lineWidth = 6.5;
                     ctx.strokeText(c.txt, c.x, c.y);
                 }
-                // Nel Tema Schermo la 'N' è rossa/salmone come nell'app di riferimento
                 ctx.fillStyle = (isScreenTheme && c.txt === 'N') ? '#f87171' : cardinalText;
                 ctx.fillText(c.txt, c.x, c.y);
             });
@@ -1885,7 +1885,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? 'rgba(124, 140, 224, 0.85)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -1915,7 +1915,7 @@
                         const padX = 11;
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
-                        ctx.fillStyle = isScreenTheme ? 'rgba(13, 18, 56, 0.94)' : 'rgba(124, 45, 18, 0.94)';
+                        ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = isScreenTheme ? 'rgba(77, 168, 190, 0.92)' : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
