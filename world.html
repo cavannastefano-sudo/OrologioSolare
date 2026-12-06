@@ -221,6 +221,39 @@
             opacity: 0.48;
         }
 
+        .menu-row-inline {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .menu-row-inline .utc-select {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .default-theme-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--bg-input);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .default-theme-btn:hover:not(:disabled) {
+            border-color: var(--accent-gold);
+        }
+
+        .default-theme-btn:disabled {
+            cursor: not-allowed;
+        }
+
         .field-label {
             font-size: 0.72rem;
             color: var(--text-muted);
@@ -876,10 +909,13 @@
 
                 <div id="menu-compass-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
-                    <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
-                        <option value="classic" selected>Campo da calcio</option>
-                        <option value="screen">Scuro elegante</option>
-                    </select>
+                    <div class="menu-row-inline">
+                        <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
+                            <option value="classic" selected>Campo da calcio</option>
+                            <option value="screen">Scuro elegante</option>
+                        </select>
+                        <button type="button" id="btn-compass-default" class="default-theme-btn" disabled onclick="resetToThemeDefault()" title="Ripristina tema di default">Default</button>
+                    </div>
                 </div>
 
                 <div class="menu-step-box">
@@ -931,14 +967,17 @@
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
                     <div class="menu-utc-box" style="margin-top:2px;">
                         <label for="pole-color-select" class="field-label">Colore pilastro centrale</label>
-                        <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
-                            <option value="red" selected>Rosso</option>
-                            <option value="gold">Oro</option>
-                            <option value="white">Bianco</option>
-                            <option value="cyan">Azzurro</option>
-                            <option value="green">Verde</option>
-                            <option value="violet">Viola</option>
-                        </select>
+                        <div class="menu-row-inline">
+                            <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
+                                <option value="red" selected>Rosso</option>
+                                <option value="gold">Oro</option>
+                                <option value="white">Bianco</option>
+                                <option value="cyan">Azzurro</option>
+                                <option value="green">Verde</option>
+                                <option value="violet">Viola</option>
+                            </select>
+                            <button type="button" id="btn-pole-theme-default" class="default-theme-btn" disabled onclick="resetPoleToThemeDefault()" title="Ripristina pilastro di default per il tema attivo">Default</button>
+                        </div>
                     </div>
                     <div class="menu-pole-compare">
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
@@ -1017,8 +1056,18 @@
         const COMPASS_BODY_RADIUS = 27;
         const MAP_BODY_SIZE = 32;
 
+        const DEFAULT_COMPASS_THEME = 'classic';
+        const THEME_DEFAULTS = {
+            classic: { poleColor: 'red', poleHeight: 20.0 },
+            screen:  { poleColor: 'gold', poleHeight: 20.0 }
+        };
+
+        function getThemeDefaultConfig(themeKey) {
+            return THEME_DEFAULTS[themeKey] || THEME_DEFAULTS.classic;
+        }
+
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
-        let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
+        let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : DEFAULT_COMPASS_THEME;
 
         const POLE_COLOR_PALETTE = {
             red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
@@ -1030,7 +1079,9 @@
         };
 
         const savedPoleColor = safeGetStorage('sunclock_pole_color');
-        let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor]) ? savedPoleColor : 'red';
+        let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor])
+            ? savedPoleColor
+            : getThemeDefaultConfig(blueCompassTheme).poleColor;
 
         function getPolePalette() {
             return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
@@ -1486,10 +1537,14 @@
         function syncCompassThemeSelect() {
             const sel = document.getElementById('compass-theme-select');
             const box = document.getElementById('menu-compass-theme-box');
+            const defBtn = document.getElementById('btn-compass-default');
             const unlocked = isCompassActiveNow();
             if (sel) {
                 sel.value = blueCompassTheme;
                 sel.disabled = !unlocked;
+            }
+            if (defBtn) {
+                defBtn.disabled = !unlocked;
             }
             if (box) {
                 box.classList.toggle('disabled', !unlocked);
@@ -1503,7 +1558,46 @@
             }
             blueCompassTheme = (val === 'screen') ? 'screen' : 'classic';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
+            const defCfg = getThemeDefaultConfig(blueCompassTheme);
+            poleColorKey = defCfg.poleColor;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
             syncCompassThemeSelect();
+            if (typeof syncPoleControlsState === 'function') {
+                syncPoleControlsState();
+            }
+            applySunAndCompassState();
+        }
+
+        function resetToThemeDefault() {
+            if (!isCompassActiveNow()) {
+                syncCompassThemeSelect();
+                return;
+            }
+            blueCompassTheme = DEFAULT_COMPASS_THEME;
+            safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
+            const defCfg = getThemeDefaultConfig(blueCompassTheme);
+            poleColorKey = defCfg.poleColor;
+            poleHeightMeters = defCfg.poleHeight;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
+            safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
+            syncCompassThemeSelect();
+            if (typeof syncPoleControlsState === 'function') {
+                syncPoleControlsState();
+            }
+            applySunAndCompassState();
+        }
+
+        function resetPoleToThemeDefault() {
+            if (typeof showSun === 'undefined' || !showSun) {
+                syncPoleControlsState();
+                return;
+            }
+            const defCfg = getThemeDefaultConfig(blueCompassTheme);
+            poleColorKey = defCfg.poleColor;
+            poleHeightMeters = defCfg.poleHeight;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
+            safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
+            syncPoleControlsState();
             applySunAndCompassState();
         }
 
@@ -1539,6 +1633,139 @@
                 sunriseStr: formatLocalHoursToHHMM(solarNoonLocal - halfDayHours),
                 sunsetStr: formatLocalHoursToHHMM(solarNoonLocal + halfDayHours)
             };
+        }
+
+        function computeAutomaticHourLabelPositions(hourItems, cx, cy, innerR, cardinalsCanvas, hourFontPx) {
+            const padR = Math.max(16, hourFontPx * 0.52);
+            const maxR = Math.max(20, innerR - padR - 3);
+            const minR = Math.max(18, hourFontPx * 0.65);
+            const placed = [];
+
+            const clampPt = (x, y) => {
+                let px = x;
+                let py = y;
+                const dx = px - cx;
+                const dy = py - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR && dist > 1e-6) {
+                    const f = maxR / dist;
+                    px = cx + dx * f;
+                    py = cy + dy * f;
+                } else if (dist < minR) {
+                    const ux = dist > 1e-6 ? dx / dist : 0;
+                    const uy = dist > 1e-6 ? dy / dist : -1;
+                    px = cx + ux * minR;
+                    py = cy + uy * minR;
+                }
+                return { x: px, y: py };
+            };
+
+            const evalPenalty = (x, y, ax, ay) => {
+                let cost = 0;
+                for (let i = 0; i < cardinalsCanvas.length; i++) {
+                    const c = cardinalsCanvas[i];
+                    const d = Math.hypot(x - c.x, y - c.y);
+                    const minDist = padR + Math.max(16, hourFontPx * 0.5);
+                    if (d < minDist) cost += (minDist - d) * 6;
+                }
+                for (let i = 0; i < placed.length; i++) {
+                    const p = placed[i];
+                    const d = Math.hypot(x - p.x, y - p.y);
+                    const minDist = padR * 2.2;
+                    if (d < minDist) cost += (minDist - d) * 7;
+                }
+                for (let i = 0; i < hourItems.length; i++) {
+                    const h = hourItems[i];
+                    const d = Math.hypot(x - h.px, y - h.py);
+                    const minDist = padR + 9;
+                    if (d < minDist) cost += (minDist - d) * 4;
+                }
+                cost += Math.hypot(x - ax, y - ay) * 0.12;
+                return cost;
+            };
+
+            hourItems.forEach((item) => {
+                const vx = item.px - cx;
+                const vy = item.py - cy;
+                const vLen = Math.hypot(vx, vy) || 1;
+                const outX = vx / vLen;
+                const outY = vy / vLen;
+                const inX = -outX;
+                const inY = -outY;
+
+                const isNearRim = Math.hypot(vx, vy) / Math.max(1, innerR) > 0.56;
+                const dirs = [
+                    { x: isNearRim ? inX : outX, y: isNearRim ? inY : outY },
+                    { x: inX, y: inY },
+                    { x: outX, y: outY },
+                    { x: -outY, y: outX },
+                    { x: outY, y: -outX },
+                    { x: (inX - outY) * 0.7071, y: (inY + outX) * 0.7071 },
+                    { x: (inX + outY) * 0.7071, y: (inY - outX) * 0.7071 }
+                ];
+                const steps = [
+                    Math.max(17, hourFontPx * 0.58),
+                    Math.max(25, hourFontPx * 0.84),
+                    Math.max(33, hourFontPx * 1.1)
+                ];
+
+                let best = clampPt(item.px + dirs[0].x * steps[0], item.py + dirs[0].y * steps[0]);
+                let bestCost = evalPenalty(best.x, best.y, item.px, item.py);
+
+                for (let s = 0; s < steps.length; s++) {
+                    for (let d = 0; d < dirs.length; d++) {
+                        const cand = clampPt(item.px + dirs[d].x * steps[s], item.py + dirs[d].y * steps[s]);
+                        const c = evalPenalty(cand.x, cand.y, item.px, item.py);
+                        if (c < bestCost) {
+                            bestCost = c;
+                            best = cand;
+                        }
+                    }
+                }
+
+                for (let k = 0; k < 8; k++) {
+                    let fx = 0;
+                    let fy = 0;
+                    for (let i = 0; i < cardinalsCanvas.length; i++) {
+                        const c = cardinalsCanvas[i];
+                        const dx = best.x - c.x;
+                        const dy = best.y - c.y;
+                        const d = Math.hypot(dx, dy);
+                        const minDist = padR + Math.max(16, hourFontPx * 0.5);
+                        if (d < minDist) {
+                            const nx = d > 1e-5 ? dx / d : outX;
+                            const ny = d > 1e-5 ? dy / d : outY;
+                            fx += nx * (minDist - d) * 0.5;
+                            fy += ny * (minDist - d) * 0.5;
+                        }
+                    }
+                    for (let i = 0; i < placed.length; i++) {
+                        const p = placed[i];
+                        const dx = best.x - p.x;
+                        const dy = best.y - p.y;
+                        const d = Math.hypot(dx, dy);
+                        const minDist = padR * 2.15;
+                        if (d < minDist) {
+                            const nx = d > 1e-5 ? dx / d : 1;
+                            const ny = d > 1e-5 ? dy / d : 0;
+                            fx += nx * (minDist - d) * 0.5;
+                            fy += ny * (minDist - d) * 0.5;
+                        }
+                    }
+                    if (Math.hypot(fx, fy) < 0.25) break;
+                    best = clampPt(best.x + fx, best.y + fy);
+                }
+
+                placed.push({
+                    labelTxt: item.labelTxt,
+                    px: item.px,
+                    py: item.py,
+                    x: best.x,
+                    y: best.y
+                });
+            });
+
+            return placed;
         }
 
         function drawCompassViewLayer() {
@@ -1863,6 +2090,7 @@
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
+            const hourItems = [];
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1878,10 +2106,23 @@
                 ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
                 ctx.fill();
 
-                const labelTxt = String(localHour);
-                const lx = px + (px >= cx ? 19 : -19);
-                const ly = py + (py >= cy ? 19 : -19);
+                hourItems.push({
+                    labelTxt: String(localHour),
+                    px,
+                    py
+                });
+            });
 
+            const autoHourLabels = computeAutomaticHourLabelPositions(
+                hourItems,
+                cx,
+                cy,
+                innerR,
+                cardinalsCanvas,
+                hourFontPx
+            );
+
+            autoHourLabels.forEach((lbl) => {
                 ctx.save();
                 ctx.font = isScreenTheme
                     ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
@@ -1890,13 +2131,13 @@
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
                     ctx.fillStyle = '#e2e8f0';
-                    ctx.fillText(labelTxt, lx, ly);
+                    ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
                 } else {
                     ctx.fillStyle = '#fef08a';
                     ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 6.5;
-                    ctx.strokeText(labelTxt, lx, ly);
-                    ctx.fillText(labelTxt, lx, ly);
+                    ctx.strokeText(lbl.labelTxt, lbl.x, lbl.y);
+                    ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
                 }
                 ctx.restore();
             });
@@ -2137,7 +2378,7 @@
         const savedPoleHeight = parseFloat(safeGetStorage('sunclock_pole_height_m'));
         let poleHeightMeters = (!Number.isNaN(savedPoleHeight) && savedPoleHeight >= 1 && savedPoleHeight <= 100)
             ? savedPoleHeight
-            : 20.0;
+            : getThemeDefaultConfig(blueCompassTheme).poleHeight;
 
         function formatShadowMetersText(meters) {
             if (meters === null || typeof meters === 'undefined' || Number.isNaN(meters)) return '--';
@@ -2153,6 +2394,7 @@
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
             const colorSel = document.getElementById('pole-color-select');
+            const poleDefBtn = document.getElementById('btn-pole-theme-default');
             const valEl = document.getElementById('pole-height-val');
             const hintEl = document.getElementById('menu-pole-hint');
 
@@ -2164,6 +2406,9 @@
             if (colorSel) {
                 colorSel.value = poleColorKey;
                 colorSel.disabled = !sunActive;
+            }
+            if (poleDefBtn) {
+                poleDefBtn.disabled = !sunActive;
             }
             if (box) {
                 box.classList.toggle('disabled', !sunActive);
