@@ -341,7 +341,7 @@
         .menu-pole-box {
             display: flex;
             flex-direction: column;
-            gap: 5px;
+            gap: 6px;
             background: var(--bg-input);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
@@ -360,6 +360,19 @@
             gap: 8px;
             font-size: 0.75rem;
             font-weight: 700;
+        }
+
+        .menu-pole-color-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .menu-pole-color-row .utc-select {
+            flex: 1 1 auto;
+            height: 31px;
+            font-size: 0.76rem;
         }
 
         .menu-pole-compare {
@@ -929,6 +942,19 @@
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
+                    <div class="menu-pole-color-row">
+                        <label for="pole-shadow-color-select" class="field-label" style="color:#f1f5f9;">Colore ombra:</label>
+                        <select id="pole-shadow-color-select" class="utc-select" onchange="onPoleShadowColorChange(this.value)">
+                            <option value="auto" selected>Automatico (per tema)</option>
+                            <option value="#1e293b">Scuro / Ardesia</option>
+                            <option value="#f8fafc">Bianco / Ghiaccio</option>
+                            <option value="#ef4444">Rosso</option>
+                            <option value="#fbbf24">Oro / Ambra</option>
+                            <option value="#38bdf8">Azzurro</option>
+                            <option value="#22c55e">Verde</option>
+                            <option value="#a855f7">Viola</option>
+                        </select>
+                    </div>
                     <div class="menu-pole-compare">
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
@@ -1008,6 +1034,38 @@
 
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
         let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
+
+        const ALLOWED_POLE_SHADOW_COLORS = new Set([
+            'auto', '#1e293b', '#f8fafc', '#ef4444', '#fbbf24', '#38bdf8', '#22c55e', '#a855f7'
+        ]);
+        const savedPoleShadowColor = safeGetStorage('sunclock_pole_shadow_color');
+        let poleShadowColor = ALLOWED_POLE_SHADOW_COLORS.has(savedPoleShadowColor) ? savedPoleShadowColor : 'auto';
+
+        function getEffectivePoleShadowColor(isScreenTheme, innerNf, isMapMode) {
+            if (poleShadowColor && poleShadowColor !== 'auto') {
+                return poleShadowColor;
+            }
+            if (isMapMode) {
+                return '#1e293b';
+            }
+            return isScreenTheme
+                ? 'rgba(203, 213, 225, 0.65)'
+                : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
+        }
+
+        function syncPoleShadowColorSelect() {
+            const sel = document.getElementById('pole-shadow-color-select');
+            if (sel) {
+                sel.value = poleShadowColor;
+            }
+        }
+
+        function onPoleShadowColorChange(val) {
+            poleShadowColor = ALLOWED_POLE_SHADOW_COLORS.has(val) ? val : 'auto';
+            safeSetStorage('sunclock_pole_shadow_color', poleShadowColor);
+            syncPoleShadowColorSelect();
+            applySunAndCompassState();
+        }
 
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
@@ -1567,7 +1625,6 @@
             const tickStroke = isScreenTheme
                 ? '#e2e8f0'
                 : mixHex('#0f2912', '#86efac', innerNf);
-            const dayBandStripColor = '#37798D';
             const southAzimuthColor = '#7dd3fc';
             const degreeText = isScreenTheme ? '#e2e8f0' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1663,7 +1720,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(250, 204, 21, 0.24)'
+                    ? 'rgba(112, 74, 24, 0.24)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1702,28 +1759,6 @@
                     ? 'rgba(58, 54, 87, 0.78)'
                     : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
                 ctx.fill();
-
-                if (isScreenTheme) {
-                    const outerRimPts = todayArc.azPts.map((az) => {
-                        const rad = azToRad(az);
-                        return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                    });
-                    const innerRimPts = [...todayArc.azPts].reverse().map((az) => {
-                        const rad = azToRad(az);
-                        return { x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR };
-                    });
-                    ctx.beginPath();
-                    outerRimPts.forEach((pt, idx) => {
-                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                        else ctx.lineTo(pt.x, pt.y);
-                    });
-                    innerRimPts.forEach((pt) => {
-                        ctx.lineTo(pt.x, pt.y);
-                    });
-                    ctx.closePath();
-                    ctx.fillStyle = dayBandStripColor;
-                    ctx.fill();
-                }
             }
 
             ctx.beginPath();
@@ -1870,6 +1905,19 @@
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
+            const placedHourBoxes = [];
+
+            const isNearCompassEdge = (x, y, pad = 28) => {
+                const distFromCenter = Math.hypot(x - cx, y - cy);
+                return distFromCenter > (innerR - pad);
+            };
+
+            const collidesWithPlacedHours = (x, y, boxW, boxH) => {
+                return placedHourBoxes.some((b) =>
+                    Math.abs(x - b.x) < (boxW + b.w) * 0.52 &&
+                    Math.abs(y - b.y) < (boxH + b.h) * 0.52
+                );
+            };
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1886,24 +1934,62 @@
                 ctx.fill();
 
                 const labelTxt = String(localHour);
-                const lx = px + (px >= cx ? 19 : -19);
-                const ly = py + (py >= cy ? 19 : -19);
-
                 ctx.save();
                 ctx.font = isScreenTheme
                     ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                     : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                const textMetrics = ctx.measureText(labelTxt);
+                const boxW = Math.max(hourFontPx * 0.9, textMetrics.width + 10);
+                const boxH = hourFontPx * 1.05;
+
+                const radialOutX = Math.cos(rad);
+                const radialOutY = Math.sin(rad);
+                const distRatio = r / Math.max(1, innerR);
+                const preferInward = distRatio > 0.78;
+
+                const dirSign = preferInward ? -1 : 1;
+                const candidates = [
+                    { x: px + radialOutX * dirSign * 24, y: py + radialOutY * dirSign * 24 },
+                    { x: px - radialOutX * dirSign * 24, y: py - radialOutY * dirSign * 24 },
+                    { x: px + (px >= cx ? 20 : -20), y: py + (py >= cy ? 20 : -20) },
+                    { x: px + (px >= cx ? -22 : 22), y: py + (py >= cy ? -22 : 22) },
+                    { x: px - radialOutY * 26, y: py + radialOutX * 26 },
+                    { x: px + radialOutY * 26, y: py - radialOutX * 26 },
+                    { x: px + (px >= cx ? -28 : 28), y: py + (py >= cy ? 14 : -14) }
+                ];
+
+                let chosen = candidates[0];
+                for (let i = 0; i < candidates.length; i++) {
+                    const cand = candidates[i];
+                    if (!isNearCompassEdge(cand.x, cand.y, 24) && !collidesWithPlacedHours(cand.x, cand.y, boxW, boxH)) {
+                        chosen = cand;
+                        break;
+                    }
+                }
+
+                const distFromCenter = Math.hypot(chosen.x - cx, chosen.y - cy);
+                const maxAllowedDist = innerR - 26;
+                if (distFromCenter > maxAllowedDist && distFromCenter > 0) {
+                    const scale = maxAllowedDist / distFromCenter;
+                    chosen = {
+                        x: cx + (chosen.x - cx) * scale,
+                        y: cy + (chosen.y - cy) * scale
+                    };
+                }
+
+                placedHourBoxes.push({ x: chosen.x, y: chosen.y, w: boxW, h: boxH });
+
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
                     ctx.fillStyle = '#e2e8f0';
-                    ctx.fillText(labelTxt, lx, ly);
+                    ctx.fillText(labelTxt, chosen.x, chosen.y);
                 } else {
                     ctx.fillStyle = '#fef08a';
                     ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 6.5;
-                    ctx.strokeText(labelTxt, lx, ly);
-                    ctx.fillText(labelTxt, lx, ly);
+                    ctx.strokeText(labelTxt, chosen.x, chosen.y);
+                    ctx.fillText(labelTxt, chosen.x, chosen.y);
                 }
                 ctx.restore();
             });
@@ -1991,21 +2077,20 @@
 
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
+                const activeShadowColor = getEffectivePoleShadowColor(isScreenTheme, innerNf, false);
 
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = isScreenTheme
-                    ? 'rgba(203, 213, 225, 0.65)'
-                    : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
+                ctx.strokeStyle = activeShadowColor;
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : mixHex('#0f172a', '#e2e8f0', innerNf);
+                ctx.fillStyle = activeShadowColor;
                 ctx.fill();
                 ctx.restore();
             }
@@ -2076,6 +2161,7 @@
             const layer = document.getElementById('compass-view-layer');
 
             syncCompassThemeSelect();
+            syncPoleShadowColorSelect();
 
             if (stageEl) {
                 stageEl.classList.toggle('compass-mode', useFullBlueCompass);
@@ -2155,6 +2241,7 @@
             syncCompassThemeSelect();
             syncCompassReplacesMapCheckbox();
             syncMoonCompassCheckbox();
+            syncPoleShadowColorSelect();
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
@@ -2171,7 +2258,7 @@
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
+                    ? 'Regola l\'altezza del pilastro centrale e il colore dell\'ombra su mappa e bussola.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -2956,11 +3043,12 @@
                 tipLatLng = [ll.lat, ll.lng];
             }
 
+            const activeShadowColor = getEffectivePoleShadowColor(false, 0, true);
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: '#1e293b',
+                color: activeShadowColor,
                 weight: 4,
-                opacity: 0.92,
+                opacity: 0.94,
                 lineCap: 'round',
                 interactive: false
             };
@@ -2977,12 +3065,13 @@
                     radius: 3.5,
                     color: '#0f172a',
                     weight: 1.5,
-                    fillColor: '#1e293b',
+                    fillColor: activeShadowColor,
                     fillOpacity: 0.95,
                     interactive: false
                 }).addTo(map);
             } else {
                 shadowTipMarker.setLatLng(tipLatLng);
+                shadowTipMarker.setStyle({ fillColor: activeShadowColor });
             }
         }
 
@@ -3961,6 +4050,7 @@
         });
 
         syncCompassThemeSelect();
+        syncPoleShadowColorSelect();
         syncTimeStepControls(false);
         syncPoleControlsState();
         updateSelectedClock();
