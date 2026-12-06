@@ -958,9 +958,10 @@
                     <input id="toggle-moon-compass" type="checkbox" onchange="onMoonCompassToggle(this.checked)" />
                 </label>
 
+                <!-- Unica voce per Pilastro e sua Ombra -->
                 <div id="menu-pole-box" class="menu-pole-box disabled">
                     <div class="menu-pole-header">
-                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">20.0m</strong></label>
+                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro e ombra: <strong id="pole-height-val">20.0m</strong></label>
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
@@ -976,7 +977,7 @@
                         </select>
                     </div>
                     <div class="menu-utc-box" style="margin-top:2px;">
-                        <label for="theme-default-pole-color-select" class="field-label" id="theme-default-pole-color-label">Colore default pilastro per tema</label>
+                        <label for="theme-default-pole-color-select" class="field-label" id="theme-default-pole-color-label">Default pilastro e ombra per tema</label>
                         <div class="menu-select-row">
                             <select id="theme-default-pole-color-select" class="utc-select" disabled onchange="onThemeDefaultPoleColorChange(this.value)">
                                 <option value="red" selected>Rosso</option>
@@ -986,14 +987,14 @@
                                 <option value="green">Verde</option>
                                 <option value="violet">Viola</option>
                             </select>
-                            <button type="button" id="btn-apply-theme-default-pole" class="theme-default-btn" disabled onclick="applyCurrentThemeDefaultPoleColor()" title="Imposta e applica il colore di default del tema">Applica default</button>
+                            <button type="button" id="btn-apply-theme-default-pole" class="theme-default-btn" disabled onclick="applyCurrentThemeDefaultPoleColor()" title="Imposta e applica il colore di default per pilastro e ombra">Applica default</button>
                         </div>
                     </div>
                     <div class="menu-pole-compare">
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
                     </div>
-                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
+                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per gestire pilastro e ombra.</div>
                 </div>
 
                 <div class="menu-divider"></div>
@@ -1846,11 +1847,10 @@
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
-            const dayLight = 1 - nf;
 
-            // Sfondo esterno: nello "Scuro elegante" diventa nero pieno (#000000) di notte e chiaro/grigio chiaro di giorno
+            // 1. Sfondo esterno: nero pieno (#000000) di notte e chiaro uniforme di giorno per "screen"
             const outerBgColor = isScreenTheme
-                ? mixHex('#cbd5e1', '#000000', nf)
+                ? mixHex('#e2e8f0', '#000000', nf)
                 : mixHex('#1e3a8a', '#000000', nf);
 
             const stageEl = document.getElementById('map-stage');
@@ -1866,10 +1866,8 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
-            // Bussola uniforme (non a strisce) nello "Scuro elegante", luminosa di giorno e scura verso il nero la notte
-            const uniformDayDial = '#dbeafe';
-            const uniformNightDial = '#050816';
-            const uniformDialColor = mixHex(uniformDayDial, uniformNightDial, nf);
+            // 2. Quadrante uniforme (niente strisce / niente "zebre") per "screen"
+            const uniformDialColor = mixHex('#dbeafe', '#050816', nf);
 
             const stripeEven = isScreenTheme
                 ? uniformDialColor
@@ -1916,15 +1914,6 @@
             if (isScreenTheme) {
                 ctx.fillStyle = uniformDialColor;
                 ctx.fillRect(cx - outerR, cy - outerR, outerR * 2, outerR * 2);
-
-                if (dayLight > 0.04) {
-                    const skyGlow = ctx.createRadialGradient(cx, cy - innerR * 0.15, innerR * 0.06, cx, cy, innerR);
-                    skyGlow.addColorStop(0, `rgba(254, 249, 195, ${(0.34 * dayLight).toFixed(3)})`);
-                    skyGlow.addColorStop(0.6, `rgba(186, 230, 253, ${(0.22 * dayLight).toFixed(3)})`);
-                    skyGlow.addColorStop(1, 'rgba(219, 234, 254, 0)');
-                    ctx.fillStyle = skyGlow;
-                    ctx.fillRect(cx - outerR, cy - outerR, outerR * 2, outerR * 2);
-                }
 
                 ctx.beginPath();
                 ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
@@ -2319,7 +2308,6 @@
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
                 ctx.save();
-                // Alone colorato morbido intorno all'ombra
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
@@ -2328,7 +2316,6 @@
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
-                // Ombra colorata principale
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
@@ -2337,7 +2324,6 @@
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
-                // Punta colorata dell'ombra
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 4.6, 0, Math.PI * 2);
                 ctx.fillStyle = polePalette.fill;
@@ -2516,7 +2502,7 @@
                 colorSel.disabled = !sunActive;
             }
             if (defColorLabel) {
-                defColorLabel.textContent = `Colore default pilastro (${themeName})`;
+                defColorLabel.textContent = `Default pilastro e ombra (${themeName})`;
             }
             if (defColorSel) {
                 defColorSel.value = currentThemeDefaultColor;
@@ -2530,8 +2516,8 @@
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola altezza e colore per colorare sia il pilastro centrale sia la sua ombra.'
-                    : 'Attiva il tasto <strong>Sole</strong> per selezionare altezza, colore e ombra del pilastro.';
+                    ? 'Gestisci qui altezza e colore del pilastro e della sua ombra.'
+                    : 'Attiva il tasto <strong>Sole</strong> per gestire pilastro e ombra.';
             }
         }
 
