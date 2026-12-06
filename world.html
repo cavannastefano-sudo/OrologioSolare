@@ -214,6 +214,11 @@
             display: flex;
             flex-direction: column;
             gap: 4px;
+            transition: opacity 0.15s ease;
+        }
+
+        .menu-utc-box.disabled {
+            opacity: 0.48;
         }
 
         .field-label {
@@ -232,6 +237,10 @@
             padding: 0 8px;
             font-size: 0.8rem;
             font-weight: 600;
+        }
+
+        .utc-select:disabled {
+            cursor: not-allowed;
         }
 
         .menu-step-box {
@@ -865,11 +874,11 @@
                     </select>
                 </div>
 
-                <div class="menu-utc-box">
+                <div id="menu-compass-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
-                    <select id="compass-theme-select" class="utc-select" onchange="onCompassThemeChange(this.value)">
-                        <option value="classic" selected>Blu Classico</option>
-                        <option value="screen">Tema Schermo (Notte nera)</option>
+                    <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
+                        <option value="classic" selected>Campo da calcio</option>
+                        <option value="screen">Scuro elegante</option>
                     </select>
                 </div>
 
@@ -1442,12 +1451,29 @@
             return clamp01((6 - sunElevationDeg) / 12);
         }
 
+        function isCompassActiveNow() {
+            const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
+            return Boolean(sunActive && compassReplacesMap);
+        }
+
         function syncCompassThemeSelect() {
             const sel = document.getElementById('compass-theme-select');
-            if (sel) sel.value = blueCompassTheme;
+            const box = document.getElementById('menu-compass-theme-box');
+            const unlocked = isCompassActiveNow();
+            if (sel) {
+                sel.value = blueCompassTheme;
+                sel.disabled = !unlocked;
+            }
+            if (box) {
+                box.classList.toggle('disabled', !unlocked);
+            }
         }
 
         function onCompassThemeChange(val) {
+            if (!isCompassActiveNow()) {
+                syncCompassThemeSelect();
+                return;
+            }
             blueCompassTheme = (val === 'screen') ? 'screen' : 'classic';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
             syncCompassThemeSelect();
@@ -1637,7 +1663,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(58, 54, 87, 0.30)'
+                    ? 'rgba(217, 155, 38, 0.14)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1741,7 +1767,7 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
@@ -1764,7 +1790,7 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px system-ui, sans-serif`;
+                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.strokeStyle = degreeStroke;
                         ctx.lineWidth = 5.5;
                         ctx.strokeText(String(deg), 0, 0);
@@ -1800,12 +1826,12 @@
             };
             drawArcPts(
                 juneArc.pts,
-                isScreenTheme ? '#5f5a87' : mixHex('#eab308', '#a16207', innerNf),
+                isScreenTheme ? '#eab308' : mixHex('#eab308', '#a16207', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 decArc.pts,
-                isScreenTheme ? '#54507a' : mixHex('#f59e0b', '#9a3412', innerNf),
+                isScreenTheme ? '#d99b26' : mixHex('#f59e0b', '#9a3412', innerNf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
@@ -1833,9 +1859,7 @@
                 ctx.stroke();
             }
 
-            const cardinalFontPx = isScreenTheme
-                ? Math.max(32, Math.round(innerR * 0.115))
-                : Math.max(36, Math.round(innerR * 0.155));
+            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
             const cardinalsCanvas = [
                 { txt: 'N', x: cx, y: cy - innerR * 0.74 },
                 { txt: 'S', x: cx, y: cy + innerR * 0.74 },
@@ -1845,9 +1869,7 @@
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
-            const hourFontPx = isScreenTheme
-                ? Math.max(30, Math.round(innerR * 0.092))
-                : Math.max(32, Math.round(innerR * 0.11));
+            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1869,8 +1891,8 @@
 
                 ctx.save();
                 ctx.font = isScreenTheme
-                    ? `400 ${hourFontPx}px "Segoe UI", Roboto, sans-serif`
-                    : `900 ${hourFontPx}px system-ui, sans-serif`;
+                    ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                    : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
@@ -1887,8 +1909,8 @@
             });
 
             ctx.font = isScreenTheme
-                ? `400 ${cardinalFontPx}px "Segoe UI", Roboto, sans-serif`
-                : `900 ${cardinalFontPx}px system-ui, sans-serif`;
+                ? `400 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                : `900 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             cardinalsCanvas.forEach((c) => {
@@ -1928,16 +1950,14 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = isScreenTheme
-                        ? Math.max(22, Math.round(innerR * 0.068))
-                        : Math.max(24, Math.round(innerR * 0.08));
+                    const badgeFontPx = Math.max(24, Math.round(innerR * 0.08));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = isScreenTheme
-                            ? `500 ${badgeFontPx}px "Segoe UI", Roboto, sans-serif`
-                            : `800 ${badgeFontPx}px system-ui, sans-serif`;
+                            ? `500 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                            : `800 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         const metrics = ctx.measureText(text);
                         const padX = 11;
                         const boxW = metrics.width + padX * 2;
@@ -2054,6 +2074,8 @@
             const useFullBlueCompass = Boolean(isSunActive && compassReplacesMap);
             const stageEl = document.getElementById('map-stage');
             const layer = document.getElementById('compass-view-layer');
+
+            syncCompassThemeSelect();
 
             if (stageEl) {
                 stageEl.classList.toggle('compass-mode', useFullBlueCompass);
