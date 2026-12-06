@@ -1592,17 +1592,13 @@
                 ? 'rgba(148, 163, 184, 0.36)'
                 : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
             const tickStroke = isScreenTheme
-                ? '#7dd3fc'
+                ? 'rgba(203, 213, 225, 0.72)'
                 : mixHex('#0f2912', '#86efac', innerNf);
-            const azureRimColor = isScreenTheme
-                ? '#38bdf8'
-                : mixHex('#0284c7', '#38bdf8', innerNf);
-            const dayBandStripColor = '#37798D';
             const dayOuterFillColor = isScreenTheme
                 ? 'rgba(58, 54, 87, 0.78)'
                 : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
             const southAzimuthColor = '#7dd3fc';
-            const degreeText = isScreenTheme ? '#e0f2fe' : '#ffffff';
+            const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
             const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
             const cardinalStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1723,24 +1719,6 @@
                 ctx.closePath();
                 ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
-
-                if (isScreenTheme) {
-                    const innerRimPts = [...todayArc.azPts].reverse().map((az) => {
-                        const rad = azToRad(az);
-                        return { x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR };
-                    });
-                    ctx.beginPath();
-                    outerSectorPts.forEach((pt, idx) => {
-                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                        else ctx.lineTo(pt.x, pt.y);
-                    });
-                    innerRimPts.forEach((pt) => {
-                        ctx.lineTo(pt.x, pt.y);
-                    });
-                    ctx.closePath();
-                    ctx.fillStyle = dayBandStripColor;
-                    ctx.fill();
-                }
             }
 
             ctx.beginPath();
@@ -1759,7 +1737,7 @@
             ctx.stroke();
 
             const degreeFontPx = isScreenTheme
-                ? Math.max(20, Math.round(outerR * 0.056))
+                ? Math.max(19, Math.round(outerR * 0.052))
                 : Math.max(24, Math.round(outerR * 0.072));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -1768,15 +1746,14 @@
             for (let deg = 0; deg < 360; deg += stepDeg) {
                 const rad = azToRad(deg);
                 if (isScreenTheme) {
-                    const isMajor30 = deg % 30 === 0;
                     const isMajor10 = deg % 10 === 0;
                     const isMajor5 = deg % 5 === 0;
-                    const tickLen = isMajor30 ? 13 : (isMajor10 ? 10 : (isMajor5 ? 7 : 4));
+                    const tickLen = isMajor10 ? 10 : (isMajor5 ? 7 : 4);
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-                    ctx.strokeStyle = isMajor10 ? azureRimColor : tickStroke;
-                    ctx.lineWidth = isMajor30 ? 2.4 : (isMajor10 ? 1.8 : 1.1);
+                    ctx.strokeStyle = tickStroke;
+                    ctx.lineWidth = isMajor10 ? 1.8 : 1.1;
                     ctx.stroke();
 
                     if (isMajor10) {
@@ -1784,11 +1761,8 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${isMajor30 ? '700' : '500'} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                        ctx.strokeStyle = degreeStroke;
-                        ctx.lineWidth = 4;
-                        ctx.strokeText(String(deg), 0, 0);
-                        ctx.fillStyle = isMajor30 ? '#7dd3fc' : degreeText;
+                        ctx.font = `400 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
                     }
@@ -1801,8 +1775,8 @@
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-                    ctx.strokeStyle = isMajor30 ? azureRimColor : tickStroke;
-                    ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
+                    ctx.strokeStyle = tickStroke;
+                    ctx.lineWidth = isMajor30 ? 2.4 : (isMajor15 ? 1.8 : 1.1);
                     ctx.stroke();
 
                     if (isMajor30) {
@@ -1829,8 +1803,8 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = azureRimColor;
-            ctx.lineWidth = isScreenTheme ? 3.2 : 3.0;
+            ctx.strokeStyle = isScreenTheme ? 'rgba(203, 213, 225, 0.55)' : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 1.6 : 1.8;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
