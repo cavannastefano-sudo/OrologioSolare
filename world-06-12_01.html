@@ -987,10 +987,10 @@
         }
 
         // ==========================================
-        // ICONE REALISTICHE SOLE E LUNA (DIMENSIONI UNIFORMI)
+        // ICONE REALISTICHE SOLE E LUNA (BUSSOLA BLU PIÙ GRANDE DELLA MAPPA)
         // ==========================================
-        const COMPASS_BODY_RADIUS = 18;
-        const MAP_BODY_SIZE = 36;
+        const COMPASS_BODY_RADIUS = 27;
+        const MAP_BODY_SIZE = 32;
 
         const realMoonImage = new Image();
         realMoonImage.src = 'luna.jpg';
@@ -1478,9 +1478,9 @@
             const cx = w / 2;
             const cy = h / 2;
             const minSide = Math.min(w, h);
-            const outerR = minSide * 0.488;
-            const innerR = outerR * 0.825;
-            const maxOuterDrawR = minSide * 0.496;
+            const outerR = minSide * 0.492;
+            const innerR = outerR * 0.805;
+            const maxOuterDrawR = minSide * 0.497;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1543,7 +1543,7 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            const degreeFontPx = Math.max(24, Math.round(outerR * 0.074));
+            const degreeFontPx = Math.max(30, Math.round(outerR * 0.095));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             for (let deg = 0; deg < 360; deg += 5) {
@@ -1551,13 +1551,13 @@
                 const isMajor30 = deg % 30 === 0;
                 const isMajor15 = deg % 15 === 0;
                 const isMajor10 = deg % 10 === 0;
-                const tickLen = isMajor30 ? 14 : (isMajor15 ? 10 : (isMajor10 ? 7 : 4));
+                const tickLen = isMajor30 ? 15 : (isMajor15 ? 11 : (isMajor10 ? 7 : 4));
 
                 ctx.beginPath();
                 ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                 ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                 ctx.strokeStyle = tickStroke;
-                ctx.lineWidth = isMajor30 ? 2.5 : (isMajor15 ? 1.8 : 1.1);
+                ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
                 ctx.stroke();
 
                 if (isMajor30) {
@@ -1567,7 +1567,7 @@
                     ctx.rotate(rad + Math.PI / 2);
                     ctx.font = `900 ${degreeFontPx}px system-ui, sans-serif`;
                     ctx.strokeStyle = degreeStroke;
-                    ctx.lineWidth = 4.5;
+                    ctx.lineWidth = 5.5;
                     ctx.strokeText(String(deg), 0, 0);
                     ctx.fillStyle = degreeText;
                     ctx.fillText(String(deg), 0, 0);
@@ -1716,7 +1716,7 @@
                 ctx.stroke();
             }
 
-            const cardinalFontPx = Math.max(28, Math.round(innerR * 0.125));
+            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
             const cardinalsCanvas = [
                 { txt: 'N', x: cx, y: cy - innerR * 0.72 },
                 { txt: 'S', x: cx, y: cy + innerR * 0.72 },
@@ -1726,7 +1726,7 @@
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
-            const hourFontPx = Math.max(24, Math.round(innerR * 0.082));
+            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1738,13 +1738,13 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, 8, 0, Math.PI * 2);
+                ctx.arc(px, py, 9.5, 0, Math.PI * 2);
                 ctx.fillStyle = '#fde047';
                 ctx.fill();
 
                 const labelTxt = String(localHour);
-                const lx = px + (px >= cx ? 16 : -16);
-                const ly = py + (py >= cy ? 16 : -16);
+                const lx = px + (px >= cx ? 19 : -19);
+                const ly = py + (py >= cy ? 19 : -19);
 
                 ctx.save();
                 ctx.font = `900 ${hourFontPx}px system-ui, sans-serif`;
@@ -1752,7 +1752,7 @@
                 ctx.textBaseline = 'middle';
                 ctx.fillStyle = '#fef08a';
                 ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 5.5;
+                ctx.lineWidth = 6.5;
                 ctx.strokeText(labelTxt, lx, ly);
                 ctx.fillText(labelTxt, lx, ly);
                 ctx.restore();
@@ -1762,7 +1762,7 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.strokeStyle = cardinalStroke;
-            ctx.lineWidth = 5.5;
+            ctx.lineWidth = 6.5;
             ctx.fillStyle = cardinalText;
             cardinalsCanvas.forEach((c) => {
                 ctx.strokeText(c.txt, c.x, c.y);
@@ -1790,21 +1790,21 @@
                 ctx.setLineDash([]);
 
                 if (riseSetTimes) {
-                    const badgeFontPx = Math.max(18, Math.round(innerR * 0.06));
+                    const badgeFontPx = Math.max(24, Math.round(innerR * 0.08));
                     const drawRiseSetBadge = (rad, text) => {
                         const bx = cx + Math.cos(rad) * (innerR * 0.56);
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = `800 ${badgeFontPx}px system-ui, sans-serif`;
                         const metrics = ctx.measureText(text);
-                        const padX = 9;
+                        const padX = 11;
                         const boxW = metrics.width + padX * 2;
-                        const boxH = badgeFontPx + 11;
+                        const boxH = badgeFontPx + 14;
                         ctx.fillStyle = 'rgba(124, 45, 18, 0.94)';
                         ctx.strokeStyle = 'rgba(251, 146, 60, 0.98)';
-                        ctx.lineWidth = 1.5;
+                        ctx.lineWidth = 1.8;
                         ctx.beginPath();
-                        drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 6);
+                        drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
                         ctx.fill();
                         ctx.stroke();
                         ctx.fillStyle = '#fff7ed';
