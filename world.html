@@ -1720,29 +1720,54 @@
                     return arr;
                 };
 
-                const fillSeasonHalf = (sign) => {
-                    const juneHalf = sampleHalfArc(juneDecl, haJune, true, sign);
-                    const decHalf = sampleHalfArc(decDecl, haDec, false, sign);
-                    const halfPoly = [...juneHalf, ...decHalf];
-                    if (halfPoly.length < 3) return;
+                const sampleHorizonSpan = (azStart, azEnd, steps = 24) => {
+                    const diff = ((azEnd - azStart + 540) % 360) - 180;
+                    const arr = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const az = (azStart + (diff * i) / steps + 360) % 360;
+                        const rad = azToRad(az);
+                        arr.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
+                    }
+                    return arr;
+                };
 
+                const fillStyleBand = isScreenTheme
+                    ? 'rgba(217, 155, 38, 0.13)'
+                    : mixRgba([250, 204, 21, 0.16], [202, 138, 4, 0.11], innerNf);
+
+                // Lato Est (mattina, ha < 0): include anche il triangolino laterale est sull'orizzonte
+                const eastJune = sampleHalfArc(juneDecl, haJune, true, -1);
+                const eastDec = sampleHalfArc(decDecl, haDec, false, -1);
+                const eastHorizon = sampleHorizonSpan(decArc.riseAz, juneArc.riseAz, 24);
+                const eastPoly = [...eastJune, ...eastDec, ...eastHorizon];
+
+                if (eastPoly.length >= 3) {
                     ctx.beginPath();
-                    halfPoly.forEach((pt, idx) => {
+                    eastPoly.forEach((pt, idx) => {
                         if (idx === 0) ctx.moveTo(pt.x, pt.y);
                         else ctx.lineTo(pt.x, pt.y);
                     });
                     ctx.closePath();
-
-                    if (isScreenTheme) {
-                        ctx.fillStyle = 'rgba(217, 155, 38, 0.13)';
-                    } else {
-                        ctx.fillStyle = mixRgba([250, 204, 21, 0.16], [202, 138, 4, 0.11], innerNf);
-                    }
+                    ctx.fillStyle = fillStyleBand;
                     ctx.fill();
-                };
+                }
 
-                fillSeasonHalf(-1);
-                fillSeasonHalf(1);
+                // Lato Ovest (pomeriggio, ha > 0): include anche il triangolino laterale ovest sull'orizzonte
+                const westJune = sampleHalfArc(juneDecl, haJune, true, 1);
+                const westHorizon = sampleHorizonSpan(juneArc.setAz, decArc.setAz, 24);
+                const westDec = sampleHalfArc(decDecl, haDec, false, 1);
+                const westPoly = [...westJune, ...westHorizon, ...westDec];
+
+                if (westPoly.length >= 3) {
+                    ctx.beginPath();
+                    westPoly.forEach((pt, idx) => {
+                        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                        else ctx.lineTo(pt.x, pt.y);
+                    });
+                    ctx.closePath();
+                    ctx.fillStyle = fillStyleBand;
+                    ctx.fill();
+                }
             }
 
             ctx.beginPath();
