@@ -209,6 +209,79 @@
             font-weight: 600;
         }
 
+        .menu-step-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+        }
+
+        .menu-step-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .menu-step-input-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .step-number-input {
+            flex: 1 1 auto;
+            min-width: 0;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 9px;
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .step-number-input:focus {
+            outline: none;
+            border-color: var(--accent-gold);
+        }
+
+        .step-unit-select {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .step-reset-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .step-reset-btn:hover {
+            border-color: var(--accent-gold);
+        }
+
         .menu-toggle-row {
             display: flex;
             align-items: center;
@@ -751,6 +824,37 @@
                     </select>
                 </div>
 
+                <div class="menu-step-box">
+                    <div class="menu-step-header">
+                        <label for="time-step-value-input" class="field-label" style="color:#f1f5f9;">Passo tasti tempo (&lt; / &gt;)</label>
+                        <span id="time-step-readout" class="shadow-len-readout">15 min</span>
+                    </div>
+                    <div class="menu-step-input-row">
+                        <input
+                            id="time-step-value-input"
+                            class="step-number-input"
+                            type="number"
+                            min="1"
+                            max="10000"
+                            step="1"
+                            value="15"
+                            inputmode="numeric"
+                            oninput="onManualTimeStepInput(this.value, document.getElementById('time-step-unit-select').value)"
+                            onchange="onManualTimeStepCommit(this.value, document.getElementById('time-step-unit-select').value)"
+                        />
+                        <select
+                            id="time-step-unit-select"
+                            class="step-unit-select"
+                            onchange="onManualTimeStepCommit(document.getElementById('time-step-value-input').value, this.value)"
+                        >
+                            <option value="minutes" selected>min</option>
+                            <option value="hours">ore</option>
+                            <option value="days">giorni</option>
+                        </select>
+                        <button type="button" class="step-reset-btn" onclick="resetTimeStepDefault()">15m</button>
+                    </div>
+                </div>
+
                 <label class="menu-toggle-row" for="toggle-compass-replaces-map">
                     <span>🧭 Bussola al posto della mappa (su Sole)</span>
                     <input id="toggle-compass-replaces-map" type="checkbox" onchange="onCompassReplacesMapToggle(this.checked)" />
@@ -839,6 +943,113 @@
 
         function safeRemoveStorage(key) {
             try { localStorage.removeItem(key); } catch (e) {}
+        }
+
+        const DEFAULT_STEP_AMOUNT = 15;
+        const DEFAULT_STEP_UNIT = 'minutes';
+
+        function loadInitialTimeStep() {
+            const rawAmount = parseInt(safeGetStorage('sunclock_time_step_amount') || '', 10);
+            const rawUnit = safeGetStorage('sunclock_time_step_unit') || '';
+            const validUnit = ['minutes', 'hours', 'days'].includes(rawUnit) ? rawUnit : DEFAULT_STEP_UNIT;
+
+            if (!Number.isNaN(rawAmount) && rawAmount > 0) {
+                return { amount: rawAmount, unit: validUnit };
+            }
+
+            const legacyMins = parseInt(safeGetStorage('sunclock_time_step_minutes') || '', 10);
+            if (!Number.isNaN(legacyMins) && legacyMins > 0) {
+                if (legacyMins % 1440 === 0) return { amount: legacyMins / 1440, unit: 'days' };
+                if (legacyMins % 60 === 0) return { amount: legacyMins / 60, unit: 'hours' };
+                return { amount: legacyMins, unit: 'minutes' };
+            }
+
+            return { amount: DEFAULT_STEP_AMOUNT, unit: DEFAULT_STEP_UNIT };
+        }
+
+        const initialStep = loadInitialTimeStep();
+        let timeStepAmount = initialStep.amount;
+        let timeStepUnit = initialStep.unit;
+
+        function getUnitMultiplierMinutes(unit) {
+            if (unit === 'hours') return 60;
+            if (unit === 'days') return 1440;
+            return 1;
+        }
+
+        function getTimeStepMinutes() {
+            return Math.max(1, timeStepAmount) * getUnitMultiplierMinutes(timeStepUnit);
+        }
+
+        function formatManualStepLabel(amount, unit) {
+            const safeAmount = Math.max(1, amount);
+            if (unit === 'hours') {
+                return safeAmount === 1 ? '1 ora' : `${safeAmount} ore`;
+            }
+            if (unit === 'days') {
+                return safeAmount === 1 ? '1 giorno' : `${safeAmount} giorni`;
+            }
+            return `${safeAmount} min`;
+        }
+
+        function syncTimeStepControls(keepInputWhileTyping = false) {
+            const inputEl = document.getElementById('time-step-value-input');
+            const unitEl = document.getElementById('time-step-unit-select');
+            const readoutEl = document.getElementById('time-step-readout');
+            const prevBtn = document.getElementById('btn-time-prev');
+            const nextBtn = document.getElementById('btn-time-next');
+            const label = formatManualStepLabel(timeStepAmount, timeStepUnit);
+
+            if (inputEl && !keepInputWhileTyping) {
+                inputEl.value = String(timeStepAmount);
+            }
+            if (unitEl) {
+                unitEl.value = timeStepUnit;
+            }
+            if (readoutEl) {
+                readoutEl.textContent = label;
+            }
+            if (prevBtn) {
+                prevBtn.title = `Indietro di ${label} (tieni premuto per scorrere)`;
+            }
+            if (nextBtn) {
+                nextBtn.title = `Avanti di ${label} (tieni premuto per scorrere)`;
+            }
+        }
+
+        function onManualTimeStepInput(rawVal, rawUnit) {
+            const unit = ['minutes', 'hours', 'days'].includes(rawUnit) ? rawUnit : 'minutes';
+            timeStepUnit = unit;
+            const cleaned = String(rawVal ?? '').replace(/[^\d]/g, '');
+            const parsed = parseInt(cleaned, 10);
+            if (!Number.isNaN(parsed) && parsed > 0) {
+                timeStepAmount = Math.min(100000, parsed);
+                safeSetStorage('sunclock_time_step_amount', String(timeStepAmount));
+                safeSetStorage('sunclock_time_step_unit', timeStepUnit);
+                safeSetStorage('sunclock_time_step_minutes', String(getTimeStepMinutes()));
+            }
+            syncTimeStepControls(true);
+        }
+
+        function onManualTimeStepCommit(rawVal, rawUnit) {
+            const unit = ['minutes', 'hours', 'days'].includes(rawUnit) ? rawUnit : 'minutes';
+            const cleaned = String(rawVal ?? '').replace(/[^\d]/g, '');
+            const parsed = parseInt(cleaned, 10);
+            timeStepAmount = (!Number.isNaN(parsed) && parsed > 0) ? Math.min(100000, parsed) : DEFAULT_STEP_AMOUNT;
+            timeStepUnit = unit;
+            safeSetStorage('sunclock_time_step_amount', String(timeStepAmount));
+            safeSetStorage('sunclock_time_step_unit', timeStepUnit);
+            safeSetStorage('sunclock_time_step_minutes', String(getTimeStepMinutes()));
+            syncTimeStepControls(false);
+        }
+
+        function resetTimeStepDefault() {
+            timeStepAmount = DEFAULT_STEP_AMOUNT;
+            timeStepUnit = DEFAULT_STEP_UNIT;
+            safeSetStorage('sunclock_time_step_amount', String(timeStepAmount));
+            safeSetStorage('sunclock_time_step_unit', timeStepUnit);
+            safeSetStorage('sunclock_time_step_minutes', String(getTimeStepMinutes()));
+            syncTimeStepControls(false);
         }
 
         function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -931,8 +1142,11 @@
             if (!menu) return;
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
-            if (isOpen && typeof syncPoleControlsState === 'function') {
-                syncPoleControlsState();
+            if (isOpen) {
+                syncTimeStepControls(false);
+                if (typeof syncPoleControlsState === 'function') {
+                    syncPoleControlsState();
+                }
             }
         }
 
@@ -1736,16 +1950,17 @@
                 e.preventDefault();
                 stopHold();
                 holdStepCount = 1;
-                stepSimulatedMinutes(directionSign * 15);
+                const stepMins = getTimeStepMinutes();
+                stepSimulatedMinutes(directionSign * stepMins);
 
                 holdTimer = setTimeout(() => {
                     holdInterval = setInterval(() => {
                         holdStepCount += 1;
-                        let stepMins = 15;
-                        if (holdStepCount > 35) stepMins = 360;
-                        else if (holdStepCount > 15) stepMins = 60;
-                        else if (holdStepCount > 5) stepMins = 30;
-                        stepSimulatedMinutes(directionSign * stepMins);
+                        let mult = 1;
+                        if (holdStepCount > 35) mult = 24;
+                        else if (holdStepCount > 15) mult = 4;
+                        else if (holdStepCount > 5) mult = 2;
+                        stepSimulatedMinutes(directionSign * stepMins * mult);
                     }, 90);
                 }, 280);
             };
@@ -3371,6 +3586,7 @@
             recoverFromBackNavigation();
         });
 
+        syncTimeStepControls(false);
         syncPoleControlsState();
         updateSelectedClock();
 
