@@ -1538,7 +1538,6 @@
                 for (let iter = 0; iter < 12; iter++) {
                     let moved = false;
 
-                    // 1. Evita sovrapposizione con le lettere cardinali (N, S, E, W)
                     for (let c = 0; c < cardinalsCanvas.length; c++) {
                         const card = cardinalsCanvas[c];
                         const dx = px - card.x;
@@ -1560,7 +1559,6 @@
                         }
                     }
 
-                    // 2. Evita sovrapposizione con altri numeri delle ore già posizionati
                     for (let p = 0; p < placed.length; p++) {
                         const prev = placed[p];
                         const dx = px - prev.x;
@@ -1582,7 +1580,6 @@
                         }
                     }
 
-                    // 3. Mantieni sempre entro il raggio utile interno del quadrante
                     const clamped = clampInsideInnerDial(px, py, 0);
                     px = clamped.x;
                     py = clamped.y;
@@ -1601,9 +1598,6 @@
                 const uInX = toCenterX / toCenterLen;
                 const uInY = toCenterY / toCenterLen;
 
-                // Direzione di scostamento: se il punto è vicino al bordo esterno (in estate gli archi sono larghi/alti)
-                // sposta prevalentemente verso l'interno del quadrante per non toccare i gradi;
-                // se il punto è già verso il centro, sposta leggermente verso l'esterno senza superare innerR.
                 const outerProximity = clamp01(radialFromCenter / Math.max(1, innerR));
                 const baseOffset = Math.max(15, Math.min(26, hourFontPx * 0.56));
 
@@ -1621,7 +1615,6 @@
                 let candX = item.px + dirX * baseOffset;
                 let candY = item.py + dirY * baseOffset;
 
-                // Se il candidato finisce più lontano dal centro di quanto sia sicuro per innerR, portalo dentro
                 if (distToCenter(candX, candY) > safeMaxR) {
                     candX = item.px + uInX * Math.max(14, baseOffset * 1.15);
                     candY = item.py + uInY * Math.max(14, baseOffset * 1.15);
