@@ -214,6 +214,12 @@
             display: flex;
             flex-direction: column;
             gap: 4px;
+            transition: opacity 0.15s ease;
+        }
+
+        .menu-utc-box.disabled {
+            opacity: 0.45;
+            pointer-events: none;
         }
 
         .field-label {
@@ -232,6 +238,11 @@
             padding: 0 8px;
             font-size: 0.8rem;
             font-weight: 600;
+        }
+
+        .utc-select:disabled {
+            cursor: not-allowed;
+            pointer-events: none;
         }
 
         .menu-step-box {
@@ -865,9 +876,9 @@
                     </select>
                 </div>
 
-                <div class="menu-utc-box">
+                <div id="menu-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
-                    <select id="compass-theme-select" class="utc-select" onchange="onCompassThemeChange(this.value)">
+                    <select id="compass-theme-select" class="utc-select" disabled tabindex="-1" aria-disabled="true" onchange="onCompassThemeChange(this.value)">
                         <option value="classic" selected>Blu Classico</option>
                         <option value="screen">Tema Schermo (Notte nera)</option>
                     </select>
@@ -1442,12 +1453,31 @@
             return clamp01((6 - sunElevationDeg) / 12);
         }
 
+        function isBlueCompassActive() {
+            const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
+            return Boolean(sunActive && compassReplacesMap);
+        }
+
         function syncCompassThemeSelect() {
             const sel = document.getElementById('compass-theme-select');
-            if (sel) sel.value = blueCompassTheme;
+            const box = document.getElementById('menu-theme-box');
+            const active = isBlueCompassActive();
+            if (sel) {
+                sel.value = blueCompassTheme;
+                sel.disabled = !active;
+                sel.setAttribute('aria-disabled', String(!active));
+                sel.tabIndex = active ? 0 : -1;
+            }
+            if (box) {
+                box.classList.toggle('disabled', !active);
+            }
         }
 
         function onCompassThemeChange(val) {
+            if (!isBlueCompassActive()) {
+                syncCompassThemeSelect();
+                return;
+            }
             blueCompassTheme = (val === 'screen') ? 'screen' : 'classic';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
             syncCompassThemeSelect();
@@ -1508,7 +1538,6 @@
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
 
-            // Tema Schermo: solo lo sfondo esterno diventa nero (#000000) la notte
             const outerBgColor = isScreenTheme
                 ? mixHex('#1e2c2e', '#000000', nf)
                 : mixHex('#1e3a8a', '#000000', nf);
@@ -1525,7 +1554,6 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
-            // Nel Tema Schermo l'interno della bussola resta FISSO su #08062E e il triangolo su #3A3657
             const innerNf = isScreenTheme ? 0 : nf;
 
             const stripeEven = isScreenTheme
@@ -1538,10 +1566,11 @@
                 ? 'rgba(8, 6, 46, 0.55)'
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
-                ? 'rgba(148, 163, 184, 0.34)'
+                ? 'rgba(51, 118, 138, 0.48)'
                 : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
+            const borderCyan = '#33768A';
             const tickStroke = isScreenTheme
-                ? '#4da8be'
+                ? borderCyan
                 : mixHex('#0f2912', '#86efac', innerNf);
             const degreeText = isScreenTheme ? '#e2e8f0' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1646,7 +1675,6 @@
             const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
             const todayArc = buildDayArcCanvas(todayDecl, 120);
 
-            // Triangolo / settore del giorno esattamente #3A3657 nel Tema Schermo
             if (todayArc.full && todayArc.azPts.length > 1) {
                 const outerPoly = todayArc.azPts.map((az) => {
                     const rad = azToRad(az);
@@ -1686,7 +1714,7 @@
             ctx.fill();
 
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.3 : 1.6;
+            ctx.lineWidth = isScreenTheme ? 1.4 : 1.6;
             ctx.beginPath();
             ctx.moveTo(cx, cy - innerR);
             ctx.lineTo(cx, cy + innerR);
@@ -1707,12 +1735,12 @@
                 if (isScreenTheme) {
                     const isMajor10 = deg % 10 === 0;
                     const isMajor5 = deg % 5 === 0;
-                    const tickLen = isMajor10 ? 11 : (isMajor5 ? 8 : 5);
+                    const tickLen = isMajor10 ? 12 : (isMajor5 ? 8 : 5);
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
-                    ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor10 ? 2.0 : 1.1;
+                    ctx.strokeStyle = borderCyan;
+                    ctx.lineWidth = isMajor10 ? 2.2 : 1.2;
                     ctx.stroke();
 
                     if (isMajor10) {
@@ -1756,14 +1784,14 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-            ctx.strokeStyle = isScreenTheme ? tickStroke : axisStroke;
-            ctx.lineWidth = isScreenTheme ? 2.2 : 1.6;
+            ctx.strokeStyle = borderCyan;
+            ctx.lineWidth = isScreenTheme ? 2.4 : 1.6;
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = isScreenTheme ? tickStroke : axisStroke;
-            ctx.lineWidth = isScreenTheme ? 2.4 : 1.6;
+            ctx.strokeStyle = borderCyan;
+            ctx.lineWidth = isScreenTheme ? 2.8 : 1.6;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -1876,7 +1904,13 @@
                     ctx.lineWidth = 6.5;
                     ctx.strokeText(c.txt, c.x, c.y);
                 }
-                ctx.fillStyle = (isScreenTheme && c.txt === 'N') ? '#f87171' : cardinalText;
+                if (isScreenTheme && c.txt === 'N') {
+                    ctx.fillStyle = '#f87171';
+                } else if (isScreenTheme && c.txt === 'S') {
+                    ctx.fillStyle = borderCyan;
+                } else {
+                    ctx.fillStyle = cardinalText;
+                }
                 ctx.fillText(c.txt, c.x, c.y);
             });
 
@@ -1885,7 +1919,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(51, 118, 138, 0.88)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -1916,7 +1950,7 @@
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
                         ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? 'rgba(77, 168, 190, 0.92)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.strokeStyle = isScreenTheme ? borderCyan : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
@@ -2023,8 +2057,8 @@
         }
 
         function applySunAndCompassState() {
-            const isSunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
-            const useFullBlueCompass = Boolean(isSunActive && compassReplacesMap);
+            syncCompassThemeSelect();
+            const useFullBlueCompass = isBlueCompassActive();
             const stageEl = document.getElementById('map-stage');
             const layer = document.getElementById('compass-view-layer');
 
@@ -2048,6 +2082,7 @@
                 if (stageEl) stageEl.style.background = '';
                 try { map.invalidateSize({ pan: false }); } catch (e) {}
 
+                const isSunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
                 if (isSunActive) {
                     if (typeof sunGroup !== 'undefined' && !map.hasLayer(sunGroup)) {
                         sunGroup.addTo(map);
@@ -3445,7 +3480,7 @@
         }
 
         function safeInvalidateAndSun() {
-            const isCompassActive = Boolean(showSun && compassReplacesMap);
+            const isCompassActive = isBlueCompassActive();
             if (!isCompassActive) {
                 try {
                     map.invalidateSize({ pan: false });
