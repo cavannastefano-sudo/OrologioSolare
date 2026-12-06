@@ -341,7 +341,7 @@
         .menu-pole-box {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
             background: var(--bg-input);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
@@ -360,19 +360,6 @@
             gap: 8px;
             font-size: 0.75rem;
             font-weight: 700;
-        }
-
-        .menu-pole-color-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .menu-pole-color-row .utc-select {
-            flex: 1 1 auto;
-            height: 31px;
-            font-size: 0.76rem;
         }
 
         .menu-pole-compare {
@@ -942,17 +929,15 @@
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
-                    <div class="menu-pole-color-row">
-                        <label for="pole-shadow-color-select" class="field-label" style="color:#f1f5f9;">Colore ombra:</label>
-                        <select id="pole-shadow-color-select" class="utc-select" onchange="onPoleShadowColorChange(this.value)">
-                            <option value="auto" selected>Automatico (per tema)</option>
-                            <option value="#1e293b">Scuro / Ardesia</option>
-                            <option value="#f8fafc">Bianco / Ghiaccio</option>
-                            <option value="#ef4444">Rosso</option>
-                            <option value="#fbbf24">Oro / Ambra</option>
-                            <option value="#38bdf8">Azzurro</option>
-                            <option value="#22c55e">Verde</option>
-                            <option value="#a855f7">Viola</option>
+                    <div class="menu-utc-box" style="margin-top:2px;">
+                        <label for="pole-color-select" class="field-label">Colore pilastro centrale</label>
+                        <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
+                            <option value="red" selected>Rosso</option>
+                            <option value="gold">Oro</option>
+                            <option value="white">Bianco</option>
+                            <option value="cyan">Azzurro</option>
+                            <option value="green">Verde</option>
+                            <option value="violet">Viola</option>
                         </select>
                     </div>
                     <div class="menu-pole-compare">
@@ -1035,36 +1020,20 @@
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
         let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
 
-        const ALLOWED_POLE_SHADOW_COLORS = new Set([
-            'auto', '#1e293b', '#f8fafc', '#ef4444', '#fbbf24', '#38bdf8', '#22c55e', '#a855f7'
-        ]);
-        const savedPoleShadowColor = safeGetStorage('sunclock_pole_shadow_color');
-        let poleShadowColor = ALLOWED_POLE_SHADOW_COLORS.has(savedPoleShadowColor) ? savedPoleShadowColor : 'auto';
+        const POLE_COLOR_PALETTE = {
+            red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
+            gold:   { fill: '#fbbf24', shaft: '#fef08a', border: '#0f172a' },
+            white:  { fill: '#f8fafc', shaft: '#e2e8f0', border: '#0f172a' },
+            cyan:   { fill: '#38bdf8', shaft: '#bae6fd', border: '#0f172a' },
+            green:  { fill: '#22c55e', shaft: '#bbf7d0', border: '#0f172a' },
+            violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff' }
+        };
 
-        function getEffectivePoleShadowColor(isScreenTheme, innerNf, isMapMode) {
-            if (poleShadowColor && poleShadowColor !== 'auto') {
-                return poleShadowColor;
-            }
-            if (isMapMode) {
-                return '#1e293b';
-            }
-            return isScreenTheme
-                ? 'rgba(203, 213, 225, 0.65)'
-                : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
-        }
+        const savedPoleColor = safeGetStorage('sunclock_pole_color');
+        let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor]) ? savedPoleColor : 'red';
 
-        function syncPoleShadowColorSelect() {
-            const sel = document.getElementById('pole-shadow-color-select');
-            if (sel) {
-                sel.value = poleShadowColor;
-            }
-        }
-
-        function onPoleShadowColorChange(val) {
-            poleShadowColor = ALLOWED_POLE_SHADOW_COLORS.has(val) ? val : 'auto';
-            safeSetStorage('sunclock_pole_shadow_color', poleShadowColor);
-            syncPoleShadowColorSelect();
-            applySunAndCompassState();
+        function getPolePalette() {
+            return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
         }
 
         const realMoonImage = new Image();
@@ -1584,9 +1553,10 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const isScreenTheme = blueCompassTheme === 'screen';
-            const outerR = isScreenTheme ? minSide * 0.455 : minSide * 0.492;
-            const innerR = isScreenTheme ? outerR * 0.855 : outerR * 0.805;
-            const maxOuterDrawR = isScreenTheme ? minSide * 0.465 : minSide * 0.497;
+
+            const outerR = minSide * 0.456;
+            const innerR = outerR * 0.845;
+            const maxOuterDrawR = minSide * 0.466;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -1617,16 +1587,18 @@
                 ? '#08062E'
                 : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? 'rgba(8, 6, 46, 0.55)'
+                ? 'rgba(8, 6, 46, 0.52)'
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
-                ? 'rgba(148, 163, 184, 0.34)'
+                ? 'rgba(148, 163, 184, 0.36)'
                 : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
             const tickStroke = isScreenTheme
-                ? '#e2e8f0'
+                ? 'rgba(203, 213, 225, 0.72)'
                 : mixHex('#0f2912', '#86efac', innerNf);
-            const southAzimuthColor = '#7dd3fc';
-            const degreeText = isScreenTheme ? '#e2e8f0' : '#ffffff';
+            const dayOuterFillColor = isScreenTheme
+                ? 'rgba(51, 47, 74, 0.78)'
+                : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+            const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
             const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
             const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
             const cardinalStroke = isScreenTheme ? '#08062E' : '#0f172a';
@@ -1652,6 +1624,11 @@
                     ctx.fillStyle = i % 2 === 0 ? stripeEven : stripeOdd;
                     ctx.fillRect(cx - outerR + i * stripeW, cy - outerR, stripeW + 1, outerR * 2);
                 }
+                ctx.beginPath();
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
+                ctx.fillStyle = ringOverlay;
+                ctx.fill();
             }
 
             const year = activeDate.getUTCFullYear();
@@ -1720,7 +1697,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgba(112, 74, 24, 0.24)'
+                    ? 'rgba(250, 204, 21, 0.22)'
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
@@ -1730,19 +1707,9 @@
             const todayArc = buildDayArcCanvas(todayDecl, 120);
 
             if (todayArc.full && todayArc.azPts.length > 1) {
-                const outerPoly = todayArc.azPts.map((az) => {
-                    const rad = azToRad(az);
-                    return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
-                });
                 ctx.beginPath();
-                outerPoly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(58, 54, 87, 0.78)'
-                    : mixRgba([45, 212, 191, 0.28], [13, 148, 136, 0.22], innerNf);
+                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
             } else if (todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => {
@@ -1755,17 +1722,9 @@
                     ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(58, 54, 87, 0.78)'
-                    : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
             }
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
-            ctx.fillStyle = ringOverlay;
-            ctx.fill();
 
             ctx.strokeStyle = axisStroke;
             ctx.lineWidth = isScreenTheme ? 1.3 : 1.6;
@@ -1777,9 +1736,8 @@
             ctx.stroke();
 
             const degreeFontPx = isScreenTheme
-                ? Math.max(26, Math.round(outerR * 0.068))
-                : Math.max(30, Math.round(outerR * 0.095));
-            const degreeWeight = isScreenTheme ? '400' : '900';
+                ? Math.max(19, Math.round(outerR * 0.052))
+                : Math.max(24, Math.round(outerR * 0.072));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
@@ -1789,20 +1747,20 @@
                 if (isScreenTheme) {
                     const isMajor10 = deg % 10 === 0;
                     const isMajor5 = deg % 5 === 0;
-                    const tickLen = isMajor10 ? 11 : (isMajor5 ? 8 : 5);
+                    const tickLen = isMajor10 ? 10 : (isMajor5 ? 7 : 4);
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                     ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor10 ? 2.0 : 1.1;
+                    ctx.lineWidth = isMajor10 ? 1.8 : 1.1;
                     ctx.stroke();
 
                     if (isMajor10) {
-                        const labelR = outerR - 23;
+                        const labelR = (outerR + innerR) / 2 + 1;
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `400 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
@@ -1817,7 +1775,7 @@
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                     ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor30 ? 2.6 : (isMajor15 ? 1.8 : 1.1);
+                    ctx.lineWidth = isMajor30 ? 2.4 : (isMajor15 ? 1.8 : 1.1);
                     ctx.stroke();
 
                     if (isMajor30) {
@@ -1825,9 +1783,9 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `${degreeWeight} ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `800 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.strokeStyle = degreeStroke;
-                        ctx.lineWidth = 5.5;
+                        ctx.lineWidth = 5;
                         ctx.strokeText(String(deg), 0, 0);
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
@@ -1844,8 +1802,8 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.5 : 1.6;
+            ctx.strokeStyle = isScreenTheme ? 'rgba(203, 213, 225, 0.55)' : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 1.6 : 1.8;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -1871,8 +1829,8 @@
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? '#8680b8' : mixHex('#f97316', '#ea580c', innerNf),
-                isScreenTheme ? 2.4 : 3.2
+                isScreenTheme ? '#94a3b8' : mixHex('#f97316', '#ea580c', innerNf),
+                isScreenTheme ? 2.2 : 3.2
             );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -1880,7 +1838,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? '#716ca3' : mixHex('#fb923c', '#f59e0b', innerNf);
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : mixHex('#fb923c', '#f59e0b', innerNf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -1905,19 +1863,6 @@
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
-            const placedHourBoxes = [];
-
-            const isNearCompassEdge = (x, y, pad = 28) => {
-                const distFromCenter = Math.hypot(x - cx, y - cy);
-                return distFromCenter > (innerR - pad);
-            };
-
-            const collidesWithPlacedHours = (x, y, boxW, boxH) => {
-                return placedHourBoxes.some((b) =>
-                    Math.abs(x - b.x) < (boxW + b.w) * 0.52 &&
-                    Math.abs(y - b.y) < (boxH + b.h) * 0.52
-                );
-            };
 
             sampleHours.forEach((localHour) => {
                 const utcH = ((localHour - localOffsetHours) % 24 + 24) % 24;
@@ -1934,62 +1879,24 @@
                 ctx.fill();
 
                 const labelTxt = String(localHour);
+                const lx = px + (px >= cx ? 19 : -19);
+                const ly = py + (py >= cy ? 19 : -19);
+
                 ctx.save();
                 ctx.font = isScreenTheme
                     ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                     : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                const textMetrics = ctx.measureText(labelTxt);
-                const boxW = Math.max(hourFontPx * 0.9, textMetrics.width + 10);
-                const boxH = hourFontPx * 1.05;
-
-                const radialOutX = Math.cos(rad);
-                const radialOutY = Math.sin(rad);
-                const distRatio = r / Math.max(1, innerR);
-                const preferInward = distRatio > 0.78;
-
-                const dirSign = preferInward ? -1 : 1;
-                const candidates = [
-                    { x: px + radialOutX * dirSign * 24, y: py + radialOutY * dirSign * 24 },
-                    { x: px - radialOutX * dirSign * 24, y: py - radialOutY * dirSign * 24 },
-                    { x: px + (px >= cx ? 20 : -20), y: py + (py >= cy ? 20 : -20) },
-                    { x: px + (px >= cx ? -22 : 22), y: py + (py >= cy ? -22 : 22) },
-                    { x: px - radialOutY * 26, y: py + radialOutX * 26 },
-                    { x: px + radialOutY * 26, y: py - radialOutX * 26 },
-                    { x: px + (px >= cx ? -28 : 28), y: py + (py >= cy ? 14 : -14) }
-                ];
-
-                let chosen = candidates[0];
-                for (let i = 0; i < candidates.length; i++) {
-                    const cand = candidates[i];
-                    if (!isNearCompassEdge(cand.x, cand.y, 24) && !collidesWithPlacedHours(cand.x, cand.y, boxW, boxH)) {
-                        chosen = cand;
-                        break;
-                    }
-                }
-
-                const distFromCenter = Math.hypot(chosen.x - cx, chosen.y - cy);
-                const maxAllowedDist = innerR - 26;
-                if (distFromCenter > maxAllowedDist && distFromCenter > 0) {
-                    const scale = maxAllowedDist / distFromCenter;
-                    chosen = {
-                        x: cx + (chosen.x - cx) * scale,
-                        y: cy + (chosen.y - cy) * scale
-                    };
-                }
-
-                placedHourBoxes.push({ x: chosen.x, y: chosen.y, w: boxW, h: boxH });
-
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
                     ctx.fillStyle = '#e2e8f0';
-                    ctx.fillText(labelTxt, chosen.x, chosen.y);
+                    ctx.fillText(labelTxt, lx, ly);
                 } else {
                     ctx.fillStyle = '#fef08a';
                     ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 6.5;
-                    ctx.strokeText(labelTxt, chosen.x, chosen.y);
-                    ctx.fillText(labelTxt, chosen.x, chosen.y);
+                    ctx.strokeText(labelTxt, lx, ly);
+                    ctx.fillText(labelTxt, lx, ly);
                 }
                 ctx.restore();
             });
@@ -2008,7 +1915,7 @@
                 if (isScreenTheme && c.txt === 'N') {
                     ctx.fillStyle = '#f87171';
                 } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = southAzimuthColor;
+                    ctx.fillStyle = '#38bdf8';
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -2020,7 +1927,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.85)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -2049,7 +1956,7 @@
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
                         ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? 'rgba(134, 128, 184, 0.95)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.78)' : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
@@ -2077,20 +1984,21 @@
 
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
-                const activeShadowColor = getEffectivePoleShadowColor(isScreenTheme, innerNf, false);
 
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = activeShadowColor;
+                ctx.strokeStyle = isScreenTheme
+                    ? 'rgba(203, 213, 225, 0.65)'
+                    : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = activeShadowColor;
+                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : mixHex('#0f172a', '#e2e8f0', innerNf);
                 ctx.fill();
                 ctx.restore();
             }
@@ -2131,6 +2039,7 @@
                 drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
             }
 
+            const polePalette = getPolePalette();
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
             ctx.beginPath();
@@ -2138,7 +2047,7 @@
             ctx.lineTo(cx, cy - obeliskHeightPx);
             ctx.lineTo(cx + 4.2, cy);
             ctx.closePath();
-            ctx.fillStyle = '#e2e8f0';
+            ctx.fillStyle = polePalette.shaft;
             ctx.fill();
             ctx.lineWidth = 1.4;
             ctx.strokeStyle = '#0f172a';
@@ -2146,10 +2055,10 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = '#ff1e38';
+            ctx.fillStyle = polePalette.fill;
             ctx.fill();
             ctx.lineWidth = 1.8;
-            ctx.strokeStyle = '#ffffff';
+            ctx.strokeStyle = polePalette.border;
             ctx.stroke();
             ctx.restore();
         }
@@ -2161,7 +2070,6 @@
             const layer = document.getElementById('compass-view-layer');
 
             syncCompassThemeSelect();
-            syncPoleShadowColorSelect();
 
             if (stageEl) {
                 stageEl.classList.toggle('compass-mode', useFullBlueCompass);
@@ -2241,10 +2149,10 @@
             syncCompassThemeSelect();
             syncCompassReplacesMapCheckbox();
             syncMoonCompassCheckbox();
-            syncPoleShadowColorSelect();
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
+            const colorSel = document.getElementById('pole-color-select');
             const valEl = document.getElementById('pole-height-val');
             const hintEl = document.getElementById('menu-pole-hint');
 
@@ -2253,14 +2161,30 @@
                 slider.value = String(poleHeightMeters);
                 slider.disabled = !sunActive;
             }
+            if (colorSel) {
+                colorSel.value = poleColorKey;
+                colorSel.disabled = !sunActive;
+            }
             if (box) {
                 box.classList.toggle('disabled', !sunActive);
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale e il colore dell\'ombra su mappa e bussola.'
-                    : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
+                    ? 'Regola l\'altezza e il colore del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
+                    : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza, il colore del pilastro e l\'ombra.';
             }
+        }
+
+        function onPoleColorChange(val) {
+            if (typeof showSun === 'undefined' || !showSun) {
+                syncPoleControlsState();
+                return;
+            }
+            if (!POLE_COLOR_PALETTE[val]) return;
+            poleColorKey = val;
+            safeSetStorage('sunclock_pole_color', poleColorKey);
+            syncPoleControlsState();
+            applySunAndCompassState();
         }
 
         function onPoleHeightChange(val) {
@@ -2992,9 +2916,10 @@
                 return;
             }
 
+            const polePalette = getPolePalette();
             const poleIcon = L.divIcon({
                 className: 'center-pole-icon',
-                html: `<div class="center-pole-pin"><div class="center-pole-core"></div></div>`,
+                html: `<div class="center-pole-pin"><div class="center-pole-core" style="background:${polePalette.fill};border-color:${polePalette.border};"></div></div>`,
                 iconSize: [14, 14],
                 iconAnchor: [0, 0]
             });
@@ -3043,12 +2968,11 @@
                 tipLatLng = [ll.lat, ll.lng];
             }
 
-            const activeShadowColor = getEffectivePoleShadowColor(false, 0, true);
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: activeShadowColor,
+                color: '#1e293b',
                 weight: 4,
-                opacity: 0.94,
+                opacity: 0.92,
                 lineCap: 'round',
                 interactive: false
             };
@@ -3065,13 +2989,12 @@
                     radius: 3.5,
                     color: '#0f172a',
                     weight: 1.5,
-                    fillColor: activeShadowColor,
+                    fillColor: '#1e293b',
                     fillOpacity: 0.95,
                     interactive: false
                 }).addTo(map);
             } else {
                 shadowTipMarker.setLatLng(tipLatLng);
-                shadowTipMarker.setStyle({ fillColor: activeShadowColor });
             }
         }
 
@@ -4050,7 +3973,6 @@
         });
 
         syncCompassThemeSelect();
-        syncPoleShadowColorSelect();
         syncTimeStepControls(false);
         syncPoleControlsState();
         updateSelectedClock();
