@@ -1641,33 +1641,6 @@
             const juneArc = buildDayArcCanvas(juneDecl, 120);
             const decArc = buildDayArcCanvas(decDecl, 120);
 
-            if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
-                const horizonPts = (azFrom, azTo, steps = 24) => {
-                    const diff = ((azTo - azFrom + 540) % 360) - 180;
-                    const out = [];
-                    for (let i = 0; i <= steps; i++) {
-                        const az = (azFrom + (diff * i) / steps + 360) % 360;
-                        const rad = azToRad(az);
-                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
-                    }
-                    return out;
-                };
-                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
-                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
-                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
-
-                ctx.beginPath();
-                poly.forEach((pt, idx) => {
-                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                    else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.closePath();
-                ctx.fillStyle = isScreenTheme
-                    ? 'rgba(217, 155, 38, 0.14)'
-                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
-                ctx.fill();
-            }
-
             const dayOfYear = getDayOfYearUTC(activeDate);
             const todayDecl = getSolarDeclinationAndEqTime(dayOfYear).decl;
             const todayArc = buildDayArcCanvas(todayDecl, 120);
@@ -1722,6 +1695,38 @@
                     });
                     ctx.closePath();
                     ctx.fillStyle = dayBandStripColor;
+                    ctx.fill();
+                }
+            }
+
+            if (!juneArc.full && !decArc.full && juneArc.pts.length > 1 && decArc.pts.length > 1 && juneArc.riseAz !== null && decArc.riseAz !== null) {
+                const horizonPts = (azFrom, azTo, steps = 24) => {
+                    const diff = ((azTo - azFrom + 540) % 360) - 180;
+                    const out = [];
+                    for (let i = 0; i <= steps; i++) {
+                        const az = (azFrom + (diff * i) / steps + 360) % 360;
+                        const rad = azToRad(az);
+                        out.push({ x: cx + Math.cos(rad) * innerR, y: cy + Math.sin(rad) * innerR });
+                    }
+                    return out;
+                };
+                const westJoin = horizonPts(juneArc.setAz, decArc.setAz, 24);
+                const eastJoin = horizonPts(decArc.riseAz, juneArc.riseAz, 24);
+                const poly = [...juneArc.pts, ...westJoin, ...[...decArc.pts].reverse(), ...eastJoin];
+
+                ctx.beginPath();
+                poly.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.closePath();
+                if (isScreenTheme) {
+                    ctx.fillStyle = '#08062E';
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(217, 155, 38, 0.14)';
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                     ctx.fill();
                 }
             }
