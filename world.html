@@ -1752,9 +1752,9 @@
             const isAquaTheme = blueCompassTheme === 'aqua';
             const isElegantStyle = isScreenTheme || isDynamicTheme || isAquaTheme;
 
-            const outerR = minSide * 0.456;
+            const outerR = minSide * 0.435;
             const innerR = outerR * 0.845;
-            const maxOuterDrawR = minSide * 0.466;
+            const maxOuterDrawR = minSide * 0.445;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -2185,10 +2185,8 @@
                     ctx.lineWidth = 6.5;
                     ctx.strokeText(c.txt, c.x, c.y);
                 }
-                if (isElegantStyle && c.txt === 'N') {
-                    ctx.fillStyle = isDynamicTheme ? mixHex('#ff5252', '#f87171', nf) : '#f87171';
-                } else if (isElegantStyle && c.txt === 'S') {
-                    ctx.fillStyle = (isDynamicTheme || isAquaTheme) ? mixHex('#38bdf8', '#0284c7', nf) : '#38bdf8';
+                if (isElegantStyle && (c.txt === 'N' || c.txt === 'S')) {
+                    ctx.fillStyle = '#f87171';
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -2220,52 +2218,56 @@
                 ctx.lineTo(cx + Math.cos(setRad) * outerR, cy + Math.sin(setRad) * outerR);
                 ctx.stroke();
                 ctx.setLineDash([]);
+            }
 
-                if (riseSetTimes) {
-                    const badgeFontPx = Math.max(24, Math.round(innerR * 0.08));
-                    const drawRiseSetBadge = (rad, text) => {
-                        const bx = cx + Math.cos(rad) * (innerR * 0.56);
-                        const by = cy + Math.sin(rad) * (innerR * 0.56);
-                        ctx.save();
-                        ctx.font = isElegantStyle
-                            ? `500 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
-                            : `800 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                        const metrics = ctx.measureText(text);
-                        const padX = 11;
-                        const boxW = metrics.width + padX * 2;
-                        const boxH = badgeFontPx + 14;
-                        ctx.fillStyle = isScreenTheme
-                            ? 'rgba(8, 6, 46, 0.94)'
-                            : (isDynamicTheme
-                                ? mixRgba([16, 12, 74, 0.96], [8, 6, 46, 0.92], nf)
-                                : (isAquaTheme
-                                    ? mixRgba([17, 94, 89, 0.96], [4, 47, 46, 0.92], nf)
-                                    : 'rgba(124, 45, 18, 0.94)'));
-                        ctx.strokeStyle = isScreenTheme
-                            ? 'rgba(148, 163, 184, 0.78)'
-                            : (isDynamicTheme
-                                ? mixRgba([226, 232, 240, 0.92], [148, 163, 184, 0.65], nf)
-                                : (isAquaTheme
-                                    ? mixRgba([56, 189, 248, 0.92], [2, 132, 199, 0.65], nf)
-                                    : 'rgba(251, 146, 60, 0.98)'));
-                        ctx.lineWidth = 1.6;
-                        ctx.beginPath();
-                        drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
-                        ctx.fill();
-                        ctx.stroke();
-                        ctx.fillStyle = isScreenTheme
-                            ? '#e2e8f0'
-                            : (isDynamicTheme
-                                ? mixHex('#ffffff', '#cbd5e1', nf)
-                                : (isAquaTheme ? mixHex('#fef08a', '#facc15', nf) : '#fff7ed'));
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(text, bx, by + 0.5);
-                        ctx.restore();
-                    };
-                    drawRiseSetBadge(riseRad, `🌅 ${riseSetTimes.sunriseStr}`);
-                    drawRiseSetBadge(setRad, `🌇 ${riseSetTimes.sunsetStr}`);
-                }
+            if (riseSetTimes) {
+                const cornerFontPx = Math.max(22, Math.round(minSide * 0.032));
+                const cornerY = h - Math.max(22, Math.round(minSide * 0.032));
+                const sideMargin = Math.max(12, Math.round(w * 0.018));
+
+                const drawCornerRiseSet = (text, alignLeft) => {
+                    ctx.save();
+                    ctx.font = `700 ${cornerFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                    const metrics = ctx.measureText(text);
+                    const padX = 11;
+                    const boxW = metrics.width + padX * 2;
+                    const boxH = cornerFontPx + 14;
+                    const boxX = alignLeft ? sideMargin : (w - sideMargin - boxW);
+                    const boxY = cornerY - boxH / 2;
+
+                    ctx.fillStyle = isScreenTheme
+                        ? 'rgba(8, 6, 46, 0.94)'
+                        : (isDynamicTheme
+                            ? mixRgba([16, 12, 74, 0.96], [8, 6, 46, 0.92], nf)
+                            : (isAquaTheme
+                                ? mixRgba([17, 94, 89, 0.96], [4, 47, 46, 0.92], nf)
+                                : 'rgba(124, 45, 18, 0.94)'));
+                    ctx.strokeStyle = isScreenTheme
+                        ? 'rgba(148, 163, 184, 0.78)'
+                        : (isDynamicTheme
+                            ? mixRgba([226, 232, 240, 0.92], [148, 163, 184, 0.65], nf)
+                            : (isAquaTheme
+                                ? mixRgba([56, 189, 248, 0.92], [2, 132, 199, 0.65], nf)
+                                : 'rgba(251, 146, 60, 0.98)'));
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 8);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = isScreenTheme
+                        ? '#e2e8f0'
+                        : (isDynamicTheme
+                            ? mixHex('#ffffff', '#cbd5e1', nf)
+                            : (isAquaTheme ? mixHex('#fef08a', '#facc15', nf) : '#fff7ed'));
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(text, boxX + boxW / 2, cornerY + 0.5);
+                    ctx.restore();
+                };
+
+                drawCornerRiseSet(`🌅 ${riseSetTimes.sunriseStr}`, true);
+                drawCornerRiseSet(`🌇 ${riseSetTimes.sunsetStr}`, false);
             }
 
             if (sunNow && sunNow.elevationDeg > 0.5) {
