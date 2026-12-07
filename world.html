@@ -166,7 +166,7 @@
             top: calc(100% + 6px);
             right: 0;
             z-index: 1500;
-            width: min(320px, calc(100vw - 12px));
+            width: min(324px, calc(100vw - 12px));
             background: var(--bg-card);
             border: 1px solid var(--border-subtle);
             border-radius: 12px;
@@ -234,13 +234,13 @@
 
         .theme-default-btn {
             flex: 0 0 auto;
-            height: 34px;
+            height: 32px;
             background: var(--bg-card);
             color: var(--accent-gold);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
-            padding: 0 9px;
-            font-size: 0.72rem;
+            padding: 0 8px;
+            font-size: 0.7rem;
             font-weight: 700;
             cursor: pointer;
             white-space: nowrap;
@@ -264,13 +264,13 @@
 
         .utc-select {
             width: 100%;
-            height: 34px;
+            height: 32px;
             background: var(--bg-input);
             color: var(--text-main);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
             padding: 0 8px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 600;
         }
 
@@ -376,7 +376,7 @@
         .menu-pole-box {
             display: flex;
             flex-direction: column;
-            gap: 5px;
+            gap: 6px;
             background: var(--bg-input);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
@@ -386,6 +386,12 @@
 
         .menu-pole-box.disabled {
             opacity: 0.48;
+        }
+
+        .menu-pole-sep {
+            height: 1px;
+            background: var(--border-subtle);
+            margin: 1px 0;
         }
 
         .menu-pole-header {
@@ -909,14 +915,6 @@
                     </select>
                 </div>
 
-                <div id="menu-compass-theme-box" class="menu-utc-box disabled">
-                    <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
-                    <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
-                        <option value="classic" selected>Campo da calcio</option>
-                        <option value="screen">Scuro elegante</option>
-                    </select>
-                </div>
-
                 <div class="menu-step-box">
                     <div class="menu-step-header">
                         <label for="time-step-value-input" class="field-label" style="color:#f1f5f9;">Passo tasti tempo (&lt; / &gt;)</label>
@@ -958,14 +956,26 @@
                     <input id="toggle-moon-compass" type="checkbox" onchange="onMoonCompassToggle(this.checked)" />
                 </label>
 
+                <!-- Campo unico: Tema bussola, Pilastro centrale, Colore default per tema e Ombra -->
                 <div id="menu-pole-box" class="menu-pole-box disabled">
+                    <div class="menu-utc-box">
+                        <label for="compass-theme-select" class="field-label" style="color:#f1f5f9;">Tema bussola blu</label>
+                        <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
+                            <option value="classic" selected>Campo da calcio</option>
+                            <option value="screen">Scuro elegante</option>
+                        </select>
+                    </div>
+
+                    <div class="menu-pole-sep"></div>
+
                     <div class="menu-pole-header">
-                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro e ombra: <strong id="pole-height-val">20.0m</strong></label>
+                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">20.0m</strong></label>
                         <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
                     </div>
                     <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
-                    <div class="menu-utc-box" style="margin-top:2px;">
-                        <label for="pole-color-select" class="field-label">Colore pilastro e ombra</label>
+
+                    <div class="menu-utc-box">
+                        <label for="pole-color-select" class="field-label" style="color:#f1f5f9;">Colore pilastro centrale</label>
                         <select id="pole-color-select" class="utc-select" disabled onchange="onPoleColorChange(this.value)">
                             <option value="red" selected>Rosso</option>
                             <option value="gold">Oro</option>
@@ -975,8 +985,9 @@
                             <option value="violet">Viola</option>
                         </select>
                     </div>
-                    <div class="menu-utc-box" style="margin-top:2px;">
-                        <label for="theme-default-pole-color-select" class="field-label" id="theme-default-pole-color-label">Default pilastro e ombra per tema</label>
+
+                    <div class="menu-utc-box">
+                        <label for="theme-default-pole-color-select" class="field-label" id="theme-default-pole-color-label">Colore default pilastro per tema</label>
                         <div class="menu-select-row">
                             <select id="theme-default-pole-color-select" class="utc-select" disabled onchange="onThemeDefaultPoleColorChange(this.value)">
                                 <option value="red" selected>Rosso</option>
@@ -986,14 +997,15 @@
                                 <option value="green">Verde</option>
                                 <option value="violet">Viola</option>
                             </select>
-                            <button type="button" id="btn-apply-theme-default-pole" class="theme-default-btn" disabled onclick="applyCurrentThemeDefaultPoleColor()" title="Imposta e applica il colore di default per pilastro e ombra">Applica default</button>
+                            <button type="button" id="btn-apply-theme-default-pole" class="theme-default-btn" disabled onclick="applyCurrentThemeDefaultPoleColor()" title="Imposta e applica il colore di default del tema">Applica default</button>
                         </div>
                     </div>
+
                     <div class="menu-pole-compare">
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
                     </div>
-                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per gestire pilastro e ombra.</div>
+                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare tema, pilastro, colore default e ombra.</div>
                 </div>
 
                 <div class="menu-divider"></div>
@@ -1070,12 +1082,12 @@
         let blueCompassTheme = (savedCompassTheme === 'screen') ? 'screen' : 'classic';
 
         const POLE_COLOR_PALETTE = {
-            red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff', shadow: '#e11d48', shadowGlow: 'rgba(244, 63, 94, 0.35)' },
-            gold:   { fill: '#fbbf24', shaft: '#fef08a', border: '#0f172a', shadow: '#eab308', shadowGlow: 'rgba(250, 204, 21, 0.35)' },
-            white:  { fill: '#f8fafc', shaft: '#e2e8f0', border: '#0f172a', shadow: '#cbd5e1', shadowGlow: 'rgba(226, 232, 240, 0.35)' },
-            cyan:   { fill: '#38bdf8', shaft: '#bae6fd', border: '#0f172a', shadow: '#0284c7', shadowGlow: 'rgba(56, 189, 248, 0.35)' },
-            green:  { fill: '#22c55e', shaft: '#bbf7d0', border: '#0f172a', shadow: '#16a34a', shadowGlow: 'rgba(34, 197, 94, 0.35)' },
-            violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff', shadow: '#9333ea', shadowGlow: 'rgba(168, 85, 247, 0.35)' }
+            red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
+            gold:   { fill: '#fbbf24', shaft: '#fef08a', border: '#0f172a' },
+            white:  { fill: '#f8fafc', shaft: '#e2e8f0', border: '#0f172a' },
+            cyan:   { fill: '#38bdf8', shaft: '#bae6fd', border: '#0f172a' },
+            green:  { fill: '#22c55e', shaft: '#bbf7d0', border: '#0f172a' },
+            violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff' }
         };
 
         const BUILTIN_THEME_DEFAULT_POLE_COLORS = {
@@ -1540,22 +1552,38 @@
             return a + (b - a) * t;
         }
 
+        // Aumenta la tonalità (saturazione e vividezza diurna) mantenendo la tinta esistente invariata
+        function boostDaylightShadeRgb(r, g, b, dayFactor) {
+            const df = clamp01(dayFactor);
+            if (df <= 0.01) return [r, g, b];
+            const lum = (r + g + b) / 3;
+            const boost = 0.24 * df;
+            const nr = Math.round(clamp01((r + (r - lum) * boost) / 255) * 255);
+            const ng = Math.round(clamp01((g + (g - lum) * boost) / 255) * 255);
+            const nb = Math.round(clamp01((b + (b - lum) * boost) / 255) * 255);
+            return [nr, ng, nb];
+        }
+
         function mixHex(hexDay, hexNight, nightFactor) {
             const t = clamp01(nightFactor);
+            const dayFactor = 1 - t;
             const d = parseInt(hexDay.replace('#', ''), 16);
             const n = parseInt(hexNight.replace('#', ''), 16);
-            const r = Math.round(lerp((d >> 16) & 255, (n >> 16) & 255, t));
-            const g = Math.round(lerp((d >> 8) & 255, (n >> 8) & 255, t));
-            const b = Math.round(lerp(d & 255, n & 255, t));
+            const [dr, dg, db] = boostDaylightShadeRgb((d >> 16) & 255, (d >> 8) & 255, d & 255, dayFactor);
+            const r = Math.round(lerp(dr, (n >> 16) & 255, t));
+            const g = Math.round(lerp(dg, (n >> 8) & 255, t));
+            const b = Math.round(lerp(db, n & 255, t));
             return `rgb(${r}, ${g}, ${b})`;
         }
 
         function mixRgba(rgbDay, rgbaNight, nightFactor) {
             const t = clamp01(nightFactor);
-            const r = Math.round(lerp(rgbDay[0], rgbaNight[0], t));
-            const g = Math.round(lerp(rgbDay[1], rgbaNight[1], t));
-            const b = Math.round(lerp(rgbDay[2], rgbaNight[2], t));
-            const a = lerp(rgbDay[3], rgbaNight[3], t);
+            const dayFactor = 1 - t;
+            const [dr, dg, db] = boostDaylightShadeRgb(rgbDay[0], rgbDay[1], rgbDay[2], dayFactor);
+            const r = Math.round(lerp(dr, rgbaNight[0], t));
+            const g = Math.round(lerp(dg, rgbaNight[1], t));
+            const b = Math.round(lerp(db, rgbaNight[2], t));
+            const a = lerp(Math.min(1, rgbDay[3] * (1 + 0.18 * dayFactor)), rgbaNight[3], t);
             return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
         }
 
@@ -1566,19 +1594,15 @@
 
         function isCompassActiveNow() {
             const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
-            return Boolean(sunActive && compassReplacesMap);
+            return Boolean(sunActive);
         }
 
         function syncCompassThemeSelect() {
             const sel = document.getElementById('compass-theme-select');
-            const box = document.getElementById('menu-compass-theme-box');
             const unlocked = isCompassActiveNow();
             if (sel) {
                 sel.value = blueCompassTheme;
                 sel.disabled = !unlocked;
-            }
-            if (box) {
-                box.classList.toggle('disabled', !unlocked);
             }
         }
 
@@ -1837,7 +1861,6 @@
             const cy = h / 2;
             const minSide = Math.min(w, h);
             const isScreenTheme = blueCompassTheme === 'screen';
-            const polePalette = getPolePalette();
 
             const outerR = minSide * 0.456;
             const innerR = outerR * 0.845;
@@ -1846,12 +1869,11 @@
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
+            const dayFactor = 1 - nf;
 
-            // Tema "screen": notte come 1ª immagine (nero pieno), giorno chiaro come 2ª immagine
             const outerBgColor = isScreenTheme
-                ? mixHex('#94a3b8', '#000000', nf)
+                ? mixHex('#1e2c2e', '#000000', nf)
                 : mixHex('#1e3a8a', '#000000', nf);
-
             const stageEl = document.getElementById('map-stage');
             const layerEl = document.getElementById('compass-view-layer');
             if (stageEl && stageEl.classList.contains('compass-mode')) {
@@ -1865,39 +1887,31 @@
             ctx.fillStyle = outerBgColor;
             ctx.fillRect(0, 0, w, h);
 
-            // Quadrante uniforme (senza strisce/zebre): chiaro di giorno, scuro come 1ª immagine di notte
-            const uniformDialColor = mixHex('#93c5fd', '#181826', nf);
+            const innerNf = isScreenTheme ? 0 : nf;
+            const innerDayFactor = 1 - innerNf;
 
             const stripeEven = isScreenTheme
-                ? uniformDialColor
-                : mixHex('#4ea846', '#143319', nf);
+                ? '#08062E'
+                : mixHex('#4ea846', '#143319', innerNf);
             const stripeOdd = isScreenTheme
-                ? uniformDialColor
-                : mixHex('#5bb852', '#1b4222', nf);
+                ? '#08062E'
+                : mixHex('#5bb852', '#1b4222', innerNf);
             const ringOverlay = isScreenTheme
-                ? mixRgba([226, 232, 240, 0.34], [9, 13, 24, 0.68], nf)
-                : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
+                ? 'rgba(8, 6, 46, 0.52)'
+                : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf);
             const axisStroke = isScreenTheme
-                ? mixRgba([30, 41, 59, 0.45], [148, 163, 184, 0.28], nf)
-                : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
+                ? 'rgba(148, 163, 184, 0.36)'
+                : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], innerNf);
             const tickStroke = isScreenTheme
-                ? mixHex('#0f172a', '#e2e8f0', nf)
-                : mixHex('#0f2912', '#86efac', nf);
+                ? 'rgba(203, 213, 225, 0.72)'
+                : mixHex('#0f2912', '#86efac', innerNf);
             const dayOuterFillColor = isScreenTheme
-                ? mixRgba([250, 204, 21, 0.24], [250, 204, 21, 0.12], nf)
-                : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
-            const degreeText = isScreenTheme
-                ? mixHex('#0f172a', '#f8fafc', nf)
-                : '#ffffff';
-            const degreeStroke = isScreenTheme
-                ? mixHex('#e2e8f0', '#020617', nf)
-                : '#0f172a';
-            const cardinalText = isScreenTheme
-                ? mixHex('#0f172a', '#f8fafc', nf)
-                : '#ffffff';
-            const cardinalStroke = isScreenTheme
-                ? mixHex('#e2e8f0', '#020617', nf)
-                : '#0f172a';
+                ? 'rgba(51, 47, 74, 0.78)'
+                : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf);
+            const degreeText = isScreenTheme ? '#cbd5e1' : '#ffffff';
+            const degreeStroke = isScreenTheme ? '#08062E' : '#0f172a';
+            const cardinalText = isScreenTheme ? '#e2e8f0' : '#ffffff';
+            const cardinalStroke = isScreenTheme ? '#08062E' : '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1911,14 +1925,8 @@
             ctx.clip();
 
             if (isScreenTheme) {
-                ctx.fillStyle = uniformDialColor;
+                ctx.fillStyle = stripeEven;
                 ctx.fillRect(cx - outerR, cy - outerR, outerR * 2, outerR * 2);
-
-                ctx.beginPath();
-                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-                ctx.arc(cx, cy, innerR, 0, Math.PI * 2, true);
-                ctx.fillStyle = ringOverlay;
-                ctx.fill();
             } else {
                 const stripeCount = 10;
                 const stripeW = (outerR * 2) / stripeCount;
@@ -1999,8 +2007,8 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? mixRgba([250, 204, 21, 0.30], [234, 179, 8, 0.14], nf)
-                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
+                    ? 'rgba(250, 204, 21, 0.22)'
+                    : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf);
                 ctx.fill();
             }
 
@@ -2029,7 +2037,7 @@
             }
 
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.5 : 1.6;
+            ctx.lineWidth = isScreenTheme ? 1.3 : 1.6;
             ctx.beginPath();
             ctx.moveTo(cx, cy - innerR);
             ctx.lineTo(cx, cy + innerR);
@@ -2038,7 +2046,7 @@
             ctx.stroke();
 
             const degreeFontPx = isScreenTheme
-                ? Math.max(20, Math.round(outerR * 0.055))
+                ? Math.max(19, Math.round(outerR * 0.052))
                 : Math.max(24, Math.round(outerR * 0.072));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -2049,12 +2057,12 @@
                 if (isScreenTheme) {
                     const isMajor10 = deg % 10 === 0;
                     const isMajor5 = deg % 5 === 0;
-                    const tickLen = isMajor10 ? 11 : (isMajor5 ? 7 : 4);
+                    const tickLen = isMajor10 ? 10 : (isMajor5 ? 7 : 4);
                     ctx.beginPath();
                     ctx.moveTo(cx + Math.cos(rad) * (outerR - tickLen), cy + Math.sin(rad) * (outerR - tickLen));
                     ctx.lineTo(cx + Math.cos(rad) * outerR, cy + Math.sin(rad) * outerR);
                     ctx.strokeStyle = tickStroke;
-                    ctx.lineWidth = isMajor10 ? 2.0 : 1.2;
+                    ctx.lineWidth = isMajor10 ? 1.8 : 1.1;
                     ctx.stroke();
 
                     if (isMajor10) {
@@ -2062,10 +2070,7 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `700 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                        ctx.strokeStyle = degreeStroke;
-                        ctx.lineWidth = 3.5;
-                        ctx.strokeText(String(deg), 0, 0);
+                        ctx.font = `400 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
@@ -2102,13 +2107,13 @@
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.7 : 1.6;
+            ctx.lineWidth = isScreenTheme ? 1.5 : 1.6;
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = isScreenTheme ? mixHex('#1e293b', '#94a3b8', nf) : axisStroke;
-            ctx.lineWidth = isScreenTheme ? 1.8 : 1.8;
+            ctx.strokeStyle = isScreenTheme ? 'rgba(203, 213, 225, 0.55)' : axisStroke;
+            ctx.lineWidth = isScreenTheme ? 1.6 : 1.8;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -2124,18 +2129,18 @@
             };
             drawArcPts(
                 juneArc.pts,
-                isScreenTheme ? mixHex('#ca8a04', '#eab308', nf) : mixHex('#eab308', '#a16207', nf),
-                isScreenTheme ? 2.3 : 2.2
+                isScreenTheme ? '#eab308' : mixHex('#eab308', '#a16207', innerNf),
+                isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 decArc.pts,
-                isScreenTheme ? mixHex('#c2410c', '#ea580c', nf) : mixHex('#f59e0b', '#9a3412', nf),
-                isScreenTheme ? 2.3 : 2.2
+                isScreenTheme ? '#d99b26' : mixHex('#f59e0b', '#9a3412', innerNf),
+                isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? mixHex('#ea580c', '#f97316', nf) : mixHex('#f97316', '#ea580c', nf),
-                isScreenTheme ? 3.2 : 3.2
+                isScreenTheme ? '#94a3b8' : mixHex('#f97316', '#ea580c', innerNf),
+                isScreenTheme ? 2.2 : 3.2
             );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -2143,8 +2148,8 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? mixHex('#ea580c', '#fb923c', nf) : mixHex('#fb923c', '#f59e0b', nf);
-                ctx.lineWidth = isScreenTheme ? 2.2 : 2.5;
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : mixHex('#fb923c', '#f59e0b', innerNf);
+                ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
@@ -2180,8 +2185,8 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, isScreenTheme ? 8.5 : 9.5, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme ? mixHex('#f59e0b', '#fef08a', nf) : '#fde047';
+                ctx.arc(px, py, isScreenTheme ? 7.5 : 9.5, 0, Math.PI * 2);
+                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : '#fde047';
                 ctx.fill();
 
                 activeHourItems.push({
@@ -2203,15 +2208,12 @@
             autoHourLabels.forEach((lbl) => {
                 ctx.save();
                 ctx.font = isScreenTheme
-                    ? `800 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                    ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                     : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
-                    ctx.fillStyle = mixHex('#b45309', '#fef08a', nf);
-                    ctx.strokeStyle = mixHex('#ffffff', '#0f172a', nf);
-                    ctx.lineWidth = 5;
-                    ctx.strokeText(lbl.labelTxt, lbl.x, lbl.y);
+                    ctx.fillStyle = '#e2e8f0';
                     ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
                 } else {
                     ctx.fillStyle = '#fef08a';
@@ -2224,18 +2226,20 @@
             });
 
             ctx.font = isScreenTheme
-                ? `800 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                ? `400 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                 : `900 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             cardinalsCanvas.forEach((c) => {
-                ctx.strokeStyle = cardinalStroke;
-                ctx.lineWidth = isScreenTheme ? 5.5 : 6.5;
-                ctx.strokeText(c.txt, c.x, c.y);
+                if (!isScreenTheme) {
+                    ctx.strokeStyle = cardinalStroke;
+                    ctx.lineWidth = 6.5;
+                    ctx.strokeText(c.txt, c.x, c.y);
+                }
                 if (isScreenTheme && c.txt === 'N') {
-                    ctx.fillStyle = mixHex('#dc2626', '#f87171', nf);
+                    ctx.fillStyle = '#f87171';
                 } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = mixHex('#0284c7', '#38bdf8', nf);
+                    ctx.fillStyle = '#38bdf8';
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -2247,8 +2251,8 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? mixHex('#ea580c', '#fb923c', nf) : 'rgba(251, 146, 60, 0.85)';
-                ctx.lineWidth = 2.0;
+                ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.72)' : 'rgba(251, 146, 60, 0.85)';
+                ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
                 ctx.beginPath();
@@ -2269,20 +2273,20 @@
                         const by = cy + Math.sin(rad) * (innerR * 0.56);
                         ctx.save();
                         ctx.font = isScreenTheme
-                            ? `700 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                            ? `500 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                             : `800 ${badgeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         const metrics = ctx.measureText(text);
                         const padX = 11;
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
-                        ctx.fillStyle = isScreenTheme ? 'rgba(24, 24, 38, 0.94)' : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? mixHex('#ea580c', '#fb923c', nf) : 'rgba(251, 146, 60, 0.98)';
-                        ctx.lineWidth = 1.8;
+                        ctx.fillStyle = isScreenTheme ? 'rgba(8, 6, 46, 0.94)' : 'rgba(124, 45, 18, 0.94)';
+                        ctx.strokeStyle = isScreenTheme ? 'rgba(148, 163, 184, 0.78)' : 'rgba(251, 146, 60, 0.98)';
+                        ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
                         ctx.fill();
                         ctx.stroke();
-                        ctx.fillStyle = '#fff7ed';
+                        ctx.fillStyle = isScreenTheme ? '#e2e8f0' : '#fff7ed';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText(text, bx, by + 0.5);
@@ -2293,7 +2297,6 @@
                 }
             }
 
-            // Ombra colorata del pilastro sulla bussola
             if (sunNow && sunNow.elevationDeg > 0.5) {
                 const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
                 const shadowRad = azToRad(shadowAzDeg);
@@ -2310,26 +2313,17 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = polePalette.shadowGlow;
-                ctx.lineWidth = 12;
+                ctx.strokeStyle = isScreenTheme
+                    ? 'rgba(203, 213, 225, 0.65)'
+                    : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf);
+                ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = polePalette.shadow;
-                ctx.lineWidth = 6;
-                ctx.lineCap = 'round';
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(tipX, tipY, 4.6, 0, Math.PI * 2);
-                ctx.fillStyle = polePalette.fill;
+                ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
+                ctx.fillStyle = isScreenTheme ? '#cbd5e1' : mixHex('#0f172a', '#e2e8f0', innerNf);
                 ctx.fill();
-                ctx.lineWidth = 1.6;
-                ctx.strokeStyle = polePalette.border;
-                ctx.stroke();
                 ctx.restore();
             }
 
@@ -2369,7 +2363,22 @@
                 drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
             }
 
-            // Pilastro centrale colorato
+            const polePalette = getPolePalette();
+            const [pfr, pfg, pfb] = boostDaylightShadeRgb(
+                parseInt(polePalette.fill.slice(1, 3), 16),
+                parseInt(polePalette.fill.slice(3, 5), 16),
+                parseInt(polePalette.fill.slice(5, 7), 16),
+                dayFactor
+            );
+            const [psr, psg, psb] = boostDaylightShadeRgb(
+                parseInt(polePalette.shaft.slice(1, 3), 16),
+                parseInt(polePalette.shaft.slice(3, 5), 16),
+                parseInt(polePalette.shaft.slice(5, 7), 16),
+                dayFactor
+            );
+            const boostedPoleFill = `rgb(${pfr}, ${pfg}, ${pfb})`;
+            const boostedPoleShaft = `rgb(${psr}, ${psg}, ${psb})`;
+
             const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
             ctx.save();
             ctx.beginPath();
@@ -2377,7 +2386,7 @@
             ctx.lineTo(cx, cy - obeliskHeightPx);
             ctx.lineTo(cx + 4.2, cy);
             ctx.closePath();
-            ctx.fillStyle = polePalette.shaft;
+            ctx.fillStyle = boostedPoleShaft;
             ctx.fill();
             ctx.lineWidth = 1.4;
             ctx.strokeStyle = '#0f172a';
@@ -2385,7 +2394,7 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = polePalette.fill;
+            ctx.fillStyle = boostedPoleFill;
             ctx.fill();
             ctx.lineWidth = 1.8;
             ctx.strokeStyle = polePalette.border;
@@ -2501,7 +2510,7 @@
                 colorSel.disabled = !sunActive;
             }
             if (defColorLabel) {
-                defColorLabel.textContent = `Default pilastro e ombra (${themeName})`;
+                defColorLabel.textContent = `Colore default pilastro (${themeName})`;
             }
             if (defColorSel) {
                 defColorSel.value = currentThemeDefaultColor;
@@ -2515,8 +2524,8 @@
             }
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Gestisci qui altezza e colore del pilastro e della sua ombra.'
-                    : 'Attiva il tasto <strong>Sole</strong> per gestire pilastro e ombra.';
+                    ? 'Regola tema, altezza, colore e default del pilastro centrale per vedere l\'ombra.'
+                    : 'Attiva il tasto <strong>Sole</strong> per selezionare tema, pilastro, colore default e ombra.';
             }
         }
 
@@ -2543,9 +2552,6 @@
             safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
             syncPoleControlsState();
             renderPoleAndShadowStick();
-            if (isCompassActiveNow()) {
-                drawCompassViewLayer();
-            }
         }
 
         function formatLocalDateTimeInput(d) {
@@ -3244,6 +3250,9 @@
 
             const activeDate = getActiveDate();
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const nf = getNightFactor(sun ? sun.elevationDeg : -90);
+            const dayFactor = 1 - nf;
+
             const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
             const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
             if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
@@ -3265,9 +3274,17 @@
             }
 
             const polePalette = getPolePalette();
+            const [pfr, pfg, pfb] = boostDaylightShadeRgb(
+                parseInt(polePalette.fill.slice(1, 3), 16),
+                parseInt(polePalette.fill.slice(3, 5), 16),
+                parseInt(polePalette.fill.slice(5, 7), 16),
+                dayFactor
+            );
+            const boostedPoleFill = `rgb(${pfr}, ${pfg}, ${pfb})`;
+
             const poleIcon = L.divIcon({
                 className: 'center-pole-icon',
-                html: `<div class="center-pole-pin"><div class="center-pole-core" style="background:${polePalette.fill};border-color:${polePalette.border};"></div></div>`,
+                html: `<div class="center-pole-pin"><div class="center-pole-core" style="background:${boostedPoleFill};border-color:${polePalette.border};"></div></div>`,
                 iconSize: [14, 14],
                 iconAnchor: [0, 0]
             });
@@ -3316,11 +3333,13 @@
                 tipLatLng = [ll.lat, ll.lng];
             }
 
+            const [sr, sg, sb] = boostDaylightShadeRgb(30, 41, 59, dayFactor);
+            const boostedShadowColor = `rgb(${sr}, ${sg}, ${sb})`;
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: polePalette.shadow,
-                weight: 4.5,
-                opacity: 0.95,
+                color: boostedShadowColor,
+                weight: 4,
+                opacity: Math.min(1, 0.92 + 0.08 * dayFactor),
                 lineCap: 'round',
                 interactive: false
             };
@@ -3334,19 +3353,16 @@
 
             if (!shadowTipMarker) {
                 shadowTipMarker = L.circleMarker(tipLatLng, {
-                    radius: 4,
-                    color: polePalette.border,
+                    radius: 3.5,
+                    color: '#0f172a',
                     weight: 1.5,
-                    fillColor: polePalette.fill,
-                    fillOpacity: 0.98,
+                    fillColor: boostedShadowColor,
+                    fillOpacity: 0.95,
                     interactive: false
                 }).addTo(map);
             } else {
                 shadowTipMarker.setLatLng(tipLatLng);
-                shadowTipMarker.setStyle({
-                    color: polePalette.border,
-                    fillColor: polePalette.fill
-                });
+                shadowTipMarker.setStyle({ fillColor: boostedShadowColor });
             }
         }
 
@@ -3607,6 +3623,7 @@
             const center = [currentLat, currentLon];
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const dayBoost = 1 - getNightFactor(sun ? sun.elevationDeg : -90);
 
             const horizonCirclePts = [];
             for (let deg = 0; deg <= 360; deg += 4) {
@@ -3617,7 +3634,7 @@
                 weight: 2,
                 opacity: 0.9,
                 fillColor: 'rgba(254, 240, 138, 0.03)',
-                fillOpacity: 0.04,
+                fillOpacity: Math.min(0.25, 0.04 + 0.03 * dayBoost),
                 interactive: false
             }).addTo(sunGroup);
 
@@ -3686,7 +3703,7 @@
                     weight: 1.2,
                     opacity: 0.7,
                     fillColor: '#facc15',
-                    fillOpacity: 0.24,
+                    fillOpacity: Math.min(0.45, 0.24 + 0.06 * dayBoost),
                     interactive: false
                 }).addTo(sunGroup);
             }
@@ -3701,7 +3718,7 @@
                     weight: 1.2,
                     opacity: 0.72,
                     fillColor: '#2dd4bf',
-                    fillOpacity: 0.24,
+                    fillOpacity: Math.min(0.45, 0.24 + 0.06 * dayBoost),
                     interactive: false
                 }).addTo(sunGroup);
             } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
@@ -3711,7 +3728,7 @@
                     weight: 1.2,
                     opacity: 0.72,
                     fillColor: '#2dd4bf',
-                    fillOpacity: 0.26,
+                    fillOpacity: Math.min(0.48, 0.26 + 0.06 * dayBoost),
                     interactive: false
                 }).addTo(sunGroup);
             }
