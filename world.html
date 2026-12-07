@@ -1821,7 +1821,7 @@
                 : (isDynamicTheme
                     ? mixRgba([92, 84, 148, 0.84], [42, 38, 62, 0.72], nf)
                     : (isAquaTheme
-                        ? mixRgba([148, 163, 184, 0.84], [100, 116, 139, 0.72], nf)
+                        ? mixRgba([56, 189, 248, 0.84], [14, 116, 144, 0.72], nf)
                         : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf)));
             const degreeText = isScreenTheme
                 ? '#cbd5e1'
@@ -2133,7 +2133,7 @@
                     ? '#cbd5e1'
                     : (isDynamicTheme
                         ? mixHex('#f8fafc', '#94a3b8', nf)
-                        : (isAquaTheme ? mixHex('#38bdf8', '#0284c7', nf) : '#fde047'));
+                        : (isAquaTheme ? mixHex('#fde047', '#eab308', nf) : '#fde047'));
                 ctx.fill();
 
                 activeHourItems.push({
@@ -2162,7 +2162,7 @@
                 if (isElegantStyle) {
                     ctx.fillStyle = isDynamicTheme
                         ? mixHex('#ffffff', '#cbd5e1', nf)
-                        : (isAquaTheme ? mixHex('#38bdf8', '#0284c7', nf) : '#e2e8f0');
+                        : (isAquaTheme ? mixHex('#fef08a', '#facc15', nf) : '#e2e8f0');
                     ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
                 } else {
                     ctx.fillStyle = '#fef08a';
@@ -2257,7 +2257,7 @@
                             ? '#e2e8f0'
                             : (isDynamicTheme
                                 ? mixHex('#ffffff', '#cbd5e1', nf)
-                                : (isAquaTheme ? mixHex('#38bdf8', '#7dd3fc', nf) : '#fff7ed'));
+                                : (isAquaTheme ? mixHex('#fef08a', '#facc15', nf) : '#fff7ed'));
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText(text, bx, by + 0.5);
