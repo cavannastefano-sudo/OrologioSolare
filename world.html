@@ -1455,10 +1455,8 @@
             return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
         }
 
-        // Regolazione stile "Ombre + Saturazione" durante il giorno (dayLight = 1 - nf):
-        // - shadowLift apre le ombre sui canali scuri senza schiacciare le alte luci
-        // - satBoost aumenta la saturazione HSL mantenendo la tonalità (H) originale
-        function adjustShadowsAndSaturationRgb(r0, g0, b0, dayLight, shadowLift = 0.28, satBoost = 0.45) {
+        // Meno ombre (shadowLift basso così il fondo scuro resta profondo) + più saturazione (satBoost alto)
+        function adjustShadowsAndSaturationRgb(r0, g0, b0, dayLight, shadowLift = 0.09, satBoost = 0.95) {
             const dl = clamp01(dayLight);
             if (dl <= 0.01) return [r0, g0, b0];
 
@@ -1468,9 +1466,9 @@
 
             const liftAmt = shadowLift * dl;
             if (liftAmt > 0) {
-                r = r + (1 - r) * (1 - r) * liftAmt * 0.55;
-                g = g + (1 - g) * (1 - g) * liftAmt * 0.55;
-                b = b + (1 - b) * (1 - b) * liftAmt * 0.55;
+                r = r + (1 - r) * (1 - r) * liftAmt * 0.45;
+                g = g + (1 - g) * (1 - g) * liftAmt * 0.45;
+                b = b + (1 - b) * (1 - b) * liftAmt * 0.45;
             }
 
             const max = Math.max(r, g, b);
@@ -1489,7 +1487,7 @@
             }
 
             s = clamp01(s * (1 + satBoost * dl));
-            l = Math.max(0.03, Math.min(0.92, l));
+            l = Math.max(0.02, Math.min(0.92, l));
 
             const c = (1 - Math.abs(2 * l - 1)) * s;
             const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
@@ -1510,16 +1508,16 @@
             ];
         }
 
-        function gradeDayHex(hexColor, dayLight, shadowLift = 0.28, satBoost = 0.45) {
+        function gradeDayHex(hexColor, dayLight, shadowLift = 0.09, satBoost = 0.95) {
             const c = parseInt(hexColor.replace('#', ''), 16);
             const [r, g, b] = adjustShadowsAndSaturationRgb((c >> 16) & 255, (c >> 8) & 255, c & 255, dayLight, shadowLift, satBoost);
             return `rgb(${r}, ${g}, ${b})`;
         }
 
-        function gradeDayRgba(rgbaBase, dayLight, shadowLift = 0.28, satBoost = 0.45) {
+        function gradeDayRgba(rgbaBase, dayLight, shadowLift = 0.09, satBoost = 0.95) {
             const dl = clamp01(dayLight);
             const [r, g, b] = adjustShadowsAndSaturationRgb(rgbaBase[0], rgbaBase[1], rgbaBase[2], dl, shadowLift, satBoost);
-            const a = Math.min(1, rgbaBase[3] * (1 + 0.18 * dl));
+            const a = Math.min(1, rgbaBase[3] * (1 + 0.22 * dl));
             return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
         }
 
@@ -1791,27 +1789,27 @@
             ctx.fillRect(0, 0, w, h);
 
             const stripeEven = isScreenTheme
-                ? gradeDayHex('#08062E', dayLight, 0.34, 0.55)
+                ? gradeDayHex('#08062E', dayLight, 0.08, 1.0)
                 : mixHex('#4ea846', '#143319', nf);
             const stripeOdd = isScreenTheme
-                ? gradeDayHex('#08062E', dayLight, 0.34, 0.55)
+                ? gradeDayHex('#08062E', dayLight, 0.08, 1.0)
                 : mixHex('#5bb852', '#1b4222', nf);
             const ringOverlay = isScreenTheme
-                ? gradeDayRgba([8, 6, 46, 0.52], dayLight, 0.30, 0.50)
+                ? gradeDayRgba([8, 6, 46, 0.45], dayLight, 0.08, 0.90)
                 : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf);
             const axisStroke = isScreenTheme
-                ? gradeDayRgba([148, 163, 184, 0.36], dayLight, 0.25, 0.45)
+                ? gradeDayRgba([148, 163, 184, 0.34], dayLight, 0.08, 0.85)
                 : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf);
             const tickStroke = isScreenTheme
-                ? gradeDayRgba([203, 213, 225, 0.72], dayLight, 0.25, 0.45)
+                ? gradeDayRgba([203, 213, 225, 0.68], dayLight, 0.08, 0.85)
                 : mixHex('#0f2912', '#86efac', nf);
             const dayOuterFillColor = isScreenTheme
-                ? gradeDayRgba([51, 47, 74, 0.78], dayLight, 0.32, 0.65)
+                ? gradeDayRgba([51, 47, 74, 0.72], dayLight, 0.12, 1.15)
                 : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], nf);
-            const degreeText = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.20, 0.45) : '#ffffff';
-            const degreeStroke = isScreenTheme ? gradeDayHex('#08062E', dayLight, 0.30, 0.50) : '#0f172a';
-            const cardinalText = isScreenTheme ? gradeDayHex('#e2e8f0', dayLight, 0.20, 0.45) : '#ffffff';
-            const cardinalStroke = isScreenTheme ? gradeDayHex('#08062E', dayLight, 0.30, 0.50) : '#0f172a';
+            const degreeText = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.08, 0.85) : '#ffffff';
+            const degreeStroke = isScreenTheme ? gradeDayHex('#08062E', dayLight, 0.08, 0.90) : '#0f172a';
+            const cardinalText = isScreenTheme ? gradeDayHex('#e2e8f0', dayLight, 0.08, 0.85) : '#ffffff';
+            const cardinalStroke = isScreenTheme ? gradeDayHex('#08062E', dayLight, 0.08, 0.90) : '#0f172a';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1907,7 +1905,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? gradeDayRgba([250, 204, 21, 0.22], dayLight, 0.25, 0.70)
+                    ? gradeDayRgba([250, 204, 21, 0.24], dayLight, 0.08, 1.25)
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
@@ -2012,7 +2010,7 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-            ctx.strokeStyle = isScreenTheme ? gradeDayRgba([203, 213, 225, 0.55], dayLight, 0.25, 0.45) : axisStroke;
+            ctx.strokeStyle = isScreenTheme ? gradeDayRgba([203, 213, 225, 0.50], dayLight, 0.08, 0.85) : axisStroke;
             ctx.lineWidth = isScreenTheme ? 1.6 : 1.8;
             ctx.stroke();
 
@@ -2029,17 +2027,17 @@
             };
             drawArcPts(
                 juneArc.pts,
-                isScreenTheme ? gradeDayHex('#eab308', dayLight, 0.25, 0.70) : mixHex('#eab308', '#a16207', nf),
+                isScreenTheme ? gradeDayHex('#eab308', dayLight, 0.08, 1.25) : mixHex('#eab308', '#a16207', nf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 decArc.pts,
-                isScreenTheme ? gradeDayHex('#d99b26', dayLight, 0.25, 0.70) : mixHex('#f59e0b', '#9a3412', nf),
+                isScreenTheme ? gradeDayHex('#d99b26', dayLight, 0.08, 1.25) : mixHex('#f59e0b', '#9a3412', nf),
                 isScreenTheme ? 1.8 : 2.2
             );
             drawArcPts(
                 todayArc.pts,
-                isScreenTheme ? gradeDayHex('#94a3b8', dayLight, 0.25, 0.65) : mixHex('#f97316', '#ea580c', nf),
+                isScreenTheme ? gradeDayHex('#94a3b8', dayLight, 0.08, 1.15) : mixHex('#f97316', '#ea580c', nf),
                 isScreenTheme ? 2.2 : 3.2
             );
 
@@ -2048,7 +2046,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.72], dayLight, 0.25, 0.60) : mixHex('#fb923c', '#f59e0b', nf);
+                ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.68], dayLight, 0.08, 1.05) : mixHex('#fb923c', '#f59e0b', nf);
                 ctx.lineWidth = isScreenTheme ? 1.8 : 2.5;
 
                 ctx.beginPath();
@@ -2086,7 +2084,7 @@
 
                 ctx.beginPath();
                 ctx.arc(px, py, isScreenTheme ? 7.5 : 9.5, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.20, 0.60) : '#fde047';
+                ctx.fillStyle = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.08, 1.05) : '#fde047';
                 ctx.fill();
 
                 activeHourItems.push({
@@ -2113,7 +2111,7 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 if (isScreenTheme) {
-                    ctx.fillStyle = gradeDayHex('#e2e8f0', dayLight, 0.20, 0.55);
+                    ctx.fillStyle = gradeDayHex('#e2e8f0', dayLight, 0.08, 1.0);
                     ctx.fillText(lbl.labelTxt, lbl.x, lbl.y);
                 } else {
                     ctx.fillStyle = '#fef08a';
@@ -2137,9 +2135,9 @@
                     ctx.strokeText(c.txt, c.x, c.y);
                 }
                 if (isScreenTheme && c.txt === 'N') {
-                    ctx.fillStyle = gradeDayHex('#f87171', dayLight, 0.25, 0.75);
+                    ctx.fillStyle = gradeDayHex('#f87171', dayLight, 0.08, 1.35);
                 } else if (isScreenTheme && c.txt === 'S') {
-                    ctx.fillStyle = gradeDayHex('#38bdf8', dayLight, 0.25, 0.75);
+                    ctx.fillStyle = gradeDayHex('#38bdf8', dayLight, 0.08, 1.35);
                 } else {
                     ctx.fillStyle = cardinalText;
                 }
@@ -2151,7 +2149,7 @@
             if (riseSet) {
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
-                ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.72], dayLight, 0.25, 0.60) : 'rgba(251, 146, 60, 0.85)';
+                ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.68], dayLight, 0.08, 1.05) : 'rgba(251, 146, 60, 0.85)';
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
 
@@ -2179,14 +2177,14 @@
                         const padX = 11;
                         const boxW = metrics.width + padX * 2;
                         const boxH = badgeFontPx + 14;
-                        ctx.fillStyle = isScreenTheme ? gradeDayRgba([8, 6, 46, 0.94], dayLight, 0.30, 0.50) : 'rgba(124, 45, 18, 0.94)';
-                        ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.78], dayLight, 0.25, 0.50) : 'rgba(251, 146, 60, 0.98)';
+                        ctx.fillStyle = isScreenTheme ? gradeDayRgba([8, 6, 46, 0.94], dayLight, 0.08, 0.90) : 'rgba(124, 45, 18, 0.94)';
+                        ctx.strokeStyle = isScreenTheme ? gradeDayRgba([148, 163, 184, 0.72], dayLight, 0.08, 0.90) : 'rgba(251, 146, 60, 0.98)';
                         ctx.lineWidth = 1.6;
                         ctx.beginPath();
                         drawRoundedRectPath(ctx, bx - boxW / 2, by - boxH / 2, boxW, boxH, 7);
                         ctx.fill();
                         ctx.stroke();
-                        ctx.fillStyle = isScreenTheme ? gradeDayHex('#e2e8f0', dayLight, 0.20, 0.45) : '#fff7ed';
+                        ctx.fillStyle = isScreenTheme ? gradeDayHex('#e2e8f0', dayLight, 0.08, 0.85) : '#fff7ed';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
                         ctx.fillText(text, bx, by + 0.5);
@@ -2214,7 +2212,7 @@
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
                 ctx.strokeStyle = isScreenTheme
-                    ? gradeDayRgba([203, 213, 225, 0.65], dayLight, 0.28, 0.55)
+                    ? gradeDayRgba([203, 213, 225, 0.62], dayLight, 0.08, 1.0)
                     : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf);
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
@@ -2222,7 +2220,7 @@
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.25, 0.55) : mixHex('#0f172a', '#e2e8f0', nf);
+                ctx.fillStyle = isScreenTheme ? gradeDayHex('#cbd5e1', dayLight, 0.08, 1.0) : mixHex('#0f172a', '#e2e8f0', nf);
                 ctx.fill();
                 ctx.restore();
             }
@@ -2270,7 +2268,7 @@
             ctx.lineTo(cx, cy - obeliskHeightPx);
             ctx.lineTo(cx + 4.2, cy);
             ctx.closePath();
-            ctx.fillStyle = gradeDayHex('#fca5a5', dayLight, 0.25, 0.70);
+            ctx.fillStyle = gradeDayHex('#fca5a5', dayLight, 0.08, 1.25);
             ctx.fill();
             ctx.lineWidth = 1.4;
             ctx.strokeStyle = '#0f172a';
@@ -2278,7 +2276,7 @@
 
             ctx.beginPath();
             ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = gradeDayHex('#ff1e38', dayLight, 0.25, 0.75);
+            ctx.fillStyle = gradeDayHex('#ff1e38', dayLight, 0.08, 1.35);
             ctx.fill();
             ctx.lineWidth = 1.8;
             ctx.strokeStyle = '#ffffff';
