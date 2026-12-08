@@ -769,9 +769,9 @@
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: #ff1e38;
-            border: 2px solid #ffffff;
-            box-shadow: 0 0 6px rgba(15, 23, 42, 0.75);
+            background: #090d16;
+            border: 2px solid #02040a;
+            box-shadow: 0 0 6px rgba(2, 4, 10, 0.9);
         }
 
         .celestial-map-icon {
@@ -1027,55 +1027,10 @@
             ? savedCompassTheme
             : 'classic';
 
-        const POLE_COLOR_PALETTE = {
-            red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
-            gold:   { fill: '#fbbf24', shaft: '#fef08a', border: '#0f172a' },
-            white:  { fill: '#f8fafc', shaft: '#e2e8f0', border: '#0f172a' },
-            cyan:   { fill: '#38bdf8', shaft: '#bae6fd', border: '#0f172a' },
-            green:  { fill: '#22c55e', shaft: '#bbf7d0', border: '#0f172a' },
-            violet: { fill: '#a855f7', shaft: '#e9d5ff', border: '#ffffff' }
-        };
-
-        const BUILTIN_THEME_DEFAULT_POLE_COLORS = {
-            classic: 'red',
-            screen: 'gold',
-            dynamic: 'gold',
-            aqua: 'cyan'
-        };
-
-        function loadThemeDefaultPoleColors() {
-            const base = { ...BUILTIN_THEME_DEFAULT_POLE_COLORS };
-            const raw = safeGetStorage('sunclock_theme_default_pole_colors');
-            if (raw) {
-                try {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed === 'object') {
-                        ['classic', 'screen', 'dynamic', 'aqua'].forEach((tKey) => {
-                            const cVal = parsed[tKey];
-                            if (cVal && POLE_COLOR_PALETTE[cVal]) {
-                                base[tKey] = cVal;
-                            }
-                        });
-                    }
-                } catch (e) {}
-            }
-            return base;
-        }
-
-        let themeDefaultPoleColors = loadThemeDefaultPoleColors();
-
-        function getThemeDefaultPoleColor(themeKey = blueCompassTheme) {
-            const c = themeDefaultPoleColors[themeKey] || BUILTIN_THEME_DEFAULT_POLE_COLORS[themeKey] || 'red';
-            return POLE_COLOR_PALETTE[c] ? c : 'red';
-        }
-
-        const savedPoleColor = safeGetStorage('sunclock_pole_color');
-        let poleColorKey = (savedPoleColor && POLE_COLOR_PALETTE[savedPoleColor])
-            ? savedPoleColor
-            : getThemeDefaultPoleColor(blueCompassTheme);
+        const DARK_POLE_PALETTE = { fill: '#0b0f19', shaft: '#090d16', border: '#02040a' };
 
         function getPolePalette() {
-            return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
+            return DARK_POLE_PALETTE;
         }
 
         const realMoonImage = new Image();
@@ -1527,8 +1482,6 @@
             }
             blueCompassTheme = (val === 'screen' || val === 'dynamic' || val === 'aqua') ? val : 'classic';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
-            poleColorKey = getThemeDefaultPoleColor(blueCompassTheme);
-            safeSetStorage('sunclock_pole_color', poleColorKey);
             syncCompassThemeSelect();
             if (typeof syncPoleControlsState === 'function') {
                 syncPoleControlsState();
@@ -1843,13 +1796,14 @@
                     : (isAquaTheme
                         ? mixHex('#ccfbf1', '#5eead4', nf)
                         : mixHex('#0f2912', '#86efac', innerNf)));
+            // Zona di giorno azzurra al 78% di trasparenza (22% opacità)
             const dayOuterFillColor = isScreenTheme
-                ? 'rgba(51, 47, 74, 0.78)'
+                ? 'rgba(56, 189, 248, 0.22)'
                 : (isDynamicTheme
-                    ? mixRgba([92, 84, 148, 0.84], [42, 38, 62, 0.72], nf)
+                    ? mixRgba([56, 189, 248, 0.22], [14, 116, 144, 0.22], nf)
                     : (isAquaTheme
-                        ? mixRgba([56, 189, 248, 0.84], [14, 116, 144, 0.72], nf)
-                        : mixRgba([45, 212, 191, 0.30], [13, 148, 136, 0.24], innerNf)));
+                        ? mixRgba([56, 189, 248, 0.22], [14, 116, 144, 0.22], nf)
+                        : mixRgba([56, 189, 248, 0.22], [13, 148, 136, 0.22], innerNf)));
             const degreeText = isScreenTheme
                 ? '#cbd5e1'
                 : (isDynamicTheme
@@ -1957,8 +1911,8 @@
                 ctx.fillStyle = isScreenTheme
                     ? 'rgba(250, 204, 21, 0.22)'
                     : ((isDynamicTheme || isAquaTheme)
-                        ? mixRgba([250, 204, 21, 0.30], [202, 138, 4, 0.16], nf)
-                        : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], innerNf));
+                        ? mixRgba([250, 204, 21, 0.22], [202, 138, 4, 0.22], nf)
+                        : mixRgba([250, 204, 21, 0.22], [202, 138, 4, 0.22], innerNf));
                 ctx.fill();
             }
 
@@ -2265,24 +2219,14 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = isScreenTheme
-                    ? 'rgba(203, 213, 225, 0.65)'
-                    : (isDynamicTheme
-                        ? mixRgba([241, 245, 249, 0.82], [148, 163, 184, 0.45], nf)
-                        : (isAquaTheme
-                            ? mixRgba([56, 189, 248, 0.82], [2, 132, 199, 0.48], nf)
-                            : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], innerNf)));
+                ctx.strokeStyle = 'rgba(9, 13, 22, 0.96)';
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme
-                    ? '#cbd5e1'
-                    : (isDynamicTheme
-                        ? mixHex('#f8fafc', '#94a3b8', nf)
-                        : (isAquaTheme ? mixHex('#38bdf8', '#0284c7', nf) : mixHex('#0f172a', '#e2e8f0', innerNf)));
+                ctx.fillStyle = '#05080f';
                 ctx.fill();
                 ctx.restore();
             }
@@ -2333,15 +2277,15 @@
             ctx.closePath();
             ctx.fillStyle = polePalette.shaft;
             ctx.fill();
-            ctx.lineWidth = 1.4;
-            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = polePalette.border;
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
             ctx.fillStyle = polePalette.fill;
             ctx.fill();
-            ctx.lineWidth = 1.8;
+            ctx.lineWidth = 2;
             ctx.strokeStyle = polePalette.border;
             ctx.stroke();
             ctx.restore();
@@ -3240,9 +3184,9 @@
 
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: '#1e293b',
+                color: '#090d16',
                 weight: 4,
-                opacity: 0.92,
+                opacity: 0.96,
                 lineCap: 'round',
                 interactive: false
             };
@@ -3257,10 +3201,10 @@
             if (!shadowTipMarker) {
                 shadowTipMarker = L.circleMarker(tipLatLng, {
                     radius: 3.5,
-                    color: '#0f172a',
+                    color: '#02040a',
                     weight: 1.5,
-                    fillColor: '#1e293b',
-                    fillOpacity: 0.95,
+                    fillColor: '#090d16',
+                    fillOpacity: 0.98,
                     interactive: false
                 }).addTo(map);
             } else {
@@ -3609,7 +3553,7 @@
                     weight: 1.2,
                     opacity: 0.7,
                     fillColor: '#facc15',
-                    fillOpacity: 0.24,
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
             }
@@ -3620,21 +3564,21 @@
 
             if (todayArc.isMidnightSun) {
                 L.polygon(horizonCirclePts, {
-                    color: '#14b8a6',
+                    color: '#38bdf8',
                     weight: 1.2,
                     opacity: 0.72,
-                    fillColor: '#2dd4bf',
-                    fillOpacity: 0.24,
+                    fillColor: '#38bdf8',
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
             } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
                 L.polygon([center, ...outerSectorPts], {
-                    color: '#14b8a6',
+                    color: '#38bdf8',
                     weight: 1.2,
                     opacity: 0.72,
-                    fillColor: '#2dd4bf',
-                    fillOpacity: 0.26,
+                    fillColor: '#38bdf8',
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
             }
