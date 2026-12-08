@@ -714,12 +714,12 @@
         }
 
         .sun-cardinal-label {
-            color: #ffffff;
+            color: #f87171;
             background: rgba(15, 23, 42, 0.92);
             border: 1px solid rgba(255, 255, 255, 0.45);
             border-radius: 4px;
             font-size: 0.7rem;
-            font-weight: 800;
+            font-weight: 400;
             text-align: center;
             line-height: 16px;
             pointer-events: none;
@@ -1855,11 +1855,9 @@
                 : (isDynamicTheme
                     ? mixHex('#ffffff', '#cbd5e1', nf)
                     : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff'));
-            const cardinalText = isScreenTheme
-                ? mixHex('#ffffff', '#e2e8f0', nf)
-                : (isDynamicTheme
-                    ? mixHex('#ffffff', '#e2e8f0', nf)
-                    : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff'));
+            const cardinalText = isElegantStyle
+                ? mixHex('#f87171', '#ef4444', nf)
+                : '#f87171';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -2134,7 +2132,9 @@
                 ctx.stroke();
             }
 
-            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
+            const cardinalFontPx = isElegantStyle
+                ? Math.max(30, Math.round(innerR * 0.125))
+                : Math.max(36, Math.round(innerR * 0.155));
             const cardinalsCanvas = [
                 { txt: 'N', x: cx, y: cy - innerR * 0.74 },
                 { txt: 'S', x: cx, y: cy + innerR * 0.74 },
