@@ -1768,21 +1768,21 @@
                 : (isDynamicTheme
                     ? mixHex('#110d47', '#06041c', nf)
                     : (isAquaTheme
-                        ? mixHex('#047857', '#022c22', nf)
+                        ? mixHex('#065f46', '#022c22', nf)
                         : mixHex('#4ea846', '#143319', innerNf)));
             const stripeOdd = isScreenTheme
                 ? '#08062E'
                 : (isDynamicTheme
                     ? mixHex('#141052', '#08062e', nf)
                     : (isAquaTheme
-                        ? mixHex('#065f46', '#047857', nf)
+                        ? mixHex('#047857', '#064e3b', nf)
                         : mixHex('#5bb852', '#1b4222', innerNf)));
             const ringOverlay = isScreenTheme
                 ? 'rgba(8, 6, 46, 0.52)'
                 : (isDynamicTheme
                     ? mixRgba([28, 22, 86, 0.36], [8, 6, 46, 0.62], nf)
                     : (isAquaTheme
-                        ? mixRgba([4, 120, 87, 0.25], [2, 44, 34, 0.42], nf)
+                        ? mixRgba([6, 95, 70, 0.28], [2, 44, 34, 0.45], nf)
                         : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], innerNf)));
             const axisStroke = isScreenTheme
                 ? 'rgba(148, 163, 184, 0.36)'
@@ -1799,7 +1799,7 @@
                         ? mixHex('#d1fae5', '#6ee7b7', nf)
                         : mixHex('#0f2912', '#86efac', innerNf)));
             const dayOuterFillColor = isScreenTheme
-                ? 'rgba(148, 163, 184, 0.78)'
+                ? 'rgba(78, 86, 102, 0.34)'
                 : (isDynamicTheme
                     ? mixRgba([56, 189, 248, 0.35], [14, 116, 144, 0.35], nf)
                     : (isAquaTheme
@@ -3565,21 +3565,21 @@
 
             if (todayArc.isMidnightSun) {
                 L.polygon(horizonCirclePts, {
-                    color: '#38bdf8',
+                    color: '#cbd5e1',
                     weight: 1.2,
-                    opacity: 0.72,
-                    fillColor: '#38bdf8',
-                    fillOpacity: 0.35,
+                    opacity: 0.65,
+                    fillColor: '#ffffff',
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
             } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
                 L.polygon([center, ...outerSectorPts], {
-                    color: '#38bdf8',
+                    color: '#cbd5e1',
                     weight: 1.2,
-                    opacity: 0.72,
-                    fillColor: '#38bdf8',
-                    fillOpacity: 0.35,
+                    opacity: 0.65,
+                    fillColor: '#ffffff',
+                    fillOpacity: 0.22,
                     interactive: false
                 }).addTo(sunGroup);
             }
