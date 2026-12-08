@@ -1844,9 +1844,9 @@
                         ? mixHex('#d1fae5', '#6ee7b7', nf)
                         : mixHex('#0f2912', '#86efac', nf)));
             const dayOuterFillColor = isScreenTheme
-                ? mixRgba([110, 102, 158, 0.52], [51, 47, 74, 0.78], nf)
+                ? mixRgba([122, 112, 178, 0.78], [51, 47, 74, 0.85], nf)
                 : (isDynamicTheme
-                    ? mixRgba([104, 94, 162, 0.86], [42, 38, 62, 0.72], nf)
+                    ? mixRgba([116, 104, 182, 0.92], [42, 38, 62, 0.80], nf)
                     : (isAquaTheme
                         ? mixRgba([56, 189, 248, 0.35], [14, 116, 144, 0.35], nf)
                         : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf)));
@@ -2259,15 +2259,9 @@
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
-                const shadowStrokeCol = isElegantStyle
-                    ? '#000000'
-                    : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf);
-                const shadowBorderCol = isElegantStyle
-                    ? '#000000'
-                    : mixRgba([15, 23, 42, 0.92], [15, 23, 42, 0.75], nf);
-                const shadowTipCol = isElegantStyle
-                    ? '#000000'
-                    : mixHex('#0f172a', '#e2e8f0', nf);
+                const shadowStrokeCol = '#000000';
+                const shadowBorderCol = '#000000';
+                const shadowTipCol = '#000000';
 
                 ctx.save();
                 ctx.beginPath();
@@ -3251,9 +3245,9 @@
 
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: '#1e293b',
+                color: '#000000',
                 weight: 4,
-                opacity: 0.92,
+                opacity: 0.96,
                 lineCap: 'round',
                 interactive: false
             };
@@ -3268,10 +3262,10 @@
             if (!shadowTipMarker) {
                 shadowTipMarker = L.circleMarker(tipLatLng, {
                     radius: 3.5,
-                    color: '#0f172a',
+                    color: '#000000',
                     weight: 1.5,
-                    fillColor: '#1e293b',
-                    fillOpacity: 0.95,
+                    fillColor: '#000000',
+                    fillOpacity: 0.98,
                     interactive: false
                 }).addTo(map);
             } else {
