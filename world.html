@@ -1488,17 +1488,6 @@
             return `rgb(${r}, ${g}, ${b})`;
         }
 
-        function mixHexWithAlpha(hexDay, alphaDay, hexNight, alphaNight, nightFactor) {
-            const t = clamp01(nightFactor);
-            const d = parseInt(hexDay.replace('#', ''), 16);
-            const n = parseInt(hexNight.replace('#', ''), 16);
-            const r = Math.round(lerp((d >> 16) & 255, (n >> 16) & 255, t));
-            const g = Math.round(lerp((d >> 8) & 255, (n >> 8) & 255, t));
-            const b = Math.round(lerp(d & 255, n & 255, t));
-            const a = lerp(alphaDay, alphaNight, t);
-            return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-        }
-
         function mixRgba(rgbDay, rgbaNight, nightFactor) {
             const t = clamp01(nightFactor);
             const r = Math.round(lerp(rgbDay[0], rgbaNight[0], t));
@@ -1960,7 +1949,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isElegantStyle
-                    ? '#5C4736'
+                    ? mixHex('#5C4736', '#a16207', nf)
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
