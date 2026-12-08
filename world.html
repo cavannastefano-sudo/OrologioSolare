@@ -1839,13 +1839,16 @@
                     : (isAquaTheme
                         ? mixHex('#d1fae5', '#6ee7b7', nf)
                         : mixHex('#0f2912', '#86efac', nf)));
-            const dayOuterFillColor = isScreenTheme
+            const nightTopFillColor = isScreenTheme
                 ? mixRgba([24, 15, 68, 0.71], [8, 6, 46, 0.71], nf)
                 : (isDynamicTheme
                     ? mixRgba([24, 15, 68, 0.71], [6, 4, 28, 0.71], nf)
                     : (isAquaTheme
                         ? mixRgba([24, 15, 68, 0.71], [2, 44, 34, 0.71], nf)
                         : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf)));
+            const dayOuterFillColor = (isDynamicTheme || isAquaTheme)
+                ? mixRgba([24, 15, 68, 0.35], [13, 148, 136, 0.35], nf)
+                : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf);
             const degreeText = isScreenTheme
                 ? mixHex('#ffffff', '#cbd5e1', nf)
                 : (isDynamicTheme
@@ -1970,6 +1973,7 @@
                     const rad = azToRad(az);
                     return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
                 });
+
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 outerSectorPts.forEach((pt) => {
@@ -1978,6 +1982,18 @@
                 ctx.closePath();
                 ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
+
+                if (isElegantStyle) {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+                    ctx.moveTo(cx, cy);
+                    for (let i = outerSectorPts.length - 1; i >= 0; i--) {
+                        ctx.lineTo(outerSectorPts[i].x, outerSectorPts[i].y);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = nightTopFillColor;
+                    ctx.fill('evenodd');
+                }
             }
 
             ctx.strokeStyle = axisStroke;
