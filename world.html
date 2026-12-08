@@ -889,8 +889,8 @@
                 <div id="menu-compass-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
                     <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
-                        <option value="classic" selected>Campo da calcio</option>
-                        <option value="screen">Scuro elegante</option>
+                        <option value="classic">Campo da calcio</option>
+                        <option value="screen" selected>Scuro elegante</option>
                         <option value="dynamic">Dinamico</option>
                         <option value="aqua">Turchese</option>
                     </select>
@@ -1023,9 +1023,9 @@
         const MAP_BODY_SIZE = 32;
 
         const savedCompassTheme = safeGetStorage('sunclock_blue_compass_theme');
-        let blueCompassTheme = (savedCompassTheme === 'screen' || savedCompassTheme === 'dynamic' || savedCompassTheme === 'aqua')
+        let blueCompassTheme = (savedCompassTheme === 'classic' || savedCompassTheme === 'dynamic' || savedCompassTheme === 'aqua' || savedCompassTheme === 'screen')
             ? savedCompassTheme
-            : 'classic';
+            : 'screen';
 
         const POLE_COLOR_PALETTE = {
             red:    { fill: '#ff1e38', shaft: '#fca5a5', border: '#ffffff' },
@@ -1065,8 +1065,8 @@
         let themeDefaultPoleColors = loadThemeDefaultPoleColors();
 
         function getThemeDefaultPoleColor(themeKey = blueCompassTheme) {
-            const c = themeDefaultPoleColors[themeKey] || BUILTIN_THEME_DEFAULT_POLE_COLORS[themeKey] || 'red';
-            return POLE_COLOR_PALETTE[c] ? c : 'red';
+            const c = themeDefaultPoleColors[themeKey] || BUILTIN_THEME_DEFAULT_POLE_COLORS[themeKey] || 'gold';
+            return POLE_COLOR_PALETTE[c] ? c : 'gold';
         }
 
         const savedPoleColor = safeGetStorage('sunclock_pole_color');
@@ -1075,7 +1075,7 @@
             : getThemeDefaultPoleColor(blueCompassTheme);
 
         function getPolePalette() {
-            return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.red;
+            return POLE_COLOR_PALETTE[poleColorKey] || POLE_COLOR_PALETTE.gold;
         }
 
         const realMoonImage = new Image();
@@ -1525,7 +1525,7 @@
                 syncCompassThemeSelect();
                 return;
             }
-            blueCompassTheme = (val === 'screen' || val === 'dynamic' || val === 'aqua') ? val : 'classic';
+            blueCompassTheme = (val === 'classic' || val === 'dynamic' || val === 'aqua' || val === 'screen') ? val : 'screen';
             safeSetStorage('sunclock_blue_compass_theme', blueCompassTheme);
             poleColorKey = getThemeDefaultPoleColor(blueCompassTheme);
             safeSetStorage('sunclock_pole_color', poleColorKey);
@@ -1787,15 +1787,16 @@
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
-            const dynDayBoost = (isDynamicTheme || isAquaTheme) ? (1 - nf) : 0;
+            const dayFactor = 1 - nf;
 
+            // Colori vivi e luminosi di giorno, più saturi senza sbiadire
             const outerBgColor = isScreenTheme
-                ? mixHex('#4b5d78', '#000000', nf)
+                ? mixHex('#2563eb', '#030712', nf)
                 : (isDynamicTheme
-                    ? mixHex('#233438', '#000000', nf)
+                    ? mixHex('#1d4ed8', '#020617', nf)
                     : (isAquaTheme
-                        ? mixHex('#022c22', '#01140e', nf)
-                        : mixHex('#1e3a8a', '#000000', nf)));
+                        ? mixHex('#0d9488', '#01140e', nf)
+                        : mixHex('#2563eb', '#020617', nf)));
             const stageEl = document.getElementById('map-stage');
             if (stageEl && stageEl.classList.contains('compass-mode')) {
                 stageEl.style.background = outerBgColor;
@@ -1809,55 +1810,58 @@
             ctx.fillRect(0, 0, w, h);
 
             const stripeEven = isScreenTheme
-                ? mixHex('#27325c', '#08062E', nf)
+                ? mixHex('#1e3a8a', '#08062E', nf)
                 : (isDynamicTheme
-                    ? mixHex('#110d47', '#06041c', nf)
+                    ? mixHex('#1e1b4b', '#06041c', nf)
                     : (isAquaTheme
-                        ? mixHex('#065f46', '#022c22', nf)
-                        : mixHex('#4ea846', '#143319', nf)));
+                        ? mixHex('#059669', '#022c22', nf)
+                        : mixHex('#22c55e', '#143319', nf)));
             const stripeOdd = isScreenTheme
-                ? mixHex('#2e3b6b', '#08062E', nf)
+                ? mixHex('#2563eb', '#0c123a', nf)
                 : (isDynamicTheme
-                    ? mixHex('#141052', '#08062e', nf)
+                    ? mixHex('#312e81', '#090729', nf)
                     : (isAquaTheme
-                        ? mixHex('#047857', '#064e3b', nf)
-                        : mixHex('#5bb852', '#1b4222', nf)));
+                        ? mixHex('#10b981', '#064e3b', nf)
+                        : mixHex('#4ade80', '#1b4222', nf)));
             const ringOverlay = isScreenTheme
-                ? mixRgba([56, 72, 118, 0.36], [8, 6, 46, 0.52], nf)
+                ? mixRgba([30, 64, 175, 0.24], [8, 6, 46, 0.48], nf)
                 : (isDynamicTheme
-                    ? mixRgba([28, 22, 86, 0.36], [8, 6, 46, 0.62], nf)
+                    ? mixRgba([49, 46, 129, 0.24], [8, 6, 46, 0.56], nf)
                     : (isAquaTheme
-                        ? mixRgba([6, 95, 70, 0.28], [2, 44, 34, 0.45], nf)
-                        : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf)));
+                        ? mixRgba([5, 150, 105, 0.20], [2, 44, 34, 0.42], nf)
+                        : mixRgba([22, 163, 74, 0.28], [8, 22, 11, 0.55], nf)));
             const axisStroke = isScreenTheme
-                ? mixRgba([226, 232, 240, 0.65], [148, 163, 184, 0.36], nf)
+                ? mixRgba([255, 255, 255, 0.78], [148, 163, 184, 0.40], nf)
                 : (isDynamicTheme
-                    ? mixRgba([186, 200, 224, 0.52], [120, 134, 158, 0.30], nf)
+                    ? mixRgba([248, 250, 252, 0.72], [120, 134, 158, 0.34], nf)
                     : (isAquaTheme
-                        ? mixRgba([167, 243, 208, 0.52], [110, 231, 183, 0.34], nf)
-                        : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf)));
+                        ? mixRgba([236, 253, 245, 0.72], [110, 231, 183, 0.38], nf)
+                        : mixRgba([15, 45, 18, 0.62], [74, 222, 128, 0.28], nf)));
             const tickStroke = isScreenTheme
-                ? mixHex('#f8fafc', '#cbd5e1', nf)
+                ? mixHex('#ffffff', '#cbd5e1', nf)
                 : (isDynamicTheme
-                    ? mixHex('#f1f5f9', '#94a3b8', nf)
+                    ? mixHex('#ffffff', '#94a3b8', nf)
                     : (isAquaTheme
-                        ? mixHex('#d1fae5', '#6ee7b7', nf)
+                        ? mixHex('#ecfdf5', '#6ee7b7', nf)
                         : mixHex('#0f2912', '#86efac', nf)));
+
+            // Giorno: azzurro/ciano brillante e luminoso ben saturo, non slavato
             const dayOuterFillColor = isScreenTheme
-                ? mixRgba([125, 211, 252, 0.42], [51, 47, 74, 0.78], nf)
+                ? mixRgba([38, 198, 255, 0.56], [30, 58, 138, 0.68], nf)
                 : (isDynamicTheme
-                    ? mixRgba([92, 84, 148, 0.84], [42, 38, 62, 0.72], nf)
+                    ? mixRgba([56, 189, 248, 0.56], [30, 27, 75, 0.66], nf)
                     : (isAquaTheme
-                        ? mixRgba([56, 189, 248, 0.35], [14, 116, 144, 0.35], nf)
-                        : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf)));
+                        ? mixRgba([34, 211, 238, 0.52], [14, 116, 144, 0.42], nf)
+                        : mixRgba([56, 189, 248, 0.44], [13, 148, 136, 0.38], nf)));
+
             const degreeText = isScreenTheme
                 ? mixHex('#ffffff', '#cbd5e1', nf)
                 : (isDynamicTheme
                     ? mixHex('#ffffff', '#cbd5e1', nf)
-                    : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff'));
+                    : (isAquaTheme ? mixHex('#ffffff', '#a7f3d0', nf) : '#ffffff'));
             const cardinalText = isElegantStyle
-                ? mixHex('#f87171', '#ef4444', nf)
-                : '#f87171';
+                ? mixHex('#ff3b5c', '#ef4444', nf)
+                : '#ff3b5c';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1953,10 +1957,10 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? mixRgba([253, 224, 71, 0.34], [250, 204, 21, 0.22], nf)
+                    ? mixRgba([255, 214, 10, 0.44], [234, 179, 8, 0.24], nf)
                     : ((isDynamicTheme || isAquaTheme)
-                        ? mixRgba([250, 204, 21, 0.30], [202, 138, 4, 0.16], nf)
-                        : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf));
+                        ? mixRgba([250, 204, 21, 0.42], [202, 138, 4, 0.18], nf)
+                        : mixRgba([250, 204, 21, 0.34], [202, 138, 4, 0.16], nf));
                 ctx.fill();
             }
 
@@ -1985,7 +1989,7 @@
             }
 
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = (isDynamicTheme || isAquaTheme) ? (1.2 + dynDayBoost * 0.4) : (isScreenTheme ? 1.4 : 1.6);
+            ctx.lineWidth = (isDynamicTheme || isAquaTheme) ? (1.3 + dayFactor * 0.4) : (isScreenTheme ? 1.5 : 1.6);
             ctx.beginPath();
             ctx.moveTo(cx, cy - innerR);
             ctx.lineTo(cx, cy + innerR);
@@ -2018,7 +2022,7 @@
                         ctx.save();
                         ctx.translate(cx + Math.cos(rad) * labelR, cy + Math.sin(rad) * labelR);
                         ctx.rotate(rad + Math.PI / 2);
-                        ctx.font = `400 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        ctx.font = `600 ${degreeFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                         ctx.fillStyle = degreeText;
                         ctx.fillText(String(deg), 0, 0);
                         ctx.restore();
@@ -2055,19 +2059,19 @@
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isElegantStyle ? 1.5 : 1.6;
+            ctx.lineWidth = isElegantStyle ? 1.6 : 1.6;
             ctx.stroke();
 
             ctx.beginPath();
             ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
             ctx.strokeStyle = isScreenTheme
-                ? mixRgba([255, 255, 255, 0.85], [203, 213, 225, 0.55], nf)
+                ? mixRgba([255, 255, 255, 0.92], [203, 213, 225, 0.55], nf)
                 : (isDynamicTheme
-                    ? mixRgba([226, 232, 240, 0.72], [148, 163, 184, 0.42], nf)
+                    ? mixRgba([255, 255, 255, 0.85], [148, 163, 184, 0.45], nf)
                     : (isAquaTheme
-                        ? mixRgba([167, 243, 208, 0.72], [110, 231, 183, 0.42], nf)
+                        ? mixRgba([236, 253, 245, 0.88], [110, 231, 183, 0.45], nf)
                         : axisStroke));
-            ctx.lineWidth = isElegantStyle ? 1.6 : 1.8;
+            ctx.lineWidth = isElegantStyle ? 1.8 : 1.8;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -2086,23 +2090,23 @@
                 isScreenTheme
                     ? mixHex('#fde047', '#eab308', nf)
                     : ((isDynamicTheme || isAquaTheme) ? mixHex('#facc15', '#a16207', nf) : mixHex('#eab308', '#a16207', nf)),
-                (isDynamicTheme || isAquaTheme) ? (1.8 + dynDayBoost * 0.6) : (isScreenTheme ? 2.0 : 2.2)
+                (isDynamicTheme || isAquaTheme) ? (2.0 + dayFactor * 0.6) : (isScreenTheme ? 2.2 : 2.2)
             );
             drawArcPts(
                 decArc.pts,
                 isScreenTheme
-                    ? mixHex('#fbbf24', '#d99b26', nf)
-                    : ((isDynamicTheme || isAquaTheme) ? mixHex('#fbbf24', '#9a3412', nf) : mixHex('#f59e0b', '#9a3412', nf)),
-                (isDynamicTheme || isAquaTheme) ? (1.8 + dynDayBoost * 0.6) : (isScreenTheme ? 2.0 : 2.2)
+                    ? mixHex('#fb923c', '#d97706', nf)
+                    : ((isDynamicTheme || isAquaTheme) ? mixHex('#fb923c', '#9a3412', nf) : mixHex('#f59e0b', '#9a3412', nf)),
+                (isDynamicTheme || isAquaTheme) ? (2.0 + dayFactor * 0.6) : (isScreenTheme ? 2.2 : 2.2)
             );
             drawArcPts(
                 todayArc.pts,
                 isScreenTheme
                     ? mixHex('#38bdf8', '#94a3b8', nf)
                     : (isDynamicTheme
-                        ? mixHex('#f8fafc', '#94a3b8', nf)
-                        : (isAquaTheme ? mixHex('#38bdf8', '#0284c7', nf) : mixHex('#f97316', '#ea580c', nf))),
-                (isDynamicTheme || isAquaTheme) ? (2.2 + dynDayBoost * 0.7) : (isScreenTheme ? 2.4 : 3.2)
+                        ? mixHex('#7dd3fc', '#94a3b8', nf)
+                        : (isAquaTheme ? mixHex('#67e8f9', '#0284c7', nf) : mixHex('#f97316', '#ea580c', nf))),
+                (isDynamicTheme || isAquaTheme) ? (2.4 + dayFactor * 0.7) : (isScreenTheme ? 2.6 : 3.2)
             );
 
             const riseSet = getSunriseSunsetAzimuths(currentLat, todayDecl);
@@ -2113,13 +2117,13 @@
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
                 ctx.strokeStyle = isScreenTheme
-                    ? mixRgba([251, 146, 60, 0.92], [148, 163, 184, 0.72], nf)
+                    ? mixRgba([251, 146, 60, 0.96], [148, 163, 184, 0.72], nf)
                     : (isDynamicTheme
-                        ? mixRgba([226, 232, 240, 0.88], [148, 163, 184, 0.58], nf)
+                        ? mixRgba([251, 191, 36, 0.94], [148, 163, 184, 0.58], nf)
                         : (isAquaTheme
-                            ? mixRgba([56, 189, 248, 0.90], [2, 132, 199, 0.62], nf)
+                            ? mixRgba([125, 211, 252, 0.95], [2, 132, 199, 0.62], nf)
                             : mixHex('#fb923c', '#f59e0b', nf)));
-                ctx.lineWidth = (isDynamicTheme || isAquaTheme) ? (1.8 + dynDayBoost * 0.4) : (isScreenTheme ? 2.0 : 2.5);
+                ctx.lineWidth = (isDynamicTheme || isAquaTheme) ? (2.0 + dayFactor * 0.4) : (isScreenTheme ? 2.2 : 2.5);
 
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
@@ -2157,11 +2161,11 @@
                 const py = cy + Math.sin(rad) * r;
 
                 ctx.beginPath();
-                ctx.arc(px, py, (isDynamicTheme || isAquaTheme) ? (7.5 + dynDayBoost * 1.5) : (isScreenTheme ? 8.0 : 9.5), 0, Math.PI * 2);
+                ctx.arc(px, py, (isDynamicTheme || isAquaTheme) ? (7.5 + dayFactor * 1.5) : (isScreenTheme ? 8.2 : 9.5), 0, Math.PI * 2);
                 ctx.fillStyle = isScreenTheme
                     ? mixHex('#fef08a', '#cbd5e1', nf)
                     : (isDynamicTheme
-                        ? mixHex('#f8fafc', '#94a3b8', nf)
+                        ? mixHex('#fef08a', '#94a3b8', nf)
                         : (isAquaTheme ? mixHex('#fde047', '#eab308', nf) : '#fde047'));
                 ctx.fill();
 
@@ -2184,7 +2188,7 @@
             autoHourLabels.forEach((lbl) => {
                 ctx.save();
                 ctx.font = isElegantStyle
-                    ? `400 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                    ? `600 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                     : `900 ${hourFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
@@ -2206,7 +2210,7 @@
             });
 
             ctx.font = isElegantStyle
-                ? `400 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
+                ? `600 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
                 : `900 ${cardinalFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -2226,11 +2230,11 @@
                 const riseRad = azToRad(riseSet.sunriseAz);
                 const setRad = azToRad(riseSet.sunsetAz);
                 ctx.strokeStyle = isScreenTheme
-                    ? mixRgba([251, 146, 60, 0.92], [148, 163, 184, 0.72], nf)
+                    ? mixRgba([251, 146, 60, 0.96], [148, 163, 184, 0.72], nf)
                     : (isDynamicTheme
-                        ? mixRgba([226, 232, 240, 0.88], [148, 163, 184, 0.58], nf)
+                        ? mixRgba([251, 191, 36, 0.94], [148, 163, 184, 0.58], nf)
                         : (isAquaTheme
-                            ? mixRgba([56, 189, 248, 0.90], [2, 132, 199, 0.62], nf)
+                            ? mixRgba([125, 211, 252, 0.95], [2, 132, 199, 0.62], nf)
                             : 'rgba(251, 146, 60, 0.85)'));
                 ctx.lineWidth = 1.8;
                 ctx.setLineDash([4, 3]);
@@ -2259,27 +2263,13 @@
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
-                const shadowStrokeCol = isScreenTheme
-                    ? mixRgba([15, 23, 42, 0.82], [203, 213, 225, 0.65], nf)
-                    : ((isDynamicTheme || isAquaTheme)
-                        ? '#000000'
-                        : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf));
-                const shadowBorderCol = isScreenTheme
-                    ? mixRgba([255, 255, 255, 0.45], [15, 23, 42, 0.75], nf)
-                    : ((isDynamicTheme || isAquaTheme)
-                        ? '#000000'
-                        : mixRgba([15, 23, 42, 0.92], [15, 23, 42, 0.75], nf));
-                const shadowTipCol = isScreenTheme
-                    ? mixHex('#0f172a', '#cbd5e1', nf)
-                    : ((isDynamicTheme || isAquaTheme)
-                        ? '#000000'
-                        : mixHex('#0f172a', '#e2e8f0', nf));
+                const shadowPureBlack = '#000000';
 
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowBorderCol;
+                ctx.strokeStyle = shadowPureBlack;
                 ctx.lineWidth = 7.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
@@ -2287,17 +2277,17 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowStrokeCol;
+                ctx.strokeStyle = shadowPureBlack;
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = shadowTipCol;
+                ctx.fillStyle = shadowPureBlack;
                 ctx.fill();
                 ctx.lineWidth = 1.4;
-                ctx.strokeStyle = shadowBorderCol;
+                ctx.strokeStyle = shadowPureBlack;
                 ctx.stroke();
                 ctx.restore();
             }
@@ -3255,9 +3245,9 @@
 
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
-                color: '#1e293b',
+                color: '#000000',
                 weight: 4,
-                opacity: 0.92,
+                opacity: 1,
                 lineCap: 'round',
                 interactive: false
             };
@@ -3272,10 +3262,10 @@
             if (!shadowTipMarker) {
                 shadowTipMarker = L.circleMarker(tipLatLng, {
                     radius: 3.5,
-                    color: '#0f172a',
+                    color: '#000000',
                     weight: 1.5,
-                    fillColor: '#1e293b',
-                    fillOpacity: 0.95,
+                    fillColor: '#000000',
+                    fillOpacity: 1,
                     interactive: false
                 }).addTo(map);
             } else {
