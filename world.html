@@ -2262,17 +2262,17 @@
                 const shadowStrokeCol = isScreenTheme
                     ? mixRgba([15, 23, 42, 0.82], [203, 213, 225, 0.65], nf)
                     : ((isDynamicTheme || isAquaTheme)
-                        ? mixRgba([15, 23, 42, 0.88], [30, 41, 59, 0.72], nf)
+                        ? '#000000'
                         : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf));
                 const shadowBorderCol = isScreenTheme
                     ? mixRgba([255, 255, 255, 0.45], [15, 23, 42, 0.75], nf)
                     : ((isDynamicTheme || isAquaTheme)
-                        ? mixRgba([15, 23, 42, 0.95], [30, 41, 59, 0.85], nf)
+                        ? '#000000'
                         : mixRgba([15, 23, 42, 0.92], [15, 23, 42, 0.75], nf));
                 const shadowTipCol = isScreenTheme
                     ? mixHex('#0f172a', '#cbd5e1', nf)
                     : ((isDynamicTheme || isAquaTheme)
-                        ? mixHex('#0f172a', '#1e293b', nf)
+                        ? '#000000'
                         : mixHex('#0f172a', '#e2e8f0', nf));
 
                 ctx.save();
