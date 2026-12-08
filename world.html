@@ -1937,7 +1937,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isScreenTheme
-                    ? 'rgb(65, 51, 40)'
+                    ? mixRgba([86, 70, 56, 0.88], [65, 51, 40, 0.96], nf)
                     : mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
