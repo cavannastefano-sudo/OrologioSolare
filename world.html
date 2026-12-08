@@ -1789,13 +1789,9 @@
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
             const dynDayBoost = (isDynamicTheme || isAquaTheme) ? (1 - nf) : 0;
 
-            const outerBgColor = isScreenTheme
-                ? mixHex('#4b5d78', '#000000', nf)
-                : (isDynamicTheme
-                    ? mixHex('#233438', '#000000', nf)
-                    : (isAquaTheme
-                        ? mixHex('#022c22', '#01140e', nf)
-                        : mixHex('#1e3a8a', '#000000', nf)));
+            const outerBgColor = isElegantStyle
+                ? mixHex('#232D2E', '#000000', nf)
+                : mixHex('#1e3a8a', '#000000', nf);
             const stageEl = document.getElementById('map-stage');
             if (stageEl && stageEl.classList.contains('compass-mode')) {
                 stageEl.style.background = outerBgColor;
