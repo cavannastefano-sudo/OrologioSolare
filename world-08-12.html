@@ -714,12 +714,12 @@
         }
 
         .sun-cardinal-label {
-            color: #ffffff;
+            color: #f87171;
             background: rgba(15, 23, 42, 0.92);
             border: 1px solid rgba(255, 255, 255, 0.45);
             border-radius: 4px;
             font-size: 0.7rem;
-            font-weight: 800;
+            font-weight: 400;
             text-align: center;
             line-height: 16px;
             pointer-events: none;
@@ -1855,11 +1855,9 @@
                 : (isDynamicTheme
                     ? mixHex('#ffffff', '#cbd5e1', nf)
                     : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff'));
-            const cardinalText = isScreenTheme
-                ? mixHex('#ffffff', '#e2e8f0', nf)
-                : (isDynamicTheme
-                    ? mixHex('#ffffff', '#e2e8f0', nf)
-                    : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff'));
+            const cardinalText = isElegantStyle
+                ? mixHex('#f87171', '#ef4444', nf)
+                : '#f87171';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -2134,7 +2132,9 @@
                 ctx.stroke();
             }
 
-            const cardinalFontPx = Math.max(36, Math.round(innerR * 0.155));
+            const cardinalFontPx = isElegantStyle
+                ? Math.max(30, Math.round(innerR * 0.125))
+                : Math.max(36, Math.round(innerR * 0.155));
             const cardinalsCanvas = [
                 { txt: 'N', x: cx, y: cy - innerR * 0.74 },
                 { txt: 'S', x: cx, y: cy + innerR * 0.74 },
@@ -2259,29 +2259,46 @@
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
+                const shadowStrokeCol = isScreenTheme
+                    ? mixRgba([15, 23, 42, 0.82], [203, 213, 225, 0.65], nf)
+                    : ((isDynamicTheme || isAquaTheme)
+                        ? '#000000'
+                        : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf));
+                const shadowBorderCol = isScreenTheme
+                    ? mixRgba([255, 255, 255, 0.45], [15, 23, 42, 0.75], nf)
+                    : ((isDynamicTheme || isAquaTheme)
+                        ? '#000000'
+                        : mixRgba([15, 23, 42, 0.92], [15, 23, 42, 0.75], nf));
+                const shadowTipCol = isScreenTheme
+                    ? mixHex('#0f172a', '#cbd5e1', nf)
+                    : ((isDynamicTheme || isAquaTheme)
+                        ? '#000000'
+                        : mixHex('#0f172a', '#e2e8f0', nf));
+
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = isScreenTheme
-                    ? mixRgba([15, 23, 42, 0.82], [203, 213, 225, 0.65], nf)
-                    : (isDynamicTheme
-                        ? mixRgba([241, 245, 249, 0.82], [148, 163, 184, 0.45], nf)
-                        : (isAquaTheme
-                            ? mixRgba([56, 189, 248, 0.82], [2, 132, 199, 0.48], nf)
-                            : mixRgba([15, 23, 42, 0.88], [226, 232, 240, 0.55], nf)));
+                ctx.strokeStyle = shadowBorderCol;
+                ctx.lineWidth = 7.5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(tipX, tipY);
+                ctx.strokeStyle = shadowStrokeCol;
                 ctx.lineWidth = 5.5;
                 ctx.lineCap = 'round';
                 ctx.stroke();
 
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = isScreenTheme
-                    ? mixHex('#0f172a', '#cbd5e1', nf)
-                    : (isDynamicTheme
-                        ? mixHex('#f8fafc', '#94a3b8', nf)
-                        : (isAquaTheme ? mixHex('#38bdf8', '#0284c7', nf) : mixHex('#0f172a', '#e2e8f0', nf)));
+                ctx.fillStyle = shadowTipCol;
                 ctx.fill();
+                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = shadowBorderCol;
+                ctx.stroke();
                 ctx.restore();
             }
 
