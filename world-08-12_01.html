@@ -974,7 +974,7 @@
             <button type="button" id="btn-bands" class="layer-btn" onclick="toggleBands()">Fasce UTC</button>
             <button type="button" id="btn-countries" class="layer-btn" onclick="toggleCountries()">Paesi Geo</button>
             <button type="button" id="btn-sun" class="layer-btn" onclick="toggleSunLayer()"><i class="fa-solid fa-sun"></i> Sole</button>
-            <button type="button" class="layer-btn" onclick="map.setView([20, 0], 2)">Vista Globale</button>
+            <button type="button" id="btn-global" class="layer-btn" onclick="map.setView([20, 0], 2)">Vista Globale</button>
         </div>
 
         <section class="below-map-panel">
@@ -1841,9 +1841,7 @@
             const degreeText = isScreenTheme
                 ? mixHex('#ffffff', '#cbd5e1', nf)
                 : (isAquaTheme ? mixHex('#ecfdf5', '#a7f3d0', nf) : '#ffffff');
-            const cardinalText = isElegantStyle
-                ? mixHex('#f87171', '#ef4444', nf)
-                : '#f87171';
+            const cardinalText = '#f87171';
 
             const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
             const projectElevToRadius = (elevationDeg) => {
@@ -1938,7 +1936,9 @@
                     else ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf);
+                ctx.fillStyle = isScreenTheme
+                    ? 'rgb(65, 51, 40)'
+                    : mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
 
