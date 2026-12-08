@@ -1789,9 +1789,11 @@
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
             const dynDayBoost = (isDynamicTheme || isAquaTheme) ? (1 - nf) : 0;
 
-            const outerBgColor = isElegantStyle
+            const outerBgColor = isAquaTheme
                 ? mixHex('#232D2E', '#000000', nf)
-                : mixHex('#1e3a8a', '#000000', nf);
+                : (isElegantStyle
+                    ? mixHex('#232D2E', '#000000', nf)
+                    : mixHex('#1e3a8a', '#000000', nf));
             const stageEl = document.getElementById('map-stage');
             if (stageEl && stageEl.classList.contains('compass-mode')) {
                 stageEl.style.background = outerBgColor;
@@ -1809,28 +1811,28 @@
                 : (isDynamicTheme
                     ? mixHex('#180F44', '#06041c', nf)
                     : (isAquaTheme
-                        ? mixHex('#180F44', '#022c22', nf)
+                        ? mixHex('#065f46', '#022c22', nf)
                         : mixHex('#4ea846', '#143319', nf)));
             const stripeOdd = isScreenTheme
                 ? mixHex('#2e3b6b', '#08062E', nf)
                 : (isDynamicTheme
                     ? mixHex('#141052', '#08062e', nf)
                     : (isAquaTheme
-                        ? mixHex('#047857', '#064e3b', nf)
+                        ? mixHex('#065f46', '#022c22', nf)
                         : mixHex('#5bb852', '#1b4222', nf)));
             const ringOverlay = isScreenTheme
                 ? mixRgba([56, 72, 118, 0.36], [8, 6, 46, 0.52], nf)
                 : (isDynamicTheme
                     ? mixRgba([28, 22, 86, 0.36], [8, 6, 46, 0.62], nf)
                     : (isAquaTheme
-                        ? mixRgba([6, 95, 70, 0.28], [2, 44, 34, 0.45], nf)
+                        ? mixRgba([6, 95, 70, 0.35], [2, 44, 34, 0.52], nf)
                         : mixRgba([34, 94, 34, 0.35], [8, 22, 11, 0.58], nf)));
             const axisStroke = isScreenTheme
                 ? mixRgba([226, 232, 240, 0.65], [148, 163, 184, 0.36], nf)
                 : (isDynamicTheme
                     ? mixRgba([186, 200, 224, 0.52], [120, 134, 158, 0.30], nf)
                     : (isAquaTheme
-                        ? mixRgba([167, 243, 208, 0.52], [110, 231, 183, 0.34], nf)
+                        ? mixRgba([167, 243, 208, 0.55], [110, 231, 183, 0.35], nf)
                         : mixRgba([15, 45, 18, 0.55], [74, 222, 128, 0.24], nf)));
             const tickStroke = isScreenTheme
                 ? mixHex('#f8fafc', '#cbd5e1', nf)
@@ -1844,7 +1846,7 @@
                 : (isDynamicTheme
                     ? mixRgba([116, 104, 182, 0.92 * 0.69], [42, 38, 62, 0.80 * 0.69], nf)
                     : (isAquaTheme
-                        ? mixRgba([56, 189, 248, 0.35 * 0.69], [14, 116, 144, 0.35 * 0.69], nf)
+                        ? mixRgba([56, 189, 248, 0.35], [14, 116, 144, 0.35], nf)
                         : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf)));
             const degreeText = isScreenTheme
                 ? mixHex('#ffffff', '#cbd5e1', nf)
@@ -1949,7 +1951,7 @@
                 });
                 ctx.closePath();
                 ctx.fillStyle = isElegantStyle
-                    ? mixHex('#614834', '#a16207', nf)
+                    ? mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf)
                     : mixRgba([250, 204, 21, 0.25], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
