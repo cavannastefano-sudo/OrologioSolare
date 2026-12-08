@@ -1805,18 +1805,18 @@
             ctx.fillRect(0, 0, w, h);
 
             const stripeEven = isScreenTheme
-                ? mixHex('#27313E', '#08062E', nf)
+                ? mixHex('#27325c', '#08062E', nf)
                 : (isDynamicTheme
-                    ? mixHex('#1e293b', '#06041c', nf)
+                    ? mixHex('#110d47', '#06041c', nf)
                     : (isAquaTheme
-                        ? mixHex('#115e59', '#022c22', nf)
+                        ? mixHex('#065f46', '#022c22', nf)
                         : mixHex('#4ea846', '#143319', nf)));
             const stripeOdd = isScreenTheme
-                ? mixHex('#2D3846', '#0c093d', nf)
+                ? mixHex('#2e3b6b', '#08062E', nf)
                 : (isDynamicTheme
-                    ? mixHex('#263349', '#08062e', nf)
+                    ? mixHex('#141052', '#08062e', nf)
                     : (isAquaTheme
-                        ? mixHex('#0f766e', '#064e3b', nf)
+                        ? mixHex('#047857', '#064e3b', nf)
                         : mixHex('#5bb852', '#1b4222', nf)));
             const ringOverlay = isScreenTheme
                 ? mixRgba([56, 72, 118, 0.36], [8, 6, 46, 0.52], nf)
@@ -1839,18 +1839,13 @@
                     : (isAquaTheme
                         ? mixHex('#d1fae5', '#6ee7b7', nf)
                         : mixHex('#0f2912', '#86efac', nf)));
-            const daySectorColor = isDynamicTheme
-                ? mixRgba([14, 116, 144, 0.35], [13, 148, 136, 0.35], nf)
-                : (isAquaTheme
-                    ? mixRgba([20, 184, 166, 0.35], [13, 148, 136, 0.35], nf)
-                    : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf));
-            const topNightFillColor = isScreenTheme
-                ? mixHex('#180F44', '#08062E', nf)
+            const dayOuterFillColor = isScreenTheme
+                ? mixRgba([122, 112, 178, 0.78], [51, 47, 74, 0.85], nf)
                 : (isDynamicTheme
-                    ? mixHex('#180F44', '#06041c', nf)
+                    ? mixRgba([116, 104, 182, 0.92], [42, 38, 62, 0.80], nf)
                     : (isAquaTheme
-                        ? mixHex('#180F44', '#022c22', nf)
-                        : mixHex('#180F44', '#0b1e36', nf)));
+                        ? mixRgba([56, 189, 248, 0.35], [14, 116, 144, 0.35], nf)
+                        : mixRgba([56, 189, 248, 0.35], [13, 148, 136, 0.35], nf)));
             const degreeText = isScreenTheme
                 ? mixHex('#ffffff', '#cbd5e1', nf)
                 : (isDynamicTheme
@@ -1968,38 +1963,20 @@
             if (todayArc.full && todayArc.azPts.length > 1) {
                 ctx.beginPath();
                 ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-                ctx.fillStyle = daySectorColor;
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
             } else if (todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => {
                     const rad = azToRad(az);
                     return { x: cx + Math.cos(rad) * outerR, y: cy + Math.sin(rad) * outerR };
                 });
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-                ctx.rect(cx - outerR - 4, cy - outerR - 4, (outerR + 4) * 2, outerR + 4);
-                ctx.clip();
-
-                ctx.beginPath();
-                ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-                ctx.moveTo(cx, cy);
-                for (let i = outerSectorPts.length - 1; i >= 0; i--) {
-                    ctx.lineTo(outerSectorPts[i].x, outerSectorPts[i].y);
-                }
-                ctx.closePath();
-                ctx.fillStyle = topNightFillColor;
-                ctx.fill('evenodd');
-                ctx.restore();
-
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 outerSectorPts.forEach((pt) => {
                     ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = daySectorColor;
+                ctx.fillStyle = dayOuterFillColor;
                 ctx.fill();
             }
 
