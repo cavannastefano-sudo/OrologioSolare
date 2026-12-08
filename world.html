@@ -3618,20 +3618,20 @@
 
             if (todayArc.isMidnightSun) {
                 L.polygon(horizonCirclePts, {
-                    color: '#06b6d4',
+                    color: '#14b8a6',
                     weight: 1.2,
                     opacity: 0.72,
-                    fillColor: '#06b6d4',
+                    fillColor: '#2dd4bf',
                     fillOpacity: 0.24,
                     interactive: false
                 }).addTo(sunGroup);
             } else if (!todayArc.isPolarNight && todayArc.azPts && todayArc.azPts.length > 1) {
                 const outerSectorPts = todayArc.azPts.map((az) => pointFromScreenPolar(ptCenter, radiusPx, 1, az));
                 L.polygon([center, ...outerSectorPts], {
-                    color: '#06b6d4',
+                    color: '#14b8a6',
                     weight: 1.2,
                     opacity: 0.72,
-                    fillColor: '#06b6d4',
+                    fillColor: '#2dd4bf',
                     fillOpacity: 0.26,
                     interactive: false
                 }).addTo(sunGroup);
