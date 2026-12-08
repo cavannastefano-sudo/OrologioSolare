@@ -1938,7 +1938,9 @@
                     else ctx.lineTo(pt.x, pt.y);
                 });
                 ctx.closePath();
-                ctx.fillStyle = mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf);
+                ctx.fillStyle = isElegantStyle
+                    ? mixRgba([250, 204, 21, 0.24], [65, 51, 40, 0.88], nf)
+                    : mixRgba([250, 204, 21, 0.24], [202, 138, 4, 0.14], nf);
                 ctx.fill();
             }
 
