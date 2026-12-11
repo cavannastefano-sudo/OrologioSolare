@@ -166,7 +166,9 @@
             top: calc(100% + 6px);
             right: 0;
             z-index: 1500;
-            width: min(320px, calc(100vw - 12px));
+            width: min(330px, calc(100vw - 12px));
+            max-height: calc(100dvh - 64px);
+            overflow-y: auto;
             background: var(--bg-card);
             border: 1px solid var(--border-subtle);
             border-radius: 12px;
@@ -331,11 +333,87 @@
             cursor: pointer;
         }
 
+        .menu-toggle-row.disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+        }
+
         .menu-toggle-row input[type="checkbox"] {
             width: 16px;
             height: 16px;
             accent-color: var(--accent-gold);
             cursor: pointer;
+        }
+
+        .menu-toggle-row.disabled input[type="checkbox"] {
+            cursor: not-allowed;
+        }
+
+        .menu-dst-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+        }
+
+        .menu-dst-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .menu-dst-rule {
+            font-size: 0.69rem;
+            color: #bae6fd;
+            line-height: 1.3;
+        }
+
+        .menu-dst-btn {
+            align-self: flex-start;
+            background: var(--bg-card);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.69rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .menu-dst-btn:hover {
+            border-color: var(--accent-gold);
+        }
+
+        .menu-dst-list {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .menu-dst-list.open {
+            display: flex;
+        }
+
+        .menu-dst-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.68rem;
+            line-height: 1.28;
+        }
+
+        .menu-dst-item strong {
+            color: #38bdf8;
+            display: block;
+            margin-bottom: 2px;
         }
 
         .menu-pole-box {
@@ -886,6 +964,24 @@
                     </select>
                 </div>
 
+                <div class="menu-dst-box">
+                    <div class="menu-dst-header">
+                        <span class="field-label" style="color:#f1f5f9;">Ora legale e cambi d'ora</span>
+                        <span id="dst-rule-badge" class="shadow-len-readout">Auto</span>
+                    </div>
+                    <label class="menu-toggle-row" for="toggle-auto-dst" style="padding:5px 8px;">
+                        <span>🔄 Passaggio automatico (ora legale/solare)</span>
+                        <input id="toggle-auto-dst" type="checkbox" checked onchange="onToggleAutoDst(this.checked)" />
+                    </label>
+                    <label id="manual-dst-row" class="menu-toggle-row" for="toggle-manual-dst" style="padding:5px 8px;">
+                        <span>☀️ Ora legale manuale (+1h)</span>
+                        <input id="toggle-manual-dst" type="checkbox" onchange="onToggleManualDst(this.checked)" />
+                    </label>
+                    <div id="dst-active-rule-summary" class="menu-dst-rule">Regola attiva: --</div>
+                    <button type="button" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Regole cambi d'ora nel mondo</button>
+                    <div id="dst-rules-list" class="menu-dst-list"></div>
+                </div>
+
                 <div id="menu-compass-theme-box" class="menu-utc-box disabled">
                     <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
                     <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
@@ -1016,6 +1112,14 @@
 
         function safeRemoveStorage(key) {
             try { localStorage.removeItem(key); } catch (e) {}
+        }
+
+        const startupParamsForDst = new URLSearchParams(window.location.search);
+        if (startupParamsForDst.has('auto')) {
+            safeSetStorage('sunclock_auto_dst', startupParamsForDst.get('auto'));
+        }
+        if (startupParamsForDst.has('dst')) {
+            safeSetStorage('sunclock_dst', startupParamsForDst.get('dst'));
         }
 
         const COMPASS_BODY_RADIUS = 27;
@@ -1444,6 +1548,7 @@
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
             if (isOpen) {
+                syncDstControlsInMenu();
                 syncCompassThemeSelect();
                 syncTimeStepControls(false);
                 if (typeof syncPoleControlsState === 'function') {
@@ -1546,72 +1651,14 @@
             if (cb) cb.checked = Boolean(compassReplacesMap);
         }
 
-        function getLocalDatePartsForCoords(lat, lon, dateObj) {
-            const tzString = safeResolveTzName(lat, lon);
-            if (tzString && tzString !== 'UTC') {
-                try {
-                    const fmt = new Intl.DateTimeFormat('en-GB', {
-                        timeZone: tzString,
-                        year: 'numeric',
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false
-                    });
-                    const parts = fmt.formatToParts(dateObj);
-                    const mapParts = {};
-                    parts.forEach((p) => { mapParts[p.type] = p.value; });
-                    if (mapParts.year && mapParts.month && mapParts.day) {
-                        const hh = mapParts.hour === '24' ? 0 : parseInt(mapParts.hour || '0', 10);
-                        return {
-                            year: parseInt(mapParts.year, 10),
-                            month: parseInt(mapParts.month, 10),
-                            day: parseInt(mapParts.day, 10),
-                            hour: hh,
-                            minute: parseInt(mapParts.minute || '0', 10),
-                            second: parseInt(mapParts.second || '0', 10),
-                            tzString
-                        };
-                    }
-                } catch (e) {}
-            }
-            const offsetHours = getLocalOffsetHoursForMap(lat, lon);
-            const shifted = new Date(dateObj.getTime() + offsetHours * 3600000);
-            return {
-                year: shifted.getUTCFullYear(),
-                month: shifted.getUTCMonth() + 1,
-                day: shifted.getUTCDate(),
-                hour: shifted.getUTCHours(),
-                minute: shifted.getUTCMinutes(),
-                second: shifted.getUTCSeconds(),
-                tzString: 'UTC'
-            };
-        }
-
         function formatEventHHMMForCoords(eventDate, lat, lon, fallbackOffsetHours) {
             if (!(eventDate instanceof Date) || Number.isNaN(eventDate.getTime())) return '--:--';
-            const rounded = new Date(eventDate.getTime() + 30000);
-            const tzString = safeResolveTzName(lat, lon);
-            if (tzString && tzString !== 'UTC') {
-                try {
-                    const fmt = new Intl.DateTimeFormat('en-GB', {
-                        timeZone: tzString,
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false
-                    });
-                    const parts = fmt.formatToParts(rounded);
-                    const pMap = {};
-                    parts.forEach((p) => { pMap[p.type] = p.value; });
-                    if (pMap.hour && pMap.minute) {
-                        const hhNorm = pMap.hour === '24' ? '00' : pMap.hour.padStart(2, '0');
-                        return `${hhNorm}:${pMap.minute.padStart(2, '0')}`;
-                    }
-                } catch (e) {}
-            }
-            const shifted = new Date(rounded.getTime() + fallbackOffsetHours * 3600000);
+            const eventOffset = getLocalOffsetHoursForMap(lat, lon, eventDate);
+            const effOffset = (typeof eventOffset === 'number' && !Number.isNaN(eventOffset))
+                ? eventOffset
+                : fallbackOffsetHours;
+            // Troncamento diretto ai minuti (nessun arrotondamento sui secondi)
+            const shifted = new Date(eventDate.getTime() + effOffset * 3600000);
             return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
         }
 
@@ -1620,13 +1667,8 @@
             const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
             const offsetHours = stdOffset + (dstActive ? 1 : 0);
 
-            const localParts = getLocalDatePartsForCoords(lat, lon, activeDate);
-            // Mezzogiorno solare locale del giorno selezionato (convertito in UTC)
-            const noonLocalUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 12, 0, 0) - (lon / 15) * 3600000;
-            const anchorDate = new Date(noonLocalUtcMs);
-
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const times = window.SunCalc.getTimes(anchorDate, lat, lon);
+                const times = window.SunCalc.getTimes(activeDate, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
@@ -1637,8 +1679,12 @@
                 }
             }
 
-            const calcDate = new Date(Date.UTC(localParts.year, localParts.month - 1, localParts.day, 12, 0, 0));
-            const dayOfYear = getDayOfYearUTC(calcDate);
+            const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
+            const y = shifted.getUTCFullYear();
+            const m = shifted.getUTCMonth();
+            const d = shifted.getUTCDate();
+            const dayStartUtc = Date.UTC(y, m, d, 0, 0, 0);
+            const dayOfYear = getDayOfYearUTC(new Date(dayStartUtc));
             const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
             const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
             const sinRefr = Math.sin(STANDARD_REFRACTION_ELEV_DEG * DEG2RAD);
@@ -1649,8 +1695,8 @@
             const solarNoonUtcHours = 12 - (eqTime + 4 * lon) / 60;
             const halfDayHours = haDeg / 15;
 
-            const sunriseUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 0, 0, 0) + (solarNoonUtcHours - halfDayHours) * 3600000;
-            const sunsetUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 0, 0, 0) + (solarNoonUtcHours + halfDayHours) * 3600000;
+            const sunriseUtcMs = dayStartUtc + (solarNoonUtcHours - halfDayHours) * 3600000;
+            const sunsetUtcMs = dayStartUtc + (solarNoonUtcHours + halfDayHours) * 3600000;
 
             return {
                 sunriseStr: formatEventHHMMForCoords(new Date(sunriseUtcMs), lat, lon, offsetHours),
@@ -2061,7 +2107,6 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
-            // Cerchi guida altitudine 30° e 60° dentro il quadrante
             [30, 60].forEach((elevGuide) => {
                 const guideR = innerR * (1 - elevGuide / 90);
                 ctx.save();
@@ -2219,7 +2264,7 @@
                 { txt: 'W', x: cx - innerR * 0.74, y: cy }
             ];
 
-            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
+            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon, activeDate);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
             const hourFontPx = Math.max(28, Math.round(innerR * 0.105));
             const activeHourItems = [];
@@ -2316,40 +2361,6 @@
                 ctx.lineTo(cx + Math.cos(setRad) * outerR, cy + Math.sin(setRad) * outerR);
                 ctx.stroke();
                 ctx.setLineDash([]);
-
-                // Pillola oraria sul raggio di alba e tramonto sull'anello della bussola
-                if (riseSetTimes) {
-                    const drawRayTimePill = (radAngle, textVal) => {
-                        const rPill = innerR * 0.92;
-                        const px = cx + Math.cos(radAngle) * rPill;
-                        const py = cy + Math.sin(radAngle) * rPill;
-                        const fontPx = Math.max(18, Math.round(outerR * 0.044));
-                        ctx.save();
-                        ctx.font = `800 ${fontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-                        const tw = ctx.measureText(textVal).width;
-                        const padX = 8;
-                        const boxW = tw + padX * 2;
-                        const boxH = fontPx + 8;
-                        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-                        ctx.strokeStyle = 'rgba(251, 146, 60, 0.95)';
-                        ctx.lineWidth = 1.5;
-                        ctx.beginPath();
-                        if (typeof ctx.roundRect === 'function') {
-                            ctx.roundRect(px - boxW / 2, py - boxH / 2, boxW, boxH, 6);
-                        } else {
-                            ctx.rect(px - boxW / 2, py - boxH / 2, boxW, boxH);
-                        }
-                        ctx.fill();
-                        ctx.stroke();
-                        ctx.fillStyle = '#fff7ed';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(textVal, px, py);
-                        ctx.restore();
-                    };
-                    drawRayTimePill(riseRad, riseSetTimes.sunriseStr);
-                    drawRayTimePill(setRad, riseSetTimes.sunsetStr);
-                }
             }
 
             if (sunNow && sunNow.elevationDeg > 0.5) {
@@ -2897,6 +2908,179 @@
             return 'UTC';
         }
 
+        function getLastSundayOfMonth(year, month) {
+            const lastDay = new Date(Date.UTC(year, month + 1, 0, 12, 0, 0));
+            const dayOfWeek = lastDay.getUTCDay();
+            return lastDay.getUTCDate() - dayOfWeek;
+        }
+
+        function getNthSundayOfMonth(year, month, nth) {
+            const firstDow = new Date(Date.UTC(year, month, 1, 12, 0, 0)).getUTCDay();
+            const firstSunday = 1 + ((7 - firstDow) % 7);
+            return firstSunday + ((nth - 1) * 7);
+        }
+
+        function getDstRuleForLocation(lat, lon) {
+            let tz = '';
+            try {
+                if (!Number.isNaN(lat) && !Number.isNaN(lon) && typeof tzlookup === 'function') {
+                    tz = tzlookup(lat, lon) || '';
+                }
+            } catch (e) {
+                tz = '';
+            }
+
+            if (!tz) return 'eu';
+
+            if (tz.startsWith('Africa/') || tz.startsWith('Asia/') || tz.startsWith('Indian/')) {
+                return 'none';
+            }
+
+            const noDstZones = new Set([
+                'America/Phoenix',
+                'America/Hermosillo',
+                'America/Mazatlan',
+                'America/Cancun',
+                'America/Regina',
+                'America/Swift_Current',
+                'America/Panama',
+                'America/Jamaica',
+                'America/Bogota',
+                'America/Lima',
+                'America/Guayaquil',
+                'America/Caracas',
+                'America/La_Paz',
+                'America/Santiago',
+                'America/Argentina/Buenos_Aires',
+                'America/Sao_Paulo',
+                'America/Montevideo',
+                'Pacific/Honolulu',
+                'Pacific/Guam',
+                'Australia/Perth',
+                'Australia/Brisbane',
+                'Australia/Darwin'
+            ]);
+            if (noDstZones.has(tz)) {
+                return 'none';
+            }
+
+            if (tz === 'Pacific/Auckland') {
+                return 'nz';
+            }
+            if (tz.startsWith('Australia/')) {
+                return 'au';
+            }
+            if (tz.startsWith('America/') || tz === 'Pacific/Honolulu') {
+                return 'us';
+            }
+            if (tz.startsWith('Europe/') || tz === 'Atlantic/Canary' || tz === 'Atlantic/Faroe' || tz === 'Atlantic/Reykjavik') {
+                return tz === 'Atlantic/Reykjavik' ? 'none' : 'eu';
+            }
+
+            return 'eu';
+        }
+
+        function evaluateDstByRule(rule, year, month, day, hour = 12, minute = 0, second = 0) {
+            if (rule === 'none') return false;
+
+            if (rule === 'eu') {
+                const marchLast = getLastSundayOfMonth(year, 2);
+                const octLast = getLastSundayOfMonth(year, 9);
+                if (month < 2 || month > 9) return false;
+                if (month > 2 && month < 9) return true;
+                if (month === 2) {
+                    if (day > marchLast) return true;
+                    if (day < marchLast) return false;
+                    return (hour > 2) || (hour === 2 && (minute > 0 || second > 0));
+                }
+                if (month === 9) {
+                    if (day < octLast) return true;
+                    if (day > octLast) return false;
+                    return hour < 3;
+                }
+                return false;
+            }
+
+            if (rule === 'us') {
+                const marchSecond = getNthSundayOfMonth(year, 2, 2);
+                const novFirst = getNthSundayOfMonth(year, 10, 1);
+                if (month < 2 || month > 10) return false;
+                if (month > 2 && month < 10) return true;
+                if (month === 2) {
+                    if (day > marchSecond) return true;
+                    if (day < marchSecond) return false;
+                    return (hour > 2) || (hour === 2 && (minute > 0 || second > 0));
+                }
+                if (month === 10) {
+                    if (day < novFirst) return true;
+                    if (day > novFirst) return false;
+                    return hour < 2;
+                }
+                return false;
+            }
+
+            if (rule === 'au') {
+                const octFirst = getNthSundayOfMonth(year, 9, 1);
+                const aprFirst = getNthSundayOfMonth(year, 3, 1);
+                if (month > 9 || month < 3) return true;
+                if (month === 9) {
+                    if (day > octFirst) return true;
+                    if (day < octFirst) return false;
+                    return (hour > 2) || (hour === 2 && (minute > 0 || second > 0));
+                }
+                if (month === 3) {
+                    if (day < aprFirst) return true;
+                    if (day > aprFirst) return false;
+                    return hour < 3;
+                }
+                return false;
+            }
+
+            if (rule === 'nz') {
+                const sepLast = getLastSundayOfMonth(year, 8);
+                const aprFirst = getNthSundayOfMonth(year, 3, 1);
+                if (month > 8 || month < 3) return true;
+                if (month === 8) {
+                    if (day > sepLast) return true;
+                    if (day < sepLast) return false;
+                    return (hour > 2) || (hour === 2 && (minute > 0 || second > 0));
+                }
+                if (month === 3) {
+                    if (day < aprFirst) return true;
+                    if (day > aprFirst) return false;
+                    return hour < 3;
+                }
+                return false;
+            }
+
+            return false;
+        }
+
+        function getDstRuleSummaryList() {
+            return [
+                {
+                    area: "Europa e aree UE-like",
+                    rule: "Inizia l'ultima domenica di marzo (02:00 → 03:00) e finisce l'ultima domenica di ottobre (03:00 → 02:00)."
+                },
+                {
+                    area: "Nord America (USA e Canada, dove applicata)",
+                    rule: "Inizia la 2ª domenica di marzo (02:00 → 03:00) e finisce la 1ª domenica di novembre (02:00 → 01:00). Escluse zone senza ora legale (es. Phoenix, Hawaii, gran parte del Saskatchewan)."
+                },
+                {
+                    area: "Australia (stati con ora legale)",
+                    rule: "Emisfero australe: inizia la 1ª domenica di ottobre e finisce la 1ª domenica di aprile. Perth, Brisbane e Darwin non applicano l'ora legale."
+                },
+                {
+                    area: "Nuova Zelanda",
+                    rule: "Emisfero australe: inizia l'ultima domenica di settembre e finisce la 1ª domenica di aprile."
+                },
+                {
+                    area: "Asia, gran parte dell'Africa e Sud America",
+                    rule: "In molte nazioni l'ora legale non viene applicata e il fuso resta costante tutto l'anno; in alcuni paesi (es. Cile o aree con regole proprie) seguono calendari dedicati."
+                }
+            ];
+        }
+
         function getPreciseStandardTimezone(lat, lon) {
             if (lat >= 65.4 && lat <= 66.2 && lon >= -169.5 && lon <= -168.3) {
                 return (lon < -168.9) ? 12 : -9;
@@ -2911,7 +3095,7 @@
                 const tzString = safeResolveTzName(lat, lon);
                 if (tzString && tzString !== 'UTC') {
                     const now = getActiveDate();
-                    const janDate = new Date(now.getFullYear(), 0, 15);
+                    const janDate = new Date(now.getUTCFullYear(), 0, 15);
 
                     const dtf = new Intl.DateTimeFormat('en-US', {
                         timeZone: tzString,
@@ -2937,40 +3121,107 @@
             const isAuto = safeGetStorage('sunclock_auto_dst') !== 'false';
             const manualDst = safeGetStorage('sunclock_dst') === 'true';
 
-            if (isAuto && !isNaN(lat) && !isNaN(lon)) {
-                try {
-                    const tzString = safeResolveTzName(lat, lon);
-                    if (tzString && tzString !== 'UTC') {
-                        if (tzString.startsWith('Africa/')) return false;
-
-                        const dtf = new Intl.DateTimeFormat('en-US', {
-                            timeZone: tzString,
-                            timeZoneName: 'shortOffset'
-                        });
-                        const parts = dtf.formatToParts(date);
-                        const offsetPart = parts.find(p => p.type === 'timeZoneName');
-                        if (offsetPart) {
-                            const match = offsetPart.value.match(/GMT([+-]\d+)(?::(\d+))?/);
-                            if (match) {
-                                const currentOffset = parseInt(match[1], 10);
-                                const standardBaseOffset = getPreciseStandardTimezone(lat, lon);
-                                return currentOffset > standardBaseOffset;
-                            }
-                        }
-                    }
-                } catch (e) {}
+            if (!isAuto) {
+                return manualDst;
             }
-            return manualDst;
+
+            const rule = getDstRuleForLocation(lat, lon);
+            const stdOffset = getPreciseStandardTimezone(lat, lon);
+            const d = date || getActiveDate();
+            const localProbe = new Date(d.getTime() + stdOffset * 3600000);
+            return evaluateDstByRule(
+                rule,
+                localProbe.getUTCFullYear(),
+                localProbe.getUTCMonth(),
+                localProbe.getUTCDate(),
+                localProbe.getUTCHours(),
+                localProbe.getUTCMinutes(),
+                localProbe.getUTCSeconds()
+            );
         }
 
-        function isDstActiveForCoords(lat, lon) {
-            return getCurrentDstStateForCoords(lat, lon, getActiveDate());
+        function isDstActiveForCoords(lat, lon, date = null) {
+            return getCurrentDstStateForCoords(lat, lon, date || getActiveDate());
         }
 
-        function getLocalOffsetHoursForMap(lat, lon) {
+        function getLocalOffsetHoursForMap(lat, lon, date = null) {
             const std = getPreciseStandardTimezone(lat, lon);
-            const dst = isDstActiveForCoords(lat, lon);
+            const dst = isDstActiveForCoords(lat, lon, date || getActiveDate());
             return std + (dst ? 1 : 0);
+        }
+
+        function syncDstControlsInMenu() {
+            if (typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
+            const isAuto = safeGetStorage('sunclock_auto_dst') !== 'false';
+            const manualDst = safeGetStorage('sunclock_dst') === 'true';
+            const activeDst = getCurrentDstStateForCoords(currentLat, currentLon, getActiveDate());
+            const rule = getDstRuleForLocation(currentLat, currentLon);
+
+            const autoCb = document.getElementById('toggle-auto-dst');
+            const manualCb = document.getElementById('toggle-manual-dst');
+            const manualRow = document.getElementById('manual-dst-row');
+            const badgeEl = document.getElementById('dst-rule-badge');
+            const summaryEl = document.getElementById('dst-active-rule-summary');
+            const listEl = document.getElementById('dst-rules-list');
+
+            if (autoCb) autoCb.checked = isAuto;
+            if (manualCb) {
+                manualCb.disabled = isAuto;
+                manualCb.checked = isAuto ? activeDst : manualDst;
+            }
+            if (manualRow) {
+                manualRow.classList.toggle('disabled', isAuto);
+            }
+            if (badgeEl) {
+                badgeEl.textContent = isAuto ? 'Auto' : 'Manuale';
+            }
+
+            const ruleLabels = {
+                eu: "Europa (ultima dom. marzo → ultima dom. ottobre)",
+                us: "Nord America (2ª dom. marzo → 1ª dom. novembre)",
+                au: "Australia (1ª dom. ottobre → 1ª dom. aprile)",
+                nz: "Nuova Zelanda (ultima dom. settembre → 1ª dom. aprile)",
+                none: "Nessun cambio d'ora automatico per quest'area"
+            };
+
+            if (summaryEl) {
+                summaryEl.textContent = `Regola area: ${ruleLabels[rule] || ruleLabels.eu}`;
+            }
+
+            if (listEl && listEl.children.length === 0) {
+                listEl.innerHTML = getDstRuleSummaryList().map(item => `
+                    <div class="menu-dst-item">
+                        <strong>${item.area}</strong>
+                        <span>${item.rule}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function onToggleAutoDst(checked) {
+            safeSetStorage('sunclock_auto_dst', checked ? 'true' : 'false');
+            if (checked && typeof currentLat !== 'undefined' && typeof currentLon !== 'undefined') {
+                const autoDstNow = getCurrentDstStateForCoords(currentLat, currentLon, getActiveDate());
+                safeSetStorage('sunclock_dst', autoDstNow ? 'true' : 'false');
+            }
+            syncDstControlsInMenu();
+            updateSelectedClock();
+        }
+
+        function onToggleManualDst(checked) {
+            if (safeGetStorage('sunclock_auto_dst') !== 'false') return;
+            safeSetStorage('sunclock_dst', checked ? 'true' : 'false');
+            syncDstControlsInMenu();
+            updateSelectedClock();
+        }
+
+        function toggleDstRulesList() {
+            const listEl = document.getElementById('dst-rules-list');
+            if (!listEl) return;
+            if (listEl.children.length === 0) {
+                syncDstControlsInMenu();
+            }
+            listEl.classList.toggle('open');
         }
 
         function formatUtcOffsetValue(offsetVal) {
@@ -3013,36 +3264,6 @@
             const utcMs = now.getTime();
             const std = getPreciseStandardTimezone(lat, lon);
             const dst = getCurrentDstStateForCoords(lat, lon, now);
-
-            try {
-                const tzString = safeResolveTzName(lat, lon);
-                if (tzString && tzString !== 'UTC') {
-                    const formatter = new Intl.DateTimeFormat('en-GB', {
-                        timeZone: tzString,
-                        year: 'numeric',
-                        month: '2-digit',
-                        day: '2-digit',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false
-                    });
-                    const parts = formatter.formatToParts(now);
-                    const timeObj = {};
-                    parts.forEach(p => { timeObj[p.type] = p.value; });
-
-                    if (timeObj.day && timeObj.month && timeObj.year && timeObj.hour && timeObj.minute && timeObj.second) {
-                        const hhNorm = timeObj.hour === '24' ? '00' : timeObj.hour;
-                        return {
-                            timeStr: `${hhNorm}:${timeObj.minute}:${timeObj.second}`,
-                            dateStr: `${timeObj.day}/${timeObj.month}/${timeObj.year}`,
-                            isoDate: `${timeObj.year}-${timeObj.month}-${timeObj.day}`,
-                            isoTime: `${hhNorm}:${timeObj.minute}:${timeObj.second}`
-                        };
-                    }
-                }
-            } catch (e) {}
-
             return formatFromOffsetMs(utcMs, std + (dst ? 1 : 0));
         }
 
@@ -3110,12 +3331,14 @@
         }
 
         function refreshTimezoneAndOffsetDisplay() {
+            const activeDate = getActiveDate();
             const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
-            const dstActive = isDstActiveForCoords(currentLat, currentLon);
+            const dstActive = isDstActiveForCoords(currentLat, currentLon, activeDate);
             const effectiveOffset = stdOffset + (dstActive ? 1 : 0);
             const offEl = document.getElementById('selected-offset');
             if (offEl) offEl.textContent = formatOffsetText(effectiveOffset, dstActive, stdOffset);
-            updateNightIndicator(currentLat, currentLon, getActiveDate());
+            updateNightIndicator(currentLat, currentLon, activeDate);
+            syncDstControlsInMenu();
         }
 
         function updateSelectedClock() {
@@ -3814,7 +4037,7 @@
                 }).addTo(sunGroup);
             }
 
-            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
+            const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon, activeDate);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
 
             sampleHours.forEach((localHour) => {
@@ -4348,6 +4571,7 @@
             recoverFromBackNavigation();
         });
 
+        syncDstControlsInMenu();
         syncCompassThemeSelect();
         syncTimeStepControls(false);
         syncPoleControlsState();
