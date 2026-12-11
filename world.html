@@ -1103,9 +1103,9 @@
                     <select
                         id="utc-select"
                         class="utc-select"
-                        oninput="selectQuickOffset(this.value)"
-                        onchange="selectQuickOffset(this.value)"
-                        onblur="closeQuickOffsetSelect()"
+                        oninput="handleQuickSelectChangeOrClose(this.value)"
+                        onchange="handleQuickSelectChangeOrClose(this.value)"
+                        onblur="handleQuickSelectBlur()"
                     >
                         <option value="">Seleziona una città per fuso (o chiudi)</option>
                     </select>
@@ -1756,6 +1756,32 @@
             if (!sel) return;
             sel.value = '';
             try { sel.blur(); } catch (e) {}
+            try { sel.dispatchEvent(new Event('blur')); } catch (e) {}
+        }
+
+        function handleQuickSelectBlur() {
+            setTimeout(() => {
+                const sel = document.getElementById('utc-select');
+                if (sel && document.activeElement !== sel) {
+                    sel.value = '';
+                }
+            }, 60);
+        }
+
+        function handleQuickSelectChangeOrClose(val) {
+            if (val === '' || val === null || typeof val === 'undefined') {
+                closeTopMenu();
+                return;
+            }
+            const idx = parseInt(val, 10);
+            if (Number.isNaN(idx) || !quickPresets[idx]) {
+                closeTopMenu();
+                return;
+            }
+            const item = quickPresets[idx];
+            map.setView([item.lat, item.lon], 6);
+            handleMapClick(item.lat, item.lon, false, true, item.name);
+            closeTopMenu();
         }
 
         function collapseNestedMenuDropdowns() {
@@ -5290,19 +5316,7 @@
         });
 
         function selectQuickOffset(val) {
-            if (val === '' || val === null || typeof val === 'undefined') {
-                closeTopMenu();
-                return;
-            }
-            const idx = parseInt(val, 10);
-            if (Number.isNaN(idx) || !quickPresets[idx]) {
-                closeTopMenu();
-                return;
-            }
-            const item = quickPresets[idx];
-            map.setView([item.lat, item.lon], 6);
-            handleMapClick(item.lat, item.lon, false, true, item.name);
-            closeTopMenu();
+            handleQuickSelectChangeOrClose(val);
         }
 
         function recoverFromBackNavigation() {
