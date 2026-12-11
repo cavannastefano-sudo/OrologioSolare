@@ -434,8 +434,9 @@
             color: var(--accent-gold);
         }
 
-        .tz-city-btn.home-city {
-            border-color: rgba(34, 197, 94, 0.55);
+        .tz-city-btn.active-place {
+            border-color: rgba(34, 197, 94, 0.75);
+            background: rgba(34, 197, 94, 0.14);
             color: #86efac;
         }
 
@@ -1030,8 +1031,13 @@
 
                 <div class="menu-utc-box">
                     <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
-                    <select id="utc-select" class="utc-select" onchange="selectQuickOffset(this.value)">
-                        <option value="">Seleziona una città per fuso...</option>
+                    <select
+                        id="utc-select"
+                        class="utc-select"
+                        onchange="selectQuickOffset(this.value)"
+                        onblur="closeQuickOffsetSelect()"
+                    >
+                        <option value="">Seleziona una città per fuso (o chiudi)</option>
                     </select>
                 </div>
 
@@ -1050,7 +1056,7 @@
                     </button>
 
                     <div id="tz-cities-dst-panel" class="menu-accordion-panel">
-                        <div class="menu-dst-rule" id="tz-active-summary">Zona: Europe/Rome • Fuso base: UTC+1</div>
+                        <div class="menu-dst-rule" id="tz-active-summary">📍 Italia - Piacenza • Zona: Europe/Rome • Fuso base: UTC+1</div>
 
                         <div id="tz-world-cities-container" style="display:flex;flex-direction:column;gap:6px;"></div>
 
@@ -1633,7 +1639,15 @@
             return null;
         }
 
+        function closeQuickOffsetSelect() {
+            const sel = document.getElementById('utc-select');
+            if (!sel) return;
+            sel.value = '';
+            try { sel.blur(); } catch (e) {}
+        }
+
         function collapseNestedMenuDropdowns() {
+            closeQuickOffsetSelect();
             const panel = document.getElementById('tz-cities-dst-panel');
             const trigger = document.getElementById('btn-toggle-tz-cities-dst');
             const chevron = document.getElementById('tz-cities-dst-chevron');
@@ -1646,6 +1660,7 @@
         }
 
         function closeTopMenu() {
+            closeQuickOffsetSelect();
             const menu = document.getElementById('top-dropdown-menu');
             const btn = document.querySelector('.menu-toggle-btn');
             if (menu) menu.classList.remove('open');
@@ -1694,13 +1709,22 @@
             if (chevron) chevron.textContent = willOpen ? '▴' : '▾';
         }
 
-        document.addEventListener('click', (e) => {
+        function handleOutsideMenuInteraction(e) {
+            const target = e.target;
+            const quickSelect = document.getElementById('utc-select');
+            if (quickSelect && document.activeElement === quickSelect && target !== quickSelect) {
+                closeQuickOffsetSelect();
+            }
+
             const menu = document.getElementById('top-dropdown-menu');
             const btn = document.querySelector('.menu-toggle-btn');
-            if (menu && menu.classList.contains('open') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+            if (menu && menu.classList.contains('open') && !menu.contains(target) && (!btn || !btn.contains(target))) {
                 closeTopMenu();
             }
-        });
+        }
+
+        document.addEventListener('click', handleOutsideMenuInteraction);
+        document.addEventListener('pointerdown', handleOutsideMenuInteraction, { passive: true });
 
         let isLiveClock = true;
         let simulatedDate = new Date();
@@ -3488,7 +3512,7 @@
                 area: "Europa Centrale & Africa Occidentale",
                 dstNote: "Ora legale UE",
                 cities: [
-                    { name: "Piacenza", lat: 45.0526, lon: 9.6930, isHome: true },
+                    { name: "Piacenza", lat: 45.0526, lon: 9.6930 },
                     { name: "Roma", lat: 41.9028, lon: 12.4964 },
                     { name: "Milano", lat: 45.4642, lon: 9.1900 },
                     { name: "Parigi", lat: 48.8566, lon: 2.3522 },
@@ -3591,6 +3615,27 @@
             }
         ];
 
+        function isCityMatchingActivePlace(city) {
+            if (typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return false;
+            const sameCoords = Math.abs(Number(currentLat) - city.lat) < 0.08 && Math.abs(Number(currentLon) - city.lon) < 0.08;
+            if (sameCoords) return true;
+            const normCurrent = String(currentName || '').toLowerCase();
+            const normCity = String(city.name || '').toLowerCase();
+            return Boolean(normCity && normCurrent.includes(normCity));
+        }
+
+        function refreshActiveCityPinInMenu() {
+            const buttons = document.querySelectorAll('#tz-world-cities-container .tz-city-btn');
+            buttons.forEach((btn) => {
+                const cityName = btn.dataset.cityName || '';
+                const lat = Number(btn.dataset.cityLat);
+                const lon = Number(btn.dataset.cityLon);
+                const isActive = isCityMatchingActivePlace({ name: cityName, lat, lon });
+                btn.classList.toggle('active-place', isActive);
+                btn.textContent = isActive ? `📍 ${cityName}` : cityName;
+            });
+        }
+
         function selectTimezoneCity(cityName, lat, lon) {
             map.setView([lat, lon], 6);
             handleMapClick(lat, lon, false, true, cityName);
@@ -3599,33 +3644,38 @@
 
         function renderTimezoneCitiesAccordion() {
             const container = document.getElementById('tz-world-cities-container');
-            if (!container || container.children.length > 0) return;
+            if (!container) return;
+            if (container.children.length === 0) {
+                WORLD_TIMEZONE_GROUPS.forEach((grp) => {
+                    const card = document.createElement('div');
+                    card.className = 'tz-group-card';
 
-            WORLD_TIMEZONE_GROUPS.forEach((grp) => {
-                const card = document.createElement('div');
-                card.className = 'tz-group-card';
+                    const titleRow = document.createElement('div');
+                    titleRow.className = 'tz-group-title';
+                    titleRow.innerHTML = `<span>${grp.tzLabel} • ${grp.area}</span><span style="color:#38bdf8;font-size:0.65rem;">${grp.dstNote}</span>`;
+                    card.appendChild(titleRow);
 
-                const titleRow = document.createElement('div');
-                titleRow.className = 'tz-group-title';
-                titleRow.innerHTML = `<span>${grp.tzLabel} • ${grp.area}</span><span style="color:#38bdf8;font-size:0.65rem;">${grp.dstNote}</span>`;
-                card.appendChild(titleRow);
+                    const chipsWrap = document.createElement('div');
+                    chipsWrap.className = 'tz-city-chips';
 
-                const chipsWrap = document.createElement('div');
-                chipsWrap.className = 'tz-city-chips';
+                    grp.cities.forEach((c) => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'tz-city-btn';
+                        btn.dataset.cityName = c.name;
+                        btn.dataset.cityLat = String(c.lat);
+                        btn.dataset.cityLon = String(c.lon);
+                        btn.textContent = c.name;
+                        btn.title = `${c.name} (${grp.tzLabel})`;
+                        btn.onclick = () => selectTimezoneCity(c.name, c.lat, c.lon);
+                        chipsWrap.appendChild(btn);
+                    });
 
-                grp.cities.forEach((c) => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = `tz-city-btn${c.isHome ? ' home-city' : ''}`;
-                    btn.textContent = c.isHome ? `📍 ${c.name}` : c.name;
-                    btn.title = `${c.name} (${grp.tzLabel})`;
-                    btn.onclick = () => selectTimezoneCity(c.name, c.lat, c.lon);
-                    chipsWrap.appendChild(btn);
+                    card.appendChild(chipsWrap);
+                    container.appendChild(card);
                 });
-
-                card.appendChild(chipsWrap);
-                container.appendChild(card);
-            });
+            }
+            refreshActiveCityPinInMenu();
         }
 
         function syncTzControlsInMenu() {
@@ -3635,11 +3685,13 @@
             const dstActive = getCurrentDstStateForCoords(currentLat, currentLon, activeDate);
             const effOffset = stdOffset + (dstActive ? 1 : 0);
             const tzName = safeResolveTzName(currentLat, currentLon);
+            const placeLabel = (typeof currentName !== 'undefined' && currentName) ? currentName : 'Posizione';
 
             const summaryEl = document.getElementById('tz-active-summary');
             if (summaryEl) {
-                summaryEl.textContent = `Zona: ${tzName} • Fuso base: UTC${formatUtcOffsetValue(stdOffset)} • Attuale: UTC${formatUtcOffsetValue(effOffset)}`;
+                summaryEl.textContent = `📍 ${placeLabel} • Zona: ${tzName} • Fuso base: UTC${formatUtcOffsetValue(stdOffset)} • Attuale: UTC${formatUtcOffsetValue(effOffset)}`;
             }
+            refreshActiveCityPinInMenu();
         }
 
         function syncDstControlsInMenu() {
@@ -4798,6 +4850,8 @@
                     currentName = fullName;
                     document.getElementById('selected-place').textContent = fullName;
                     document.getElementById('status-msg').textContent = `Selezionato: ${fullName}`;
+                    refreshActiveCityPinInMenu();
+                    syncTzControlsInMenu();
                     saveSelectedPlaceForIndex(currentLat, currentLon, fullName, currentTz, dstActive, effectiveOffset);
 
                     if (autoNavigate) {
@@ -4811,6 +4865,8 @@
                     currentName = fallbackName;
                     document.getElementById('selected-place').textContent = fallbackName;
                     document.getElementById('status-msg').textContent = `Selezionato: ${fallbackName}`;
+                    refreshActiveCityPinInMenu();
+                    syncTzControlsInMenu();
                     saveSelectedPlaceForIndex(currentLat, currentLon, fallbackName, currentTz, dstActive, effectiveOffset);
                     if (autoNavigate) {
                         openSelectedInPosition();
@@ -5017,11 +5073,19 @@
         });
 
         function selectQuickOffset(val) {
+            if (val === '' || val === null || typeof val === 'undefined') {
+                closeQuickOffsetSelect();
+                return;
+            }
             const idx = parseInt(val, 10);
-            if (Number.isNaN(idx) || !quickPresets[idx]) return;
+            if (Number.isNaN(idx) || !quickPresets[idx]) {
+                closeQuickOffsetSelect();
+                return;
+            }
             const item = quickPresets[idx];
             map.setView([item.lat, item.lon], 6);
             handleMapClick(item.lat, item.lon, false, true, item.name);
+            closeQuickOffsetSelect();
             closeTopMenu();
         }
 
