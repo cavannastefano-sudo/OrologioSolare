@@ -1826,6 +1826,11 @@
         const RAD2DEG = 180 / Math.PI;
         const STANDARD_REFRACTION_ELEV_DEG = -0.833;
 
+        function floorToMinuteMs(dateObj) {
+            if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
+            return Math.floor(dateObj.getTime() / 60000) * 60000;
+        }
+
         function toMinuteOfDayLocal(dateObj, lat, lon) {
             if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
             const stdOffset = getPreciseStandardTimezone(lat, lon);
@@ -1835,16 +1840,39 @@
             return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
         }
 
-        function getDaylightMinuteBounds(lat, lon, activeDate) {
+        function getExactDaylightTimestamps(lat, lon, activeDate) {
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const times = window.SunCalc.getTimes(activeDate, lat, lon);
+                // Usa mezzogiorno locale così getTimes restituisce sempre l'alba e il tramonto del giorno selezionato
+                const stdOffset = getPreciseStandardTimezone(lat, lon);
+                const dstApprox = getCurrentDstStateForCoords(lat, lon, activeDate);
+                const effOffset = stdOffset + (dstApprox ? 1 : 0);
+                const shifted = new Date(activeDate.getTime() + effOffset * 3600000);
+                const noonLocalAsUtc = new Date(Date.UTC(
+                    shifted.getUTCFullYear(),
+                    shifted.getUTCMonth(),
+                    shifted.getUTCDate(),
+                    12, 0, 0
+                ));
+                const noonRef = new Date(noonLocalAsUtc.getTime() - effOffset * 3600000);
+                const times = window.SunCalc.getTimes(noonRef, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
-                        riseMin: toMinuteOfDayLocal(times.sunrise, lat, lon),
-                        setMin: toMinuteOfDayLocal(times.sunset, lat, lon)
+                        riseMinMs: floorToMinuteMs(times.sunrise),
+                        setMinMs: floorToMinuteMs(times.sunset)
                     };
                 }
+            }
+            return null;
+        }
+
+        function getDaylightMinuteBounds(lat, lon, activeDate) {
+            const exactTs = getExactDaylightTimestamps(lat, lon, activeDate);
+            if (exactTs && exactTs.riseMinMs !== null && exactTs.setMinMs !== null) {
+                return {
+                    riseMin: toMinuteOfDayLocal(new Date(exactTs.riseMinMs), lat, lon),
+                    setMin: toMinuteOfDayLocal(new Date(exactTs.setMinMs), lat, lon)
+                };
             }
             const stdOffset = getPreciseStandardTimezone(lat, lon);
             const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
@@ -1871,6 +1899,12 @@
         }
 
         function isSunDayAtExactMinute(lat, lon, activeDate, fallbackSun) {
+            const nowMinMs = floorToMinuteMs(activeDate);
+            const exactTs = getExactDaylightTimestamps(lat, lon, activeDate);
+            if (nowMinMs !== null && exactTs && exactTs.riseMinMs !== null && exactTs.setMinMs !== null) {
+                return nowMinMs >= exactTs.riseMinMs && nowMinMs <= exactTs.setMinMs;
+            }
+
             const nowMin = toMinuteOfDayLocal(activeDate, lat, lon);
             const bounds = getDaylightMinuteBounds(lat, lon, activeDate);
             if (nowMin === null || !bounds || bounds.riseMin === null || bounds.setMin === null) {
@@ -1883,8 +1917,16 @@
         }
 
         function shouldCastPoleShadowAtExactMinute(lat, lon, activeDate, sunPos) {
-            if (!sunPos || sunPos.elevationDeg <= 0.5) return false;
+            if (!sunPos) return false;
             return isSunDayAtExactMinute(lat, lon, activeDate, sunPos);
+        }
+
+        function getShadowElevationDeg(sunPos) {
+            if (!sunPos || typeof sunPos.elevationDeg !== 'number' || Number.isNaN(sunPos.elevationDeg)) {
+                return 0.5;
+            }
+            // All'alba/tramonto esatto l'altitudine reale è circa -0.833°: usiamo un minimo positivo piccolo così l'ombra parte subito dal minuto esatto
+            return Math.max(0.5, sunPos.elevationDeg + Math.abs(STANDARD_REFRACTION_ELEV_DEG));
         }
 
         function isMoonDayAtExactMinute(lat, lon, activeDate, fallbackMoon) {
@@ -2005,7 +2047,15 @@
             const offsetHours = stdOffset + (dstActive ? 1 : 0);
 
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const times = window.SunCalc.getTimes(activeDate, lat, lon);
+                const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
+                const noonLocalAsUtc = new Date(Date.UTC(
+                    shifted.getUTCFullYear(),
+                    shifted.getUTCMonth(),
+                    shifted.getUTCDate(),
+                    12, 0, 0
+                ));
+                const noonRef = new Date(noonLocalAsUtc.getTime() - offsetHours * 3600000);
+                const times = window.SunCalc.getTimes(noonRef, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
@@ -2705,7 +2755,7 @@
             if (shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sunNow)) {
                 const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
                 const shadowRad = azToRad(shadowAzDeg);
-                const elevRad = Math.max(0.5, sunNow.elevationDeg) * DEG2RAD;
+                const elevRad = getShadowElevationDeg(sunNow) * DEG2RAD;
                 const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
                 const ratioToPole = Math.min(4.5, realShadowMeters / Math.max(1, poleHeightMeters));
                 const baseShadowLen = innerR * 0.11;
@@ -3230,7 +3280,7 @@
                     if (pos && typeof pos.azimuth === 'number' && typeof pos.altitude === 'number') {
                         const azimuthDeg = ((180 + pos.azimuth * RAD2DEG) % 360 + 360) % 360;
                         const elevationDeg = pos.altitude * RAD2DEG;
-                        return { azimuthDeg, elevationDeg, isUp: elevationDeg > 0 };
+                        return { azimuthDeg, elevationDeg, isUp: elevationDeg > STANDARD_REFRACTION_ELEV_DEG };
                     }
                 } catch (e) {}
             }
@@ -4052,8 +4102,9 @@
             const utcHours = activeDate.getUTCHours() + activeDate.getUTCMinutes() / 60 + activeDate.getUTCSeconds() / 3600;
             const solsticeDayOfYear = isSummer ? 172 : 355;
             const pos = computeSolarPositionForUtcHours(lat, lon, utcHours, solsticeDayOfYear);
-            if (!pos || pos.elevationDeg <= 0.5) return 0;
-            return poleHeightMeters / Math.tan(pos.elevationDeg * DEG2RAD);
+            const effElev = getShadowElevationDeg(pos);
+            if (!pos || effElev <= 0.5) return 0;
+            return poleHeightMeters / Math.tan(effElev * DEG2RAD);
         }
 
         function getSublunarPoint(date) {
@@ -4212,7 +4263,7 @@
             if (!hasShadowAtMinute) {
                 if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
             } else {
-                const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
+                const elevRad = getShadowElevationDeg(sun) * DEG2RAD;
                 const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
                 if (readoutEl) {
                     readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
@@ -4255,7 +4306,7 @@
                 return;
             }
 
-            const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
+            const elevRad = getShadowElevationDeg(sun) * DEG2RAD;
             const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
             const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
             const currentZoom = map.getZoom();
