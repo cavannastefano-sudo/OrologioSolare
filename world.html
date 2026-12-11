@@ -390,24 +390,6 @@
             border-color: var(--accent-gold);
         }
 
-        .step-confirm-btn {
-            flex: 0 0 auto;
-            height: 34px;
-            background: var(--accent-green);
-            color: #06210f;
-            border: none;
-            border-radius: 8px;
-            padding: 0 9px;
-            font-size: 0.72rem;
-            font-weight: 800;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .step-confirm-btn:hover {
-            filter: brightness(1.06);
-        }
-
         .menu-toggle-row {
             display: flex;
             align-items: center;
@@ -1130,21 +1112,14 @@
                 <div class="menu-utc-box">
                     <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
                     <div class="utc-select-row">
-                        <select
-                            id="utc-select"
-                            class="utc-select"
-                            oninput="handleQuickSelectChangeOrClose(this.value)"
-                            onchange="handleQuickSelectChangeOrClose(this.value)"
-                            onclick="handleQuickSelectClick(this)"
-                            onblur="handleQuickSelectBlur()"
-                        >
-                            <option value="">Seleziona una città per fuso (o chiudi)</option>
+                        <select id="utc-select" class="utc-select" onchange="selectQuickOffset(this.value)">
+                            <option value="">Seleziona una città per fuso...</option>
                         </select>
                         <button
                             type="button"
                             class="utc-close-btn"
-                            title="Chiudi tenda menu"
-                            aria-label="Chiudi tenda menu"
+                            title="Chiudi menu"
+                            aria-label="Chiudi menu"
                             onclick="closeTopMenu()"
                         >✕</button>
                     </div>
@@ -1238,12 +1213,6 @@
                             <option value="days">giorni</option>
                         </select>
                         <button type="button" class="step-reset-btn" onclick="resetTimeStepDefault()">15m</button>
-                        <button
-                            type="button"
-                            class="step-confirm-btn"
-                            title="Conferma passo e chiudi tenda"
-                            onclick="onManualTimeStepCommit(document.getElementById('time-step-value-input').value, document.getElementById('time-step-unit-select').value); closeTopMenu();"
-                        >OK</button>
                     </div>
                 </div>
 
@@ -1790,67 +1759,11 @@
             return null;
         }
 
-        function closeQuickOffsetSelect() {
-            const sel = document.getElementById('utc-select');
-            if (!sel) return;
-            sel.value = '';
-            try { sel.blur(); } catch (e) {}
-            try { sel.dispatchEvent(new Event('blur')); } catch (e) {}
-        }
-
-        function handleQuickSelectClick(sel) {
-            if (!sel) return;
-            if (sel.value === '') {
-                sel.dataset.openedEmpty = '1';
-            }
-        }
-
-        function handleQuickSelectBlur() {
-            setTimeout(() => {
-                const sel = document.getElementById('utc-select');
-                if (sel && document.activeElement !== sel) {
-                    sel.value = '';
-                    delete sel.dataset.openedEmpty;
-                }
-            }, 60);
-        }
-
-        function handleQuickSelectChangeOrClose(val) {
-            if (val === '' || val === null || typeof val === 'undefined') {
-                closeTopMenu();
-                return;
-            }
-            const idx = parseInt(val, 10);
-            if (Number.isNaN(idx) || !quickPresets[idx]) {
-                closeTopMenu();
-                return;
-            }
-            const item = quickPresets[idx];
-            map.setView([item.lat, item.lon], 6);
-            handleMapClick(item.lat, item.lon, false, true, item.name);
-            closeTopMenu();
-        }
-
-        function collapseNestedMenuDropdowns() {
-            closeQuickOffsetSelect();
-            const panel = document.getElementById('tz-cities-dst-panel');
-            const trigger = document.getElementById('btn-toggle-tz-cities-dst');
-            const chevron = document.getElementById('tz-cities-dst-chevron');
-            const dstList = document.getElementById('dst-rules-list');
-
-            if (panel) panel.classList.remove('open');
-            if (trigger) trigger.setAttribute('aria-expanded', 'false');
-            if (chevron) chevron.textContent = '▾';
-            if (dstList) dstList.classList.remove('open');
-        }
-
         function closeTopMenu() {
-            closeQuickOffsetSelect();
             const menu = document.getElementById('top-dropdown-menu');
             const btn = document.querySelector('.menu-toggle-btn');
             if (menu) menu.classList.remove('open');
             if (btn) btn.setAttribute('aria-expanded', 'false');
-            collapseNestedMenuDropdowns();
         }
 
         function toggleTopMenu(e) {
@@ -1861,7 +1774,6 @@
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
             if (isOpen) {
-                collapseNestedMenuDropdowns();
                 renderTimezoneCitiesAccordion();
                 syncTzControlsInMenu();
                 syncDstControlsInMenu();
@@ -1870,8 +1782,6 @@
                 if (typeof syncPoleControlsState === 'function') {
                     syncPoleControlsState();
                 }
-            } else {
-                collapseNestedMenuDropdowns();
             }
         }
 
@@ -1885,31 +1795,19 @@
                 renderTimezoneCitiesAccordion();
                 syncTzControlsInMenu();
                 syncDstControlsInMenu();
-            } else {
-                const dstList = document.getElementById('dst-rules-list');
-                if (dstList) dstList.classList.remove('open');
             }
             panel.classList.toggle('open', willOpen);
             if (trigger) trigger.setAttribute('aria-expanded', String(willOpen));
             if (chevron) chevron.textContent = willOpen ? '▴' : '▾';
         }
 
-        function handleOutsideMenuInteraction(e) {
-            const target = e.target;
-            const quickSelect = document.getElementById('utc-select');
-            if (quickSelect && document.activeElement === quickSelect && target !== quickSelect) {
-                closeQuickOffsetSelect();
-            }
-
+        document.addEventListener('click', (e) => {
             const menu = document.getElementById('top-dropdown-menu');
             const btn = document.querySelector('.menu-toggle-btn');
-            if (menu && menu.classList.contains('open') && !menu.contains(target) && (!btn || !btn.contains(target))) {
+            if (menu && menu.classList.contains('open') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
                 closeTopMenu();
             }
-        }
-
-        document.addEventListener('click', handleOutsideMenuInteraction);
-        document.addEventListener('pointerdown', handleOutsideMenuInteraction, { passive: true });
+        });
 
         let isLiveClock = true;
         let simulatedDate = new Date();
@@ -5363,7 +5261,14 @@
         });
 
         function selectQuickOffset(val) {
-            handleQuickSelectChangeOrClose(val);
+            if (val === '') return;
+            const idx = parseInt(val, 10);
+            if (Number.isNaN(idx) || !quickPresets[idx]) return;
+            const item = quickPresets[idx];
+            map.setView([item.lat, item.lon], 6);
+            handleMapClick(item.lat, item.lon, false, true, item.name);
+            selectEl.value = '';
+            closeTopMenu();
         }
 
         function recoverFromBackNavigation() {
@@ -5405,7 +5310,6 @@
             recoverFromBackNavigation();
         });
 
-        collapseNestedMenuDropdowns();
         renderTimezoneCitiesAccordion();
         syncTzControlsInMenu();
         syncDstControlsInMenu();
