@@ -272,6 +272,27 @@
             gap: 6px;
         }
 
+        .utc-ok-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            min-width: 42px;
+            background: var(--accent-green);
+            color: #06210f;
+            border: none;
+            border-radius: 8px;
+            padding: 0 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .utc-ok-btn:hover {
+            filter: brightness(1.06);
+        }
+
         .utc-close-btn {
             flex: 0 0 auto;
             height: 34px;
@@ -1112,9 +1133,16 @@
                 <div class="menu-utc-box">
                     <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
                     <div class="utc-select-row">
-                        <select id="utc-select" class="utc-select" onchange="selectQuickOffset(this.value)">
+                        <select id="utc-select" class="utc-select">
                             <option value="">Seleziona una città per fuso...</option>
                         </select>
+                        <button
+                            type="button"
+                            class="utc-ok-btn"
+                            title="Conferma selezione e chiudi menu"
+                            aria-label="Conferma selezione e chiudi menu"
+                            onclick="confirmQuickOffsetAndClose()"
+                        >OK</button>
                         <button
                             type="button"
                             class="utc-close-btn"
@@ -5260,14 +5288,17 @@
             selectEl.appendChild(opt);
         });
 
-        function selectQuickOffset(val) {
-            if (val === '') return;
-            const idx = parseInt(val, 10);
-            if (Number.isNaN(idx) || !quickPresets[idx]) return;
-            const item = quickPresets[idx];
-            map.setView([item.lat, item.lon], 6);
-            handleMapClick(item.lat, item.lon, false, true, item.name);
-            selectEl.value = '';
+        function confirmQuickOffsetAndClose() {
+            const val = selectEl ? selectEl.value : '';
+            if (val !== '') {
+                const idx = parseInt(val, 10);
+                if (!Number.isNaN(idx) && quickPresets[idx]) {
+                    const item = quickPresets[idx];
+                    map.setView([item.lat, item.lon], 6);
+                    handleMapClick(item.lat, item.lon, false, true, item.name);
+                }
+                selectEl.value = '';
+            }
             closeTopMenu();
         }
 
