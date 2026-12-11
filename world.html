@@ -266,6 +266,33 @@
             opacity: 0.48;
         }
 
+        .utc-select-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .utc-close-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            min-width: 34px;
+            background: var(--bg-input);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .utc-close-btn:hover {
+            border-color: var(--accent-gold);
+            background: rgba(251, 191, 36, 0.14);
+        }
+
         .field-label {
             font-size: 0.72rem;
             color: var(--text-muted);
@@ -273,7 +300,9 @@
         }
 
         .utc-select {
+            flex: 1 1 auto;
             width: 100%;
+            min-width: 0;
             height: 34px;
             background: var(--bg-input);
             color: var(--text-main);
@@ -1100,15 +1129,25 @@
 
                 <div class="menu-utc-box">
                     <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
-                    <select
-                        id="utc-select"
-                        class="utc-select"
-                        oninput="handleQuickSelectChangeOrClose(this.value)"
-                        onchange="handleQuickSelectChangeOrClose(this.value)"
-                        onblur="handleQuickSelectBlur()"
-                    >
-                        <option value="">Seleziona una città per fuso (o chiudi)</option>
-                    </select>
+                    <div class="utc-select-row">
+                        <select
+                            id="utc-select"
+                            class="utc-select"
+                            oninput="handleQuickSelectChangeOrClose(this.value)"
+                            onchange="handleQuickSelectChangeOrClose(this.value)"
+                            onclick="handleQuickSelectClick(this)"
+                            onblur="handleQuickSelectBlur()"
+                        >
+                            <option value="">Seleziona una città per fuso (o chiudi)</option>
+                        </select>
+                        <button
+                            type="button"
+                            class="utc-close-btn"
+                            title="Chiudi tenda menu"
+                            aria-label="Chiudi tenda menu"
+                            onclick="closeTopMenu()"
+                        >✕</button>
+                    </div>
                 </div>
 
                 <div class="menu-accordion-box">
@@ -1759,11 +1798,19 @@
             try { sel.dispatchEvent(new Event('blur')); } catch (e) {}
         }
 
+        function handleQuickSelectClick(sel) {
+            if (!sel) return;
+            if (sel.value === '') {
+                sel.dataset.openedEmpty = '1';
+            }
+        }
+
         function handleQuickSelectBlur() {
             setTimeout(() => {
                 const sel = document.getElementById('utc-select');
                 if (sel && document.activeElement !== sel) {
                     sel.value = '';
+                    delete sel.dataset.openedEmpty;
                 }
             }, 60);
         }
