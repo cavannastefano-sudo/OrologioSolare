@@ -1545,32 +1545,59 @@
             if (cb) cb.checked = Boolean(compassReplacesMap);
         }
 
-        function formatLocalHoursToHHMM(localHours) {
-            const norm = ((localHours % 24) + 24) % 24;
-            let hh = Math.floor(norm);
-            let mm = Math.round((norm - hh) * 60);
-            if (mm >= 60) {
-                mm = 0;
-                hh = (hh + 1) % 24;
-            }
-            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        function formatDateInOffsetHHMM(dateObj, offsetHours) {
+            if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return '--:--';
+            const shifted = new Date(dateObj.getTime() + offsetHours * 3600000);
+            const hh = String(shifted.getUTCHours()).padStart(2, '0');
+            const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
         }
 
         function getSunriseSunsetTimesLocal(lat, lon, activeDate) {
-            const dayOfYear = getDayOfYearUTC(activeDate);
+            const offsetHours = getLocalOffsetHoursForMap(lat, lon);
+            const localShifted = new Date(activeDate.getTime() + offsetHours * 3600000);
+            const calcDate = new Date(Date.UTC(
+                localShifted.getUTCFullYear(),
+                localShifted.getUTCMonth(),
+                localShifted.getUTCDate(),
+                12, 0, 0
+            ));
+
+            if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
+                const times = window.SunCalc.getTimes(calcDate, lat, lon);
+                if (times && times.sunrise && times.sunset &&
+                    !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
+                    return {
+                        sunriseStr: formatDateInOffsetHHMM(times.sunrise, offsetHours),
+                        sunsetStr: formatDateInOffsetHHMM(times.sunset, offsetHours)
+                    };
+                }
+            }
+
+            const dayOfYear = getDayOfYearUTC(calcDate);
             const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
             const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
             const cosHa = -Math.tan(latRad) * Math.tan(decl);
             if (cosHa > 1 || cosHa < -1) return null;
 
             const haDeg = Math.acos(cosHa) * RAD2DEG;
-            const offsetHours = getLocalOffsetHoursForMap(lat, lon);
             const solarNoonLocal = 12 - (eqTime + 4 * lon) / 60 + offsetHours;
             const halfDayHours = haDeg / 15;
 
+            const toHHMM = (localHours) => {
+                const norm = ((localHours % 24) + 24) % 24;
+                let hh = Math.floor(norm);
+                let mm = Math.round((norm - hh) * 60);
+                if (mm >= 60) {
+                    mm = 0;
+                    hh = (hh + 1) % 24;
+                }
+                return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            };
+
             return {
-                sunriseStr: formatLocalHoursToHHMM(solarNoonLocal - halfDayHours),
-                sunsetStr: formatLocalHoursToHHMM(solarNoonLocal + halfDayHours)
+                sunriseStr: toHHMM(solarNoonLocal - halfDayHours),
+                sunsetStr: toHHMM(solarNoonLocal + halfDayHours)
             };
         }
 
