@@ -361,6 +361,24 @@
             border-color: var(--accent-gold);
         }
 
+        .step-confirm-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--accent-green);
+            color: #06210f;
+            border: none;
+            border-radius: 8px;
+            padding: 0 9px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .step-confirm-btn:hover {
+            filter: brightness(1.06);
+        }
+
         .menu-toggle-row {
             display: flex;
             align-items: center;
@@ -1180,6 +1198,12 @@
                             <option value="days">giorni</option>
                         </select>
                         <button type="button" class="step-reset-btn" onclick="resetTimeStepDefault()">15m</button>
+                        <button
+                            type="button"
+                            class="step-confirm-btn"
+                            title="Conferma passo e chiudi tenda"
+                            onclick="onManualTimeStepCommit(document.getElementById('time-step-value-input').value, document.getElementById('time-step-unit-select').value); closeTopMenu();"
+                        >OK</button>
                     </div>
                 </div>
 
@@ -1842,7 +1866,6 @@
 
         function getExactDaylightTimestamps(lat, lon, activeDate) {
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                // Usa mezzogiorno locale così getTimes restituisce sempre l'alba e il tramonto del giorno selezionato
                 const stdOffset = getPreciseStandardTimezone(lat, lon);
                 const dstApprox = getCurrentDstStateForCoords(lat, lon, activeDate);
                 const effOffset = stdOffset + (dstApprox ? 1 : 0);
@@ -1925,7 +1948,6 @@
             if (!sunPos || typeof sunPos.elevationDeg !== 'number' || Number.isNaN(sunPos.elevationDeg)) {
                 return 0.5;
             }
-            // All'alba/tramonto esatto l'altitudine reale è circa -0.833°: usiamo un minimo positivo piccolo così l'ombra parte subito dal minuto esatto
             return Math.max(0.5, sunPos.elevationDeg + Math.abs(STANDARD_REFRACTION_ELEV_DEG));
         }
 
