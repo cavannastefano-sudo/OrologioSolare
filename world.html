@@ -412,12 +412,6 @@
             gap: 6px;
         }
 
-        .tz-group-sub {
-            font-size: 0.66rem;
-            color: var(--text-muted);
-            line-height: 1.25;
-        }
-
         .tz-city-chips {
             display: flex;
             flex-wrap: wrap;
@@ -1058,10 +1052,8 @@
                     <div id="tz-cities-dst-panel" class="menu-accordion-panel">
                         <div class="menu-dst-rule" id="tz-active-summary">Zona: Europe/Rome • Fuso base: UTC+1</div>
 
-                        <!-- Elenco fusi orari con almeno 2-3 città principali per fascia + Piacenza su UTC+1 -->
                         <div id="tz-world-cities-container" style="display:flex;flex-direction:column;gap:6px;"></div>
 
-                        <!-- Sezione Ora legale e cambi d'ora dentro la tendina -->
                         <div class="tz-group-card">
                             <div class="tz-group-title">
                                 <span>☀️ Ora legale e cambi d'ora</span>
@@ -1142,6 +1134,7 @@
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
                     </div>
+                    <div id="pole-daylight-window" class="menu-pole-hint">🌅 Alba: --:-- • 🌇 Tramonto: --:--</div>
                     <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
                 </div>
 
@@ -1731,24 +1724,56 @@
             return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
         }
 
+        function getDaylightMinuteBounds(lat, lon, activeDate) {
+            if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
+                const times = window.SunCalc.getTimes(activeDate, lat, lon);
+                if (times && times.sunrise && times.sunset &&
+                    !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
+                    return {
+                        riseMin: toMinuteOfDayLocal(times.sunrise, lat, lon),
+                        setMin: toMinuteOfDayLocal(times.sunset, lat, lon)
+                    };
+                }
+            }
+            const stdOffset = getPreciseStandardTimezone(lat, lon);
+            const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
+            const offsetHours = stdOffset + (dstActive ? 1 : 0);
+            const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
+            const dayStartUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate(), 0, 0, 0);
+            const dayOfYear = getDayOfYearUTC(new Date(dayStartUtc));
+            const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
+            const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
+            const sinRefr = Math.sin(STANDARD_REFRACTION_ELEV_DEG * DEG2RAD);
+            const cosHa = (sinRefr - Math.sin(latRad) * Math.sin(decl)) / (Math.cos(latRad) * Math.cos(decl));
+            if (cosHa > 1 || cosHa < -1) return null;
+
+            const haDeg = Math.acos(cosHa) * RAD2DEG;
+            const solarNoonUtcHours = 12 - (eqTime + 4 * lon) / 60;
+            const halfDayHours = haDeg / 15;
+            const sunriseUtcMs = dayStartUtc + (solarNoonUtcHours - halfDayHours) * 3600000;
+            const sunsetUtcMs = dayStartUtc + (solarNoonUtcHours + halfDayHours) * 3600000;
+
+            return {
+                riseMin: toMinuteOfDayLocal(new Date(sunriseUtcMs), lat, lon),
+                setMin: toMinuteOfDayLocal(new Date(sunsetUtcMs), lat, lon)
+            };
+        }
+
         function isSunDayAtExactMinute(lat, lon, activeDate, fallbackSun) {
             const nowMin = toMinuteOfDayLocal(activeDate, lat, lon);
-            if (nowMin === null || !window.SunCalc || typeof window.SunCalc.getTimes !== 'function') {
+            const bounds = getDaylightMinuteBounds(lat, lon, activeDate);
+            if (nowMin === null || !bounds || bounds.riseMin === null || bounds.setMin === null) {
                 return Boolean(fallbackSun && fallbackSun.isUp);
             }
-            const times = window.SunCalc.getTimes(activeDate, lat, lon);
-            if (!times || !times.sunrise || !times.sunset) {
-                return Boolean(fallbackSun && fallbackSun.isUp);
+            if (bounds.riseMin <= bounds.setMin) {
+                return nowMin >= bounds.riseMin && nowMin <= bounds.setMin;
             }
-            const riseMin = toMinuteOfDayLocal(times.sunrise, lat, lon);
-            const setMin = toMinuteOfDayLocal(times.sunset, lat, lon);
-            if (riseMin === null || setMin === null) {
-                return Boolean(fallbackSun && fallbackSun.isUp);
-            }
-            if (riseMin <= setMin) {
-                return nowMin >= riseMin && nowMin <= setMin;
-            }
-            return nowMin >= riseMin || nowMin <= setMin;
+            return nowMin >= bounds.riseMin || nowMin <= bounds.setMin;
+        }
+
+        function shouldCastPoleShadowAtExactMinute(lat, lon, activeDate, sunPos) {
+            if (!sunPos || sunPos.elevationDeg <= 0.5) return false;
+            return isSunDayAtExactMinute(lat, lon, activeDate, sunPos);
         }
 
         function isMoonDayAtExactMinute(lat, lon, activeDate, fallbackMoon) {
@@ -2566,7 +2591,7 @@
                 ctx.setLineDash([]);
             }
 
-            if (sunNow && sunNow.elevationDeg > 0.5) {
+            if (shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sunNow)) {
                 const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
                 const shadowRad = azToRad(shadowAzDeg);
                 const elevRad = Math.max(0.5, sunNow.elevationDeg) * DEG2RAD;
@@ -2765,6 +2790,7 @@
             const box = document.getElementById('menu-pole-box');
             const slider = document.getElementById('pole-height-slider');
             const valEl = document.getElementById('pole-height-val');
+            const winEl = document.getElementById('pole-daylight-window');
             const hintEl = document.getElementById('menu-pole-hint');
 
             if (valEl) valEl.textContent = `${poleHeightMeters.toFixed(1)}m`;
@@ -2775,9 +2801,17 @@
             if (box) {
                 box.classList.toggle('disabled', !sunActive);
             }
+
+            if (winEl && typeof currentLat !== 'undefined' && typeof currentLon !== 'undefined') {
+                const rs = getSunriseSunsetTimesLocal(currentLat, currentLon, getActiveDate());
+                winEl.textContent = rs
+                    ? `🌅 Alba: ${rs.sunriseStr} • 🌇 Tramonto: ${rs.sunsetStr} (ombra al minuto)`
+                    : '🌅 Alba/Tramonto: --:-- • --:--';
+            }
+
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale (es. 20m come un palazzo) per vedere l\'ombra.'
+                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra è attiva dal minuto dell\'alba al minuto del tramonto.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -3777,7 +3811,7 @@
 
         function isNightAtPoint(lat, lon, activeDate) {
             const sun = computeSolarPosition(lat, lon, activeDate);
-            return !sun || !sun.isUp;
+            return !isSunDayAtExactMinute(lat, lon, activeDate, sun);
         }
 
         function updateNightIndicator(lat, lon, activeDate) {
@@ -3974,12 +4008,13 @@
 
             const activeDate = getActiveDate();
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const hasShadowAtMinute = shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sun);
             const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
             const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
             if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
             if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
 
-            if (!sun || sun.elevationDeg <= 0.5) {
+            if (!hasShadowAtMinute) {
                 if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
             } else {
                 const elevRad = Math.max(0.5, sun.elevationDeg) * DEG2RAD;
@@ -4013,7 +4048,7 @@
                 centerPoleMarker.setIcon(poleIcon);
             }
 
-            if (!sun || sun.elevationDeg <= 0.5) {
+            if (!hasShadowAtMinute) {
                 if (shadowStickLine && map.hasLayer(shadowStickLine)) {
                     map.removeLayer(shadowStickLine);
                 }
