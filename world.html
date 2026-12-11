@@ -166,7 +166,7 @@
             top: calc(100% + 6px);
             right: 0;
             z-index: 1500;
-            width: min(330px, calc(100vw - 12px));
+            width: min(340px, calc(100vw - 12px));
             max-height: calc(100dvh - 64px);
             overflow-y: auto;
             background: var(--bg-card);
@@ -349,23 +349,100 @@
             cursor: not-allowed;
         }
 
-        .menu-dst-box {
+        .menu-accordion-box {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 7px;
             background: var(--bg-input);
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
             padding: 8px 9px;
         }
 
-        .menu-dst-header {
+        .menu-accordion-trigger {
+            width: 100%;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 7px 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            font-size: 0.75rem;
-            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .menu-accordion-trigger:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .menu-accordion-panel {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 2px;
+        }
+
+        .menu-accordion-panel.open {
+            display: flex;
+        }
+
+        .tz-group-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 6px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .tz-group-title {
+            font-size: 0.71rem;
+            font-weight: 800;
+            color: var(--accent-gold);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .tz-group-sub {
+            font-size: 0.66rem;
+            color: var(--text-muted);
+            line-height: 1.25;
+        }
+
+        .tz-city-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .tz-city-btn {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 7px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .tz-city-btn:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .tz-city-btn.home-city {
+            border-color: rgba(34, 197, 94, 0.55);
+            color: #86efac;
         }
 
         .menu-dst-rule {
@@ -960,36 +1037,49 @@
                 <div class="menu-utc-box">
                     <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
                     <select id="utc-select" class="utc-select" onchange="selectQuickOffset(this.value)">
-                        <option value="">Seleziona un fuso UTC...</option>
+                        <option value="">Seleziona una città per fuso...</option>
                     </select>
                 </div>
 
-                <div class="menu-dst-box">
-                    <div class="menu-dst-header">
-                        <span class="field-label" style="color:#f1f5f9;">Fusi orari e zona attiva</span>
-                        <span id="tz-current-badge" class="shadow-len-readout">UTC+1</span>
-                    </div>
-                    <div id="tz-active-summary" class="menu-dst-rule">Zona: Europe/Rome • Standard: UTC+1</div>
-                    <button type="button" id="btn-toggle-tz-list" class="menu-dst-btn" onclick="toggleTzList()">🌐 Fusi orari nel mondo</button>
-                    <div id="tz-rules-list" class="menu-dst-list"></div>
-                </div>
+                <!-- Tendina a scomparsa dentro il menu: Fusi orari + Città del mondo + Ora legale -->
+                <div class="menu-accordion-box">
+                    <button
+                        type="button"
+                        id="btn-toggle-tz-cities-dst"
+                        class="menu-accordion-trigger"
+                        aria-expanded="false"
+                        aria-controls="tz-cities-dst-panel"
+                        onclick="toggleTzCitiesDstAccordion()"
+                    >
+                        <span>🌐 Fusi, città del mondo e ora legale</span>
+                        <span id="tz-cities-dst-chevron">▾</span>
+                    </button>
 
-                <div class="menu-dst-box">
-                    <div class="menu-dst-header">
-                        <span class="field-label" style="color:#f1f5f9;">Ora legale e cambi d'ora</span>
-                        <span id="dst-rule-badge" class="shadow-len-readout">Auto</span>
+                    <div id="tz-cities-dst-panel" class="menu-accordion-panel">
+                        <div class="menu-dst-rule" id="tz-active-summary">Zona: Europe/Rome • Fuso base: UTC+1</div>
+
+                        <!-- Elenco fusi orari con almeno 2-3 città principali per fascia + Piacenza su UTC+1 -->
+                        <div id="tz-world-cities-container" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+                        <!-- Sezione Ora legale e cambi d'ora dentro la tendina -->
+                        <div class="tz-group-card">
+                            <div class="tz-group-title">
+                                <span>☀️ Ora legale e cambi d'ora</span>
+                                <span id="dst-rule-badge" class="shadow-len-readout">Auto</span>
+                            </div>
+                            <label class="menu-toggle-row" for="toggle-auto-dst" style="padding:5px 8px;">
+                                <span>🔄 Passaggio automatico</span>
+                                <input id="toggle-auto-dst" type="checkbox" checked onchange="onToggleAutoDst(this.checked)" />
+                            </label>
+                            <label id="manual-dst-row" class="menu-toggle-row" for="toggle-manual-dst" style="padding:5px 8px;">
+                                <span>☀️ Ora legale manuale (+1h)</span>
+                                <input id="toggle-manual-dst" type="checkbox" onchange="onToggleManualDst(this.checked)" />
+                            </label>
+                            <div id="dst-active-rule-summary" class="menu-dst-rule">Regola area: --</div>
+                            <button type="button" id="btn-toggle-dst-list" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Dettaglio regole cambi d'ora</button>
+                            <div id="dst-rules-list" class="menu-dst-list"></div>
+                        </div>
                     </div>
-                    <label class="menu-toggle-row" for="toggle-auto-dst" style="padding:5px 8px;">
-                        <span>🔄 Passaggio automatico (ora legale/solare)</span>
-                        <input id="toggle-auto-dst" type="checkbox" checked onchange="onToggleAutoDst(this.checked)" />
-                    </label>
-                    <label id="manual-dst-row" class="menu-toggle-row" for="toggle-manual-dst" style="padding:5px 8px;">
-                        <span>☀️ Ora legale manuale (+1h)</span>
-                        <input id="toggle-manual-dst" type="checkbox" onchange="onToggleManualDst(this.checked)" />
-                    </label>
-                    <div id="dst-active-rule-summary" class="menu-dst-rule">Regola attiva: --</div>
-                    <button type="button" id="btn-toggle-dst-list" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Regole cambi d'ora nel mondo</button>
-                    <div id="dst-rules-list" class="menu-dst-list"></div>
                 </div>
 
                 <div id="menu-compass-theme-box" class="menu-utc-box disabled">
@@ -1550,10 +1640,15 @@
             return null;
         }
 
-        function collapseMenuDropdowns() {
-            const tzList = document.getElementById('tz-rules-list');
+        function collapseNestedMenuDropdowns() {
+            const panel = document.getElementById('tz-cities-dst-panel');
+            const trigger = document.getElementById('btn-toggle-tz-cities-dst');
+            const chevron = document.getElementById('tz-cities-dst-chevron');
             const dstList = document.getElementById('dst-rules-list');
-            if (tzList) tzList.classList.remove('open');
+
+            if (panel) panel.classList.remove('open');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            if (chevron) chevron.textContent = '▾';
             if (dstList) dstList.classList.remove('open');
         }
 
@@ -1562,7 +1657,7 @@
             const btn = document.querySelector('.menu-toggle-btn');
             if (menu) menu.classList.remove('open');
             if (btn) btn.setAttribute('aria-expanded', 'false');
-            collapseMenuDropdowns();
+            collapseNestedMenuDropdowns();
         }
 
         function toggleTopMenu(e) {
@@ -1573,7 +1668,8 @@
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
             if (isOpen) {
-                collapseMenuDropdowns();
+                collapseNestedMenuDropdowns();
+                renderTimezoneCitiesAccordion();
                 syncTzControlsInMenu();
                 syncDstControlsInMenu();
                 syncCompassThemeSelect();
@@ -1582,8 +1678,27 @@
                     syncPoleControlsState();
                 }
             } else {
-                collapseMenuDropdowns();
+                collapseNestedMenuDropdowns();
             }
+        }
+
+        function toggleTzCitiesDstAccordion() {
+            const panel = document.getElementById('tz-cities-dst-panel');
+            const trigger = document.getElementById('btn-toggle-tz-cities-dst');
+            const chevron = document.getElementById('tz-cities-dst-chevron');
+            if (!panel) return;
+            const willOpen = !panel.classList.contains('open');
+            if (willOpen) {
+                renderTimezoneCitiesAccordion();
+                syncTzControlsInMenu();
+                syncDstControlsInMenu();
+            } else {
+                const dstList = document.getElementById('dst-rules-list');
+                if (dstList) dstList.classList.remove('open');
+            }
+            panel.classList.toggle('open', willOpen);
+            if (trigger) trigger.setAttribute('aria-expanded', String(willOpen));
+            if (chevron) chevron.textContent = willOpen ? '▴' : '▾';
         }
 
         document.addEventListener('click', (e) => {
@@ -3153,7 +3268,7 @@
                 },
                 {
                     area: "Nord America (USA e Canada, dove applicata)",
-                    rule: "Inizia la 2ª domenica di marzo (02:00 → 03:00) e finisce la 1ª domenica di novembre (02:00 → 01:00). Escluse zone senza ora legale (es. Phoenix, Hawaii, gran parte del Saskatchewan)."
+                    rule: "Inizia la 2ª domenica di marzo (02:00 → 03:00) e finisce la 1ª domenica di novembre (02:00 → 01:00). Escluse zone senza ora legale (es. Phoenix, Hawaii)."
                 },
                 {
                     area: "Australia (stati con ora legale)",
@@ -3165,7 +3280,7 @@
                 },
                 {
                     area: "Asia, gran parte dell'Africa e Sud America",
-                    rule: "In molte nazioni l'ora legale non viene applicata e il fuso resta costante tutto l'anno; in alcuni paesi (es. Cile o aree con regole proprie) seguono calendari dedicati."
+                    rule: "Molti paesi mantengono l'orario fisso tutto l'anno senza cambio d'ora."
                 }
             ];
         }
@@ -3239,37 +3354,244 @@
             return std + (dst ? 1 : 0);
         }
 
-        function getWorldTimezonesSummaryList() {
-            return [
-                {
-                    zone: "UTC-12 / UTC-9 (Pacifico & Alaska)",
-                    info: "Baker/Howland (UTC-12), Honolulu/Hawaii (UTC-10, senza ora legale), Anchorage (UTC-9)."
-                },
-                {
-                    zone: "UTC-8 / UTC-5 (Americhe)",
-                    info: "Los Angeles/PST (UTC-8), Denver/MST (UTC-7), Chicago/CST (UTC-6), New York/EST (UTC-5), Bogotà/Lima (UTC-5)."
-                },
-                {
-                    zone: "UTC-4 / UTC-3 (Atlantico & Sud America)",
-                    info: "Caracas/Halifax (UTC-4), Buenos Aires/San Paolo (UTC-3)."
-                },
-                {
-                    zone: "UTC+0 / UTC+1 (Europa Occidentale & Centrale)",
-                    info: "Londra/Lisbona/Reykjavik (UTC+0), Piacenza/Roma/Parigi/Berlino/Madrid (UTC+1)."
-                },
-                {
-                    zone: "UTC+2 / UTC+3 (Europa Orientale, Africa & Medio Oriente)",
-                    info: "Atene/Bucarest/Il Cairo (UTC+2), Mosca/Istanbul/Nairobi/Riad (UTC+3)."
-                },
-                {
-                    zone: "UTC+5:30 / UTC+8 / UTC+9 (Asia)",
-                    info: "Nuova Delhi (UTC+5:30), Bangkok (UTC+7), Pechino/Singapore/Perth (UTC+8), Tokyo/Seul (UTC+9)."
-                },
-                {
-                    zone: "UTC+10 / UTC+12 (Oceania & Pacifico)",
-                    info: "Sydney/Brisbane (UTC+10), Auckland (UTC+12), Grande Diomede/Fiji (UTC+12)."
-                }
-            ];
+        const WORLD_TIMEZONE_GROUPS = [
+            {
+                tzLabel: "UTC-10",
+                area: "Hawaii & Pacifico",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Honolulu", lat: 21.3069, lon: -157.8583 },
+                    { name: "Hilo", lat: 19.7241, lon: -155.0868 },
+                    { name: "Papeete", lat: -17.5516, lon: -149.5585 }
+                ]
+            },
+            {
+                tzLabel: "UTC-9",
+                area: "Alaska & Isole",
+                dstNote: "Ora legale USA",
+                cities: [
+                    { name: "Anchorage", lat: 61.2181, lon: -149.9003 },
+                    { name: "Fairbanks", lat: 64.8401, lon: -147.7200 },
+                    { name: "Juneau", lat: 58.3019, lon: -134.4197 }
+                ]
+            },
+            {
+                tzLabel: "UTC-8",
+                area: "Costa Pacifica USA/Canada",
+                dstNote: "Ora legale USA",
+                cities: [
+                    { name: "Los Angeles", lat: 34.0522, lon: -118.2437 },
+                    { name: "San Francisco", lat: 37.7749, lon: -122.4194 },
+                    { name: "Vancouver", lat: 49.2827, lon: -123.1207 },
+                    { name: "Seattle", lat: 47.6062, lon: -122.3321 }
+                ]
+            },
+            {
+                tzLabel: "UTC-7",
+                area: "Montagne Rocciose & Messico",
+                dstNote: "Mista (USA / senza DST)",
+                cities: [
+                    { name: "Denver", lat: 39.7392, lon: -104.9903 },
+                    { name: "Phoenix", lat: 33.4484, lon: -112.0740 },
+                    { name: "Calgary", lat: 51.0447, lon: -114.0719 }
+                ]
+            },
+            {
+                tzLabel: "UTC-6",
+                area: "Centro Nord America & Messico",
+                dstNote: "Mista (USA / Messico)",
+                cities: [
+                    { name: "Chicago", lat: 41.8781, lon: -87.6298 },
+                    { name: "Città del Messico", lat: 19.4326, lon: -99.1332 },
+                    { name: "Houston", lat: 29.7604, lon: -95.3698 }
+                ]
+            },
+            {
+                tzLabel: "UTC-5",
+                area: "Costa Est USA, Canada & Ande",
+                dstNote: "Mista (USA / Sud America)",
+                cities: [
+                    { name: "New York", lat: 40.7128, lon: -74.0060 },
+                    { name: "Toronto", lat: 43.6532, lon: -79.3832 },
+                    { name: "Miami", lat: 25.7617, lon: -80.1918 },
+                    { name: "Bogotà", lat: 4.7110, lon: -74.0721 },
+                    { name: "Lima", lat: -12.0464, lon: -77.0428 }
+                ]
+            },
+            {
+                tzLabel: "UTC-4",
+                area: "Caraibi & Sud America",
+                dstNote: "Variabile",
+                cities: [
+                    { name: "Caracas", lat: 10.4806, lon: -66.9036 },
+                    { name: "Santiago", lat: -33.4489, lon: -70.6693 },
+                    { name: "Halifax", lat: 44.6488, lon: -63.5752 }
+                ]
+            },
+            {
+                tzLabel: "UTC-3",
+                area: "Brasile, Argentina & Sud America",
+                dstNote: "Prevalentemente fissa",
+                cities: [
+                    { name: "San Paolo", lat: -23.5505, lon: -46.6333 },
+                    { name: "Buenos Aires", lat: -34.6037, lon: -58.3816 },
+                    { name: "Rio de Janeiro", lat: -22.9068, lon: -43.1729 }
+                ]
+            },
+            {
+                tzLabel: "UTC+0",
+                area: "Europa Occidentale & Atlantico",
+                dstNote: "Ora legale UE/UK",
+                cities: [
+                    { name: "Londra", lat: 51.5074, lon: -0.1278 },
+                    { name: "Lisbona", lat: 38.7223, lon: -9.1393 },
+                    { name: "Dublino", lat: 53.3498, lon: -6.2603 },
+                    { name: "Reykjavik", lat: 64.1466, lon: -21.9426 }
+                ]
+            },
+            {
+                tzLabel: "UTC+1",
+                area: "Europa Centrale & Africa Occidentale",
+                dstNote: "Ora legale UE",
+                cities: [
+                    { name: "Piacenza", lat: 45.0526, lon: 9.6930, isHome: true },
+                    { name: "Roma", lat: 41.9028, lon: 12.4964 },
+                    { name: "Milano", lat: 45.4642, lon: 9.1900 },
+                    { name: "Parigi", lat: 48.8566, lon: 2.3522 },
+                    { name: "Berlino", lat: 52.5200, lon: 13.4050 },
+                    { name: "Madrid", lat: 40.4168, lon: -3.7038 }
+                ]
+            },
+            {
+                tzLabel: "UTC+2",
+                area: "Europa Orientale, Egitto & Africa Sud",
+                dstNote: "Mista (UE / Egitto / no DST)",
+                cities: [
+                    { name: "Atene", lat: 37.9838, lon: 23.7275 },
+                    { name: "Il Cairo", lat: 30.0444, lon: 31.2357 },
+                    { name: "Bucarest", lat: 44.4268, lon: 26.1025 },
+                    { name: "Johannesburg", lat: -26.2041, lon: 28.0473 }
+                ]
+            },
+            {
+                tzLabel: "UTC+3",
+                area: "Mosca, Medio Oriente & Africa Orientale",
+                dstNote: "Prevalentemente fissa",
+                cities: [
+                    { name: "Mosca", lat: 55.7558, lon: 37.6173 },
+                    { name: "Istanbul", lat: 41.0082, lon: 28.9784 },
+                    { name: "Riad", lat: 24.7136, lon: 46.6753 },
+                    { name: "Nairobi", lat: -1.2921, lon: 36.8219 }
+                ]
+            },
+            {
+                tzLabel: "UTC+4",
+                area: "Golfo Persico & Caucaso",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Dubai", lat: 25.2048, lon: 55.2708 },
+                    { name: "Baku", lat: 40.4093, lon: 49.8671 },
+                    { name: "Tbilisi", lat: 41.7151, lon: 44.8271 }
+                ]
+            },
+            {
+                tzLabel: "UTC+5:30",
+                area: "India & Sri Lanka",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Nuova Delhi", lat: 28.6139, lon: 77.2090 },
+                    { name: "Mumbai", lat: 19.0760, lon: 72.8777 },
+                    { name: "Bengaluru", lat: 12.9716, lon: 77.5946 }
+                ]
+            },
+            {
+                tzLabel: "UTC+7",
+                area: "Indocina & Asia Sud-Orientale",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Bangkok", lat: 13.7563, lon: 100.5018 },
+                    { name: "Giacarta", lat: -6.2088, lon: 106.8456 },
+                    { name: "Ho Chi Minh", lat: 10.8231, lon: 106.6297 }
+                ]
+            },
+            {
+                tzLabel: "UTC+8",
+                area: "Cina, Singapore, Hong Kong & Perth",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Pechino", lat: 39.9042, lon: 116.4074 },
+                    { name: "Singapore", lat: 1.3521, lon: 103.8198 },
+                    { name: "Hong Kong", lat: 22.3193, lon: 114.1694 },
+                    { name: "Perth", lat: -31.9505, lon: 115.8605 }
+                ]
+            },
+            {
+                tzLabel: "UTC+9",
+                area: "Giappone & Corea del Sud",
+                dstNote: "Senza ora legale",
+                cities: [
+                    { name: "Tokyo", lat: 35.6762, lon: 139.6503 },
+                    { name: "Seul", lat: 37.5665, lon: 126.9780 },
+                    { name: "Osaka", lat: 34.6937, lon: 135.5023 }
+                ]
+            },
+            {
+                tzLabel: "UTC+10",
+                area: "Australia Orientale & Pacifico",
+                dstNote: "Ora legale AU (dove attiva)",
+                cities: [
+                    { name: "Sydney", lat: -33.8688, lon: 151.2093 },
+                    { name: "Melbourne", lat: -37.8136, lon: 144.9631 },
+                    { name: "Brisbane", lat: -27.4698, lon: 153.0251 }
+                ]
+            },
+            {
+                tzLabel: "UTC+12",
+                area: "Nuova Zelanda & Pacifico",
+                dstNote: "Ora legale NZ / fissa",
+                cities: [
+                    { name: "Auckland", lat: -36.8485, lon: 174.7633 },
+                    { name: "Wellington", lat: -41.2865, lon: 174.7762 },
+                    { name: "Suva", lat: -18.1416, lon: 178.4419 }
+                ]
+            }
+        ];
+
+        function selectTimezoneCity(cityName, lat, lon) {
+            map.setView([lat, lon], 6);
+            handleMapClick(lat, lon, false, true, cityName);
+            closeTopMenu();
+        }
+
+        function renderTimezoneCitiesAccordion() {
+            const container = document.getElementById('tz-world-cities-container');
+            if (!container || container.children.length > 0) return;
+
+            WORLD_TIMEZONE_GROUPS.forEach((grp) => {
+                const card = document.createElement('div');
+                card.className = 'tz-group-card';
+
+                const titleRow = document.createElement('div');
+                titleRow.className = 'tz-group-title';
+                titleRow.innerHTML = `<span>${grp.tzLabel} • ${grp.area}</span><span style="color:#38bdf8;font-size:0.65rem;">${grp.dstNote}</span>`;
+                card.appendChild(titleRow);
+
+                const chipsWrap = document.createElement('div');
+                chipsWrap.className = 'tz-city-chips';
+
+                grp.cities.forEach((c) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `tz-city-btn${c.isHome ? ' home-city' : ''}`;
+                    btn.textContent = c.isHome ? `📍 ${c.name}` : c.name;
+                    btn.title = `${c.name} (${grp.tzLabel})`;
+                    btn.onclick = () => selectTimezoneCity(c.name, c.lat, c.lon);
+                    chipsWrap.appendChild(btn);
+                });
+
+                card.appendChild(chipsWrap);
+                container.appendChild(card);
+            });
         }
 
         function syncTzControlsInMenu() {
@@ -3280,33 +3602,10 @@
             const effOffset = stdOffset + (dstActive ? 1 : 0);
             const tzName = safeResolveTzName(currentLat, currentLon);
 
-            const badgeEl = document.getElementById('tz-current-badge');
             const summaryEl = document.getElementById('tz-active-summary');
-            const listEl = document.getElementById('tz-rules-list');
-
-            if (badgeEl) {
-                badgeEl.textContent = `UTC${formatUtcOffsetValue(effOffset)}`;
-            }
             if (summaryEl) {
-                summaryEl.textContent = `Zona: ${tzName} • Fuso base: UTC${formatUtcOffsetValue(stdOffset)}`;
+                summaryEl.textContent = `Zona: ${tzName} • Fuso base: UTC${formatUtcOffsetValue(stdOffset)} • Attuale: UTC${formatUtcOffsetValue(effOffset)}`;
             }
-            if (listEl && listEl.children.length === 0) {
-                listEl.innerHTML = getWorldTimezonesSummaryList().map(item => `
-                    <div class="menu-dst-item">
-                        <strong>${item.zone}</strong>
-                        <span>${item.info}</span>
-                    </div>
-                `).join('');
-            }
-        }
-
-        function toggleTzList() {
-            const listEl = document.getElementById('tz-rules-list');
-            if (!listEl) return;
-            if (listEl.children.length === 0) {
-                syncTzControlsInMenu();
-            }
-            listEl.classList.toggle('open');
         }
 
         function syncDstControlsInMenu() {
@@ -4662,23 +4961,20 @@
             }
         });
 
-        const quickOffsets = [
-            { label: 'UTC-9 (Piccola Diomede)', lat: 65.75, lon: -168.7 },
-            { label: 'UTC-5 (New York)', lat: 40.71, lon: -74.01 },
-            { label: 'UTC-3 (San Paolo)', lat: -23.55, lon: -46.63 },
-            { label: 'UTC+0 (Londra)', lat: 51.51, lon: -0.13 },
-            { label: 'UTC+1 (Piacenza)', lat: 45.05, lon: 9.69 },
-            { label: 'UTC+2 (Il Cairo)', lat: 30.04, lon: 31.24 },
-            { label: 'UTC+3 (Mosca)', lat: 55.75, lon: 37.62 },
-            { label: 'UTC+5:30 (Nuova Delhi)', lat: 28.61, lon: 77.21 },
-            { label: 'UTC+8 (Pechino)', lat: 39.90, lon: 116.41 },
-            { label: 'UTC+9 (Tokyo)', lat: 35.68, lon: 139.65 },
-            { label: 'UTC+10 (Sydney)', lat: -33.87, lon: 151.21 },
-            { label: 'UTC+12 (Grande Diomede)', lat: 65.78, lon: -169.0 }
-        ];
+        const quickPresets = [];
+        WORLD_TIMEZONE_GROUPS.forEach((grp) => {
+            grp.cities.forEach((c) => {
+                quickPresets.push({
+                    label: `${grp.tzLabel} - ${c.name}`,
+                    name: c.name,
+                    lat: c.lat,
+                    lon: c.lon
+                });
+            });
+        });
 
         const selectEl = document.getElementById('utc-select');
-        quickOffsets.forEach((item, index) => {
+        quickPresets.forEach((item, index) => {
             const opt = document.createElement('option');
             opt.value = String(index);
             opt.textContent = item.label;
@@ -4687,10 +4983,10 @@
 
         function selectQuickOffset(val) {
             const idx = parseInt(val, 10);
-            if (Number.isNaN(idx) || !quickOffsets[idx]) return;
-            const item = quickOffsets[idx];
-            map.setView([item.lat, item.lon], 4);
-            handleMapClick(item.lat, item.lon, false, false, item.label.replace(/^UTC[^\s]+\s+\(|\)$/g, ''));
+            if (Number.isNaN(idx) || !quickPresets[idx]) return;
+            const item = quickPresets[idx];
+            map.setView([item.lat, item.lon], 6);
+            handleMapClick(item.lat, item.lon, false, true, item.name);
             closeTopMenu();
         }
 
@@ -4733,7 +5029,8 @@
             recoverFromBackNavigation();
         });
 
-        collapseMenuDropdowns();
+        collapseNestedMenuDropdowns();
+        renderTimezoneCitiesAccordion();
         syncTzControlsInMenu();
         syncDstControlsInMenu();
         syncCompassThemeSelect();
