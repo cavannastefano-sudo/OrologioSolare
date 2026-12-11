@@ -184,11 +184,54 @@
 
         .menu-search-box {
             display: flex;
+            align-items: center;
             gap: 6px;
         }
 
-        .menu-search-box input {
+        .clearable-input-wrap {
+            position: relative;
             flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .clearable-input-wrap input.has-clear-btn {
+            padding-right: 28px;
+        }
+
+        .clear-field-btn {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 800;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .clear-field-btn.visible {
+            display: inline-flex;
+        }
+
+        .clear-field-btn:hover {
+            background: rgba(251, 191, 36, 0.22);
+            color: var(--accent-gold);
+        }
+
+        .menu-search-box input {
+            width: 100%;
             min-width: 0;
             height: 34px;
             background: var(--bg-input);
@@ -199,7 +242,7 @@
             font-size: 0.8rem;
         }
 
-        .menu-search-box button {
+        .menu-search-box button[type="submit"] {
             flex: 0 0 auto;
             height: 34px;
             background: var(--accent-blue);
@@ -271,7 +314,7 @@
         }
 
         .step-number-input {
-            flex: 1 1 auto;
+            width: 100%;
             min-width: 0;
             height: 34px;
             background: var(--bg-card);
@@ -400,6 +443,11 @@
             display: flex;
             flex-direction: column;
             gap: 5px;
+        }
+
+        .tz-group-card.active-tz-card {
+            border-color: rgba(56, 189, 248, 0.75);
+            box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
         }
 
         .tz-group-title {
@@ -1025,7 +1073,10 @@
 
             <nav id="top-dropdown-menu" class="top-dropdown-menu">
                 <form class="menu-search-box" onsubmit="event.preventDefault(); searchCity();">
-                    <input id="city-input" type="text" placeholder="Cerca città (es. Tokyo, New York)..." />
+                    <div class="clearable-input-wrap">
+                        <input id="city-input" class="has-clear-btn" type="text" placeholder="Cerca città (es. Tokyo, New York)..." oninput="syncClearableFieldButtons()" />
+                        <button type="button" id="clear-city-input-btn" class="clear-field-btn" title="Svuota ricerca città" aria-label="Svuota ricerca città" onclick="clearWritableField('city-input')">✕</button>
+                    </div>
                     <button type="submit">Cerca</button>
                 </form>
 
@@ -1041,7 +1092,6 @@
                     </select>
                 </div>
 
-                <!-- Tendina a scomparsa dentro il menu: Fusi orari + Città del mondo + Ora legale -->
                 <div class="menu-accordion-box">
                     <button
                         type="button"
@@ -1057,6 +1107,16 @@
 
                     <div id="tz-cities-dst-panel" class="menu-accordion-panel">
                         <div class="menu-dst-rule" id="tz-active-summary">📍 Italia - Piacenza • Zona: Europe/Rome • Fuso base: UTC+1</div>
+
+                        <div class="tz-group-card" id="tz-custom-place-card">
+                            <div class="tz-group-title">
+                                <span>📌 Luogo attivo sulla mappa</span>
+                                <span id="tz-place-list-badge" class="shadow-len-readout">📍 In elenco</span>
+                            </div>
+                            <div id="tz-custom-place-detail" class="menu-dst-rule">
+                                Italia - Piacenza • 45.05°, 9.69° • UTC+1
+                            </div>
+                        </div>
 
                         <div id="tz-world-cities-container" style="display:flex;flex-direction:column;gap:6px;"></div>
 
@@ -1095,18 +1155,21 @@
                         <span id="time-step-readout" class="shadow-len-readout">15 min</span>
                     </div>
                     <div class="menu-step-input-row">
-                        <input
-                            id="time-step-value-input"
-                            class="step-number-input"
-                            type="number"
-                            min="1"
-                            max="10000"
-                            step="1"
-                            value="15"
-                            inputmode="numeric"
-                            oninput="onManualTimeStepInput(this.value, document.getElementById('time-step-unit-select').value)"
-                            onchange="onManualTimeStepCommit(this.value, document.getElementById('time-step-unit-select').value)"
-                        />
+                        <div class="clearable-input-wrap">
+                            <input
+                                id="time-step-value-input"
+                                class="step-number-input has-clear-btn"
+                                type="number"
+                                min="1"
+                                max="10000"
+                                step="1"
+                                value="15"
+                                inputmode="numeric"
+                                oninput="onManualTimeStepInput(this.value, document.getElementById('time-step-unit-select').value)"
+                                onchange="onManualTimeStepCommit(this.value, document.getElementById('time-step-unit-select').value)"
+                            />
+                            <button type="button" id="clear-step-value-btn" class="clear-field-btn" title="Svuota valore passo" aria-label="Svuota valore passo" onclick="clearWritableField('time-step-value-input')">✕</button>
+                        </div>
                         <select
                             id="time-step-unit-select"
                             class="step-unit-select"
@@ -1201,6 +1264,29 @@
     </div>
 
     <script>
+        const WRITABLE_FIELD_CLEAR_MAP = [
+            { inputId: 'city-input', btnId: 'clear-city-input-btn' },
+            { inputId: 'time-step-value-input', btnId: 'clear-step-value-btn' }
+        ];
+
+        function syncClearableFieldButtons() {
+            WRITABLE_FIELD_CLEAR_MAP.forEach(({ inputId, btnId }) => {
+                const input = document.getElementById(inputId);
+                const btn = document.getElementById(btnId);
+                if (!input || !btn) return;
+                const hasValue = String(input.value || '').length > 0;
+                btn.classList.toggle('visible', hasValue);
+            });
+        }
+
+        function clearWritableField(inputId) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            input.value = '';
+            syncClearableFieldButtons();
+            try { input.focus(); } catch (e) {}
+        }
+
         function safeGetStorage(key) {
             try { return localStorage.getItem(key); } catch (e) { return null; }
         }
@@ -1537,6 +1623,7 @@
             if (nextBtn) {
                 nextBtn.title = `Avanti di ${label} (tieni premuto per scorrere)`;
             }
+            syncClearableFieldButtons();
         }
 
         function onManualTimeStepInput(rawVal, rawUnit) {
@@ -3415,6 +3502,7 @@
         const WORLD_TIMEZONE_GROUPS = [
             {
                 tzLabel: "UTC-10",
+                stdOffsetVal: -10,
                 area: "Hawaii & Pacifico",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3425,6 +3513,7 @@
             },
             {
                 tzLabel: "UTC-9",
+                stdOffsetVal: -9,
                 area: "Alaska & Isole",
                 dstNote: "Ora legale USA",
                 cities: [
@@ -3435,6 +3524,7 @@
             },
             {
                 tzLabel: "UTC-8",
+                stdOffsetVal: -8,
                 area: "Costa Pacifica USA/Canada",
                 dstNote: "Ora legale USA",
                 cities: [
@@ -3446,6 +3536,7 @@
             },
             {
                 tzLabel: "UTC-7",
+                stdOffsetVal: -7,
                 area: "Montagne Rocciose & Messico",
                 dstNote: "Mista (USA / senza DST)",
                 cities: [
@@ -3456,6 +3547,7 @@
             },
             {
                 tzLabel: "UTC-6",
+                stdOffsetVal: -6,
                 area: "Centro Nord America & Messico",
                 dstNote: "Mista (USA / Messico)",
                 cities: [
@@ -3466,6 +3558,7 @@
             },
             {
                 tzLabel: "UTC-5",
+                stdOffsetVal: -5,
                 area: "Costa Est USA, Canada & Ande",
                 dstNote: "Mista (USA / Sud America)",
                 cities: [
@@ -3478,6 +3571,7 @@
             },
             {
                 tzLabel: "UTC-4",
+                stdOffsetVal: -4,
                 area: "Caraibi & Sud America",
                 dstNote: "Variabile",
                 cities: [
@@ -3488,6 +3582,7 @@
             },
             {
                 tzLabel: "UTC-3",
+                stdOffsetVal: -3,
                 area: "Brasile, Argentina & Sud America",
                 dstNote: "Prevalentemente fissa",
                 cities: [
@@ -3498,6 +3593,7 @@
             },
             {
                 tzLabel: "UTC+0",
+                stdOffsetVal: 0,
                 area: "Europa Occidentale & Atlantico",
                 dstNote: "Ora legale UE/UK",
                 cities: [
@@ -3509,6 +3605,7 @@
             },
             {
                 tzLabel: "UTC+1",
+                stdOffsetVal: 1,
                 area: "Europa Centrale & Africa Occidentale",
                 dstNote: "Ora legale UE",
                 cities: [
@@ -3522,6 +3619,7 @@
             },
             {
                 tzLabel: "UTC+2",
+                stdOffsetVal: 2,
                 area: "Europa Orientale, Egitto & Africa Sud",
                 dstNote: "Mista (UE / Egitto / no DST)",
                 cities: [
@@ -3533,6 +3631,7 @@
             },
             {
                 tzLabel: "UTC+3",
+                stdOffsetVal: 3,
                 area: "Mosca, Medio Oriente & Africa Orientale",
                 dstNote: "Prevalentemente fissa",
                 cities: [
@@ -3544,6 +3643,7 @@
             },
             {
                 tzLabel: "UTC+4",
+                stdOffsetVal: 4,
                 area: "Golfo Persico & Caucaso",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3554,6 +3654,7 @@
             },
             {
                 tzLabel: "UTC+5:30",
+                stdOffsetVal: 5.5,
                 area: "India & Sri Lanka",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3564,6 +3665,7 @@
             },
             {
                 tzLabel: "UTC+7",
+                stdOffsetVal: 7,
                 area: "Indocina & Asia Sud-Orientale",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3574,6 +3676,7 @@
             },
             {
                 tzLabel: "UTC+8",
+                stdOffsetVal: 8,
                 area: "Cina, Singapore, Hong Kong & Perth",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3585,6 +3688,7 @@
             },
             {
                 tzLabel: "UTC+9",
+                stdOffsetVal: 9,
                 area: "Giappone & Corea del Sud",
                 dstNote: "Senza ora legale",
                 cities: [
@@ -3595,6 +3699,7 @@
             },
             {
                 tzLabel: "UTC+10",
+                stdOffsetVal: 10,
                 area: "Australia Orientale & Pacifico",
                 dstNote: "Ora legale AU (dove attiva)",
                 cities: [
@@ -3605,6 +3710,7 @@
             },
             {
                 tzLabel: "UTC+12",
+                stdOffsetVal: 12,
                 area: "Nuova Zelanda & Pacifico",
                 dstNote: "Ora legale NZ / fissa",
                 cities: [
@@ -3617,23 +3723,59 @@
 
         function isCityMatchingActivePlace(city) {
             if (typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return false;
-            const sameCoords = Math.abs(Number(currentLat) - city.lat) < 0.08 && Math.abs(Number(currentLon) - city.lon) < 0.08;
-            if (sameCoords) return true;
-            const normCurrent = String(currentName || '').toLowerCase();
-            const normCity = String(city.name || '').toLowerCase();
-            return Boolean(normCity && normCurrent.includes(normCity));
+            const latDiff = Math.abs(Number(currentLat) - city.lat);
+            const lonDiff = Math.abs(Number(currentLon) - city.lon);
+            if (latDiff < 0.15 && lonDiff < 0.15) return true;
+
+            const normCurrent = String(currentName || '').toLowerCase().trim();
+            const normCity = String(city.name || '').toLowerCase().trim();
+            if (!normCity) return false;
+
+            return normCurrent === normCity || normCurrent.endsWith(' - ' + normCity);
         }
 
         function refreshActiveCityPinInMenu() {
             const buttons = document.querySelectorAll('#tz-world-cities-container .tz-city-btn');
+            let matchedAnyChip = false;
+
             buttons.forEach((btn) => {
                 const cityName = btn.dataset.cityName || '';
                 const lat = Number(btn.dataset.cityLat);
                 const lon = Number(btn.dataset.cityLon);
                 const isActive = isCityMatchingActivePlace({ name: cityName, lat, lon });
+                if (isActive) matchedAnyChip = true;
                 btn.classList.toggle('active-place', isActive);
                 btn.textContent = isActive ? `📍 ${cityName}` : cityName;
             });
+
+            const hasCoords = typeof currentLat !== 'undefined' && typeof currentLon !== 'undefined';
+            const stdOffset = hasCoords ? getPreciseStandardTimezone(currentLat, currentLon) : null;
+
+            const cards = document.querySelectorAll('#tz-world-cities-container .tz-group-card');
+            cards.forEach((card) => {
+                const cardStd = Number(card.dataset.stdOffset);
+                const matchesOffset = stdOffset !== null && !Number.isNaN(cardStd) && Math.abs(cardStd - stdOffset) < 0.01;
+                card.classList.toggle('active-tz-card', matchesOffset);
+            });
+
+            const badgeEl = document.getElementById('tz-place-list-badge');
+            const detailEl = document.getElementById('tz-custom-place-detail');
+            const placeLabel = (typeof currentName !== 'undefined' && currentName) ? currentName : 'Posizione';
+            const coordsTxt = hasCoords ? `${Number(currentLat).toFixed(2)}°, ${Number(currentLon).toFixed(2)}°` : '';
+
+            let offsetTxt = '';
+            if (hasCoords) {
+                const activeDate = getActiveDate();
+                const dstActive = getCurrentDstStateForCoords(currentLat, currentLon, activeDate);
+                offsetTxt = `UTC${formatUtcOffsetValue(stdOffset + (dstActive ? 1 : 0))}`;
+            }
+
+            if (badgeEl) {
+                badgeEl.textContent = matchedAnyChip ? '📍 In elenco' : '📍 Fuori elenco';
+            }
+            if (detailEl) {
+                detailEl.textContent = [placeLabel, coordsTxt, offsetTxt].filter(Boolean).join(' • ');
+            }
         }
 
         function selectTimezoneCity(cityName, lat, lon) {
@@ -3649,6 +3791,7 @@
                 WORLD_TIMEZONE_GROUPS.forEach((grp) => {
                     const card = document.createElement('div');
                     card.className = 'tz-group-card';
+                    card.dataset.stdOffset = String(grp.stdOffsetVal);
 
                     const titleRow = document.createElement('div');
                     titleRow.className = 'tz-group-title';
@@ -5135,6 +5278,7 @@
         syncCompassThemeSelect();
         syncTimeStepControls(false);
         syncPoleControlsState();
+        syncClearableFieldButtons();
         updateSelectedClock();
 
         if (useExplicitUrlCoords) {
