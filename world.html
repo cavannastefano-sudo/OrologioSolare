@@ -966,6 +966,16 @@
 
                 <div class="menu-dst-box">
                     <div class="menu-dst-header">
+                        <span class="field-label" style="color:#f1f5f9;">Fusi orari e zona attiva</span>
+                        <span id="tz-current-badge" class="shadow-len-readout">UTC+1</span>
+                    </div>
+                    <div id="tz-active-summary" class="menu-dst-rule">Zona: Europe/Rome • Standard: UTC+1</div>
+                    <button type="button" id="btn-toggle-tz-list" class="menu-dst-btn" onclick="toggleTzList()">🌐 Fusi orari nel mondo</button>
+                    <div id="tz-rules-list" class="menu-dst-list"></div>
+                </div>
+
+                <div class="menu-dst-box">
+                    <div class="menu-dst-header">
                         <span class="field-label" style="color:#f1f5f9;">Ora legale e cambi d'ora</span>
                         <span id="dst-rule-badge" class="shadow-len-readout">Auto</span>
                     </div>
@@ -978,7 +988,7 @@
                         <input id="toggle-manual-dst" type="checkbox" onchange="onToggleManualDst(this.checked)" />
                     </label>
                     <div id="dst-active-rule-summary" class="menu-dst-rule">Regola attiva: --</div>
-                    <button type="button" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Regole cambi d'ora nel mondo</button>
+                    <button type="button" id="btn-toggle-dst-list" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Regole cambi d'ora nel mondo</button>
                     <div id="dst-rules-list" class="menu-dst-list"></div>
                 </div>
 
@@ -1540,6 +1550,21 @@
             return null;
         }
 
+        function collapseMenuDropdowns() {
+            const tzList = document.getElementById('tz-rules-list');
+            const dstList = document.getElementById('dst-rules-list');
+            if (tzList) tzList.classList.remove('open');
+            if (dstList) dstList.classList.remove('open');
+        }
+
+        function closeTopMenu() {
+            const menu = document.getElementById('top-dropdown-menu');
+            const btn = document.querySelector('.menu-toggle-btn');
+            if (menu) menu.classList.remove('open');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+            collapseMenuDropdowns();
+        }
+
         function toggleTopMenu(e) {
             e.stopPropagation();
             const menu = document.getElementById('top-dropdown-menu');
@@ -1548,12 +1573,16 @@
             const isOpen = menu.classList.toggle('open');
             if (btn) btn.setAttribute('aria-expanded', String(isOpen));
             if (isOpen) {
+                collapseMenuDropdowns();
+                syncTzControlsInMenu();
                 syncDstControlsInMenu();
                 syncCompassThemeSelect();
                 syncTimeStepControls(false);
                 if (typeof syncPoleControlsState === 'function') {
                     syncPoleControlsState();
                 }
+            } else {
+                collapseMenuDropdowns();
             }
         }
 
@@ -1561,8 +1590,7 @@
             const menu = document.getElementById('top-dropdown-menu');
             const btn = document.querySelector('.menu-toggle-btn');
             if (menu && menu.classList.contains('open') && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
-                menu.classList.remove('open');
-                if (btn) btn.setAttribute('aria-expanded', 'false');
+                closeTopMenu();
             }
         });
 
@@ -1578,6 +1606,65 @@
         const DEG2RAD = Math.PI / 180;
         const RAD2DEG = 180 / Math.PI;
         const STANDARD_REFRACTION_ELEV_DEG = -0.833;
+
+        function toMinuteOfDayLocal(dateObj, lat, lon) {
+            if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
+            const stdOffset = getPreciseStandardTimezone(lat, lon);
+            const dstActive = getCurrentDstStateForCoords(lat, lon, dateObj);
+            const effOffset = stdOffset + (dstActive ? 1 : 0);
+            const shifted = new Date(dateObj.getTime() + effOffset * 3600000);
+            return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+        }
+
+        function isSunDayAtExactMinute(lat, lon, activeDate, fallbackSun) {
+            const nowMin = toMinuteOfDayLocal(activeDate, lat, lon);
+            if (nowMin === null || !window.SunCalc || typeof window.SunCalc.getTimes !== 'function') {
+                return Boolean(fallbackSun && fallbackSun.isUp);
+            }
+            const times = window.SunCalc.getTimes(activeDate, lat, lon);
+            if (!times || !times.sunrise || !times.sunset) {
+                return Boolean(fallbackSun && fallbackSun.isUp);
+            }
+            const riseMin = toMinuteOfDayLocal(times.sunrise, lat, lon);
+            const setMin = toMinuteOfDayLocal(times.sunset, lat, lon);
+            if (riseMin === null || setMin === null) {
+                return Boolean(fallbackSun && fallbackSun.isUp);
+            }
+            if (riseMin <= setMin) {
+                return nowMin >= riseMin && nowMin <= setMin;
+            }
+            return nowMin >= riseMin || nowMin <= setMin;
+        }
+
+        function isMoonDayAtExactMinute(lat, lon, activeDate, fallbackMoon) {
+            const nowMin = toMinuteOfDayLocal(activeDate, lat, lon);
+            if (nowMin === null || !window.SunCalc || typeof window.SunCalc.getMoonTimes !== 'function') {
+                return Boolean(fallbackMoon && fallbackMoon.isUp);
+            }
+            const mTimes = window.SunCalc.getMoonTimes(activeDate, lat, lon, false);
+            if (!mTimes) {
+                return Boolean(fallbackMoon && fallbackMoon.isUp);
+            }
+            if (mTimes.alwaysUp) return true;
+            if (mTimes.alwaysDown) return false;
+
+            const riseMin = mTimes.rise ? toMinuteOfDayLocal(mTimes.rise, lat, lon) : null;
+            const setMin = mTimes.set ? toMinuteOfDayLocal(mTimes.set, lat, lon) : null;
+
+            if (riseMin !== null && setMin !== null) {
+                if (riseMin <= setMin) {
+                    return nowMin >= riseMin && nowMin <= setMin;
+                }
+                return nowMin >= riseMin || nowMin <= setMin;
+            }
+            if (riseMin !== null) {
+                return nowMin >= riseMin ? true : Boolean(fallbackMoon && fallbackMoon.isUp);
+            }
+            if (setMin !== null) {
+                return nowMin <= setMin ? true : Boolean(fallbackMoon && fallbackMoon.isUp);
+            }
+            return Boolean(fallbackMoon && fallbackMoon.isUp);
+        }
 
         function clamp01(v) {
             return Math.max(0, Math.min(1, v));
@@ -1657,7 +1744,6 @@
             const effOffset = (typeof eventOffset === 'number' && !Number.isNaN(eventOffset))
                 ? eventOffset
                 : fallbackOffsetHours;
-            // Troncamento diretto ai minuti (nessun arrotondamento sui secondi)
             const shifted = new Date(eventDate.getTime() + effOffset * 3600000);
             return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
         }
@@ -1923,6 +2009,8 @@
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
             const nf = getNightFactor(sunNow ? sunNow.elevationDeg : -90);
             const aquaDayBoost = isAquaTheme ? (1 - nf) : 0;
+
+            const sunDayNow = isSunDayAtExactMinute(currentLat, currentLon, activeDate, sunNow);
 
             const outerBgColor = isElegantStyle
                 ? mixHex('#232D2E', '#000000', nf)
@@ -2408,6 +2496,7 @@
 
             if (showMoonCompassAndBand) {
                 const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
+                const moonDayNow = isMoonDayAtExactMinute(currentLat, currentLon, activeDate, moonPos);
                 const moonR = projectElevToRadius(moonPos.elevationDeg);
                 const moonRad = azToRad(moonPos.azimuthDeg);
                 const mx = cx + Math.cos(moonRad) * moonR;
@@ -2416,14 +2505,14 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(mx, my);
-                ctx.strokeStyle = moonPos.isUp ? 'rgba(254, 243, 199, 0.95)' : 'rgba(148, 163, 184, 0.65)';
+                ctx.strokeStyle = moonDayNow ? 'rgba(254, 243, 199, 0.95)' : 'rgba(148, 163, 184, 0.65)';
                 ctx.lineWidth = 3.2;
                 ctx.setLineDash([5, 3]);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
                 const moonIllum = getMoonIlluminationForDate(activeDate);
-                drawRealisticMoonOnCanvas(ctx, mx, my, COMPASS_BODY_RADIUS, moonIllum, moonPos.isUp);
+                drawRealisticMoonOnCanvas(ctx, mx, my, COMPASS_BODY_RADIUS, moonIllum, moonDayNow);
             }
 
             if (sunNow) {
@@ -2435,11 +2524,11 @@
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(sx, sy);
-                ctx.strokeStyle = sunNow.isUp ? '#ef4444' : 'rgba(248, 113, 113, 0.65)';
+                ctx.strokeStyle = sunDayNow ? '#ef4444' : 'rgba(248, 113, 113, 0.65)';
                 ctx.lineWidth = 4.2;
                 ctx.stroke();
 
-                drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunNow.isUp);
+                drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunDayNow);
             }
 
             const polePalette = getPolePalette();
@@ -3150,6 +3239,76 @@
             return std + (dst ? 1 : 0);
         }
 
+        function getWorldTimezonesSummaryList() {
+            return [
+                {
+                    zone: "UTC-12 / UTC-9 (Pacifico & Alaska)",
+                    info: "Baker/Howland (UTC-12), Honolulu/Hawaii (UTC-10, senza ora legale), Anchorage (UTC-9)."
+                },
+                {
+                    zone: "UTC-8 / UTC-5 (Americhe)",
+                    info: "Los Angeles/PST (UTC-8), Denver/MST (UTC-7), Chicago/CST (UTC-6), New York/EST (UTC-5), Bogotà/Lima (UTC-5)."
+                },
+                {
+                    zone: "UTC-4 / UTC-3 (Atlantico & Sud America)",
+                    info: "Caracas/Halifax (UTC-4), Buenos Aires/San Paolo (UTC-3)."
+                },
+                {
+                    zone: "UTC+0 / UTC+1 (Europa Occidentale & Centrale)",
+                    info: "Londra/Lisbona/Reykjavik (UTC+0), Piacenza/Roma/Parigi/Berlino/Madrid (UTC+1)."
+                },
+                {
+                    zone: "UTC+2 / UTC+3 (Europa Orientale, Africa & Medio Oriente)",
+                    info: "Atene/Bucarest/Il Cairo (UTC+2), Mosca/Istanbul/Nairobi/Riad (UTC+3)."
+                },
+                {
+                    zone: "UTC+5:30 / UTC+8 / UTC+9 (Asia)",
+                    info: "Nuova Delhi (UTC+5:30), Bangkok (UTC+7), Pechino/Singapore/Perth (UTC+8), Tokyo/Seul (UTC+9)."
+                },
+                {
+                    zone: "UTC+10 / UTC+12 (Oceania & Pacifico)",
+                    info: "Sydney/Brisbane (UTC+10), Auckland (UTC+12), Grande Diomede/Fiji (UTC+12)."
+                }
+            ];
+        }
+
+        function syncTzControlsInMenu() {
+            if (typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
+            const activeDate = getActiveDate();
+            const stdOffset = getPreciseStandardTimezone(currentLat, currentLon);
+            const dstActive = getCurrentDstStateForCoords(currentLat, currentLon, activeDate);
+            const effOffset = stdOffset + (dstActive ? 1 : 0);
+            const tzName = safeResolveTzName(currentLat, currentLon);
+
+            const badgeEl = document.getElementById('tz-current-badge');
+            const summaryEl = document.getElementById('tz-active-summary');
+            const listEl = document.getElementById('tz-rules-list');
+
+            if (badgeEl) {
+                badgeEl.textContent = `UTC${formatUtcOffsetValue(effOffset)}`;
+            }
+            if (summaryEl) {
+                summaryEl.textContent = `Zona: ${tzName} • Fuso base: UTC${formatUtcOffsetValue(stdOffset)}`;
+            }
+            if (listEl && listEl.children.length === 0) {
+                listEl.innerHTML = getWorldTimezonesSummaryList().map(item => `
+                    <div class="menu-dst-item">
+                        <strong>${item.zone}</strong>
+                        <span>${item.info}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function toggleTzList() {
+            const listEl = document.getElementById('tz-rules-list');
+            if (!listEl) return;
+            if (listEl.children.length === 0) {
+                syncTzControlsInMenu();
+            }
+            listEl.classList.toggle('open');
+        }
+
         function syncDstControlsInMenu() {
             if (typeof currentLat === 'undefined' || typeof currentLon === 'undefined') return;
             const isAuto = safeGetStorage('sunclock_auto_dst') !== 'false';
@@ -3338,6 +3497,7 @@
             const offEl = document.getElementById('selected-offset');
             if (offEl) offEl.textContent = formatOffsetText(effectiveOffset, dstActive, stdOffset);
             updateNightIndicator(currentLat, currentLon, activeDate);
+            syncTzControlsInMenu();
             syncDstControlsInMenu();
         }
 
@@ -3427,15 +3587,15 @@
         function appendMoonMarkerToSunLayer(activeDate) {
             const subMoon = getSublunarPoint(activeDate);
             const moonLocal = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
-            const moonIsUp = Boolean(moonLocal && moonLocal.isUp);
+            const moonDayNow = isMoonDayAtExactMinute(currentLat, currentLon, activeDate, moonLocal);
 
             L.marker([subMoon.lat, subMoon.lon], {
-                icon: createMoonMapIcon(activeDate, moonIsUp, MAP_BODY_SIZE),
+                icon: createMoonMapIcon(activeDate, moonDayNow, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 750
             })
                 .bindTooltip(
-                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°${moonIsUp ? '' : ' (Sotto orizzonte qui)'}`,
+                    `🌕 Luna: ${subMoon.lat.toFixed(1)}°, ${subMoon.lon.toFixed(1)}°${moonDayNow ? '' : ' (Notte lunare qui)'}`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -3445,23 +3605,24 @@
             if (!showMoonCompassAndBand) return;
 
             const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
+            const moonDayNow = isMoonDayAtExactMinute(currentLat, currentLon, activeDate, moonPos);
             const moonPt = projectMoonContinuousToScreenCompass(ptCenter, radiusPx, moonPos.azimuthDeg, moonPos.elevationDeg);
 
             L.polyline([center, moonPt], {
-                color: moonPos.isUp ? '#fde68a' : '#475569',
+                color: moonDayNow ? '#fde68a' : '#475569',
                 weight: 2.2,
-                opacity: moonPos.isUp ? 0.92 : 0.72,
-                dashArray: moonPos.isUp ? null : '3 4',
+                opacity: moonDayNow ? 0.92 : 0.72,
+                dashArray: moonDayNow ? null : '3 4',
                 interactive: false
             }).addTo(sunGroup);
 
             L.marker(moonPt, {
-                icon: createMoonMapIcon(activeDate, moonPos.isUp, MAP_BODY_SIZE),
+                icon: createMoonMapIcon(activeDate, moonDayNow, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 800
             })
                 .bindTooltip(
-                    `🌕 Luna • Azimut: ${moonPos.azimuthDeg.toFixed(1)}° • Altitudine: ${moonPos.elevationDeg.toFixed(1)}°${moonPos.isUp ? '' : ' (Sotto orizzonte)'}`,
+                    `🌕 Luna • Azimut: ${moonPos.azimuthDeg.toFixed(1)}° • Altitudine: ${moonPos.elevationDeg.toFixed(1)}°${moonDayNow ? '' : ' (Notte lunare)'}`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -3880,6 +4041,7 @@
             const center = [currentLat, currentLon];
             const { ptCenter, radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
+            const sunDayNow = isSunDayAtExactMinute(currentLat, currentLon, activeDate, sun);
 
             const horizonCirclePts = [];
             for (let deg = 0; deg <= 360; deg += 4) {
@@ -4075,19 +4237,19 @@
             );
 
             L.polyline([center, sunCurrentPt], {
-                color: sun.isUp ? '#ef4444' : '#cbd5e1',
+                color: sunDayNow ? '#ef4444' : '#cbd5e1',
                 weight: 2.8,
                 opacity: 0.96,
                 interactive: false
             }).addTo(sunGroup);
 
             L.marker(sunCurrentPt, {
-                icon: createSunMapIcon(sun.isUp, MAP_BODY_SIZE),
+                icon: createSunMapIcon(sunDayNow, MAP_BODY_SIZE),
                 interactive: false,
                 zIndexOffset: 810
             })
                 .bindTooltip(
-                    `☀️ Azimut: ${sun.azimuthDeg.toFixed(1)}° • Altitudine: ${sun.elevationDeg.toFixed(1)}°${sun.isUp ? '' : ' (Notte)'}`,
+                    `☀️ Azimut: ${sun.azimuthDeg.toFixed(1)}° • Altitudine: ${sun.elevationDeg.toFixed(1)}°${sunDayNow ? '' : ' (Notte)'}`,
                     { direction: 'top' }
                 )
                 .addTo(sunGroup);
@@ -4334,7 +4496,7 @@
                     const label = list[0].display_name ? list[0].display_name.split(',').slice(0, 2).join(' - ').trim() : q;
                     map.setView([lat, lon], 6);
                     handleMapClick(lat, lon, false, false, label);
-                    document.getElementById('top-dropdown-menu').classList.remove('open');
+                    closeTopMenu();
                 }
             } catch (e) {}
         }
@@ -4529,7 +4691,7 @@
             const item = quickOffsets[idx];
             map.setView([item.lat, item.lon], 4);
             handleMapClick(item.lat, item.lon, false, false, item.label.replace(/^UTC[^\s]+\s+\(|\)$/g, ''));
-            document.getElementById('top-dropdown-menu').classList.remove('open');
+            closeTopMenu();
         }
 
         function recoverFromBackNavigation() {
@@ -4571,6 +4733,8 @@
             recoverFromBackNavigation();
         });
 
+        collapseMenuDropdowns();
+        syncTzControlsInMenu();
         syncDstControlsInMenu();
         syncCompassThemeSelect();
         syncTimeStepControls(false);
