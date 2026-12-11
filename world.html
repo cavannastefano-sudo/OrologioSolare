@@ -1546,45 +1546,98 @@
             if (cb) cb.checked = Boolean(compassReplacesMap);
         }
 
-        function formatDateInOffsetHHMM(dateObj, offsetHours) {
-            if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return '--:--';
-            const shifted = new Date(dateObj.getTime() + offsetHours * 3600000);
-            let hh = shifted.getUTCHours();
-            let mm = shifted.getUTCMinutes();
-            if (shifted.getUTCSeconds() >= 30) {
-                mm += 1;
-                if (mm >= 60) {
-                    mm = 0;
-                    hh = (hh + 1) % 24;
-                }
+        function getLocalDatePartsForCoords(lat, lon, dateObj) {
+            const tzString = safeResolveTzName(lat, lon);
+            if (tzString && tzString !== 'UTC') {
+                try {
+                    const fmt = new Intl.DateTimeFormat('en-GB', {
+                        timeZone: tzString,
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    });
+                    const parts = fmt.formatToParts(dateObj);
+                    const mapParts = {};
+                    parts.forEach((p) => { mapParts[p.type] = p.value; });
+                    if (mapParts.year && mapParts.month && mapParts.day) {
+                        const hh = mapParts.hour === '24' ? 0 : parseInt(mapParts.hour || '0', 10);
+                        return {
+                            year: parseInt(mapParts.year, 10),
+                            month: parseInt(mapParts.month, 10),
+                            day: parseInt(mapParts.day, 10),
+                            hour: hh,
+                            minute: parseInt(mapParts.minute || '0', 10),
+                            second: parseInt(mapParts.second || '0', 10),
+                            tzString
+                        };
+                    }
+                } catch (e) {}
             }
-            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            const offsetHours = getLocalOffsetHoursForMap(lat, lon);
+            const shifted = new Date(dateObj.getTime() + offsetHours * 3600000);
+            return {
+                year: shifted.getUTCFullYear(),
+                month: shifted.getUTCMonth() + 1,
+                day: shifted.getUTCDate(),
+                hour: shifted.getUTCHours(),
+                minute: shifted.getUTCMinutes(),
+                second: shifted.getUTCSeconds(),
+                tzString: 'UTC'
+            };
+        }
+
+        function formatEventHHMMForCoords(eventDate, lat, lon, fallbackOffsetHours) {
+            if (!(eventDate instanceof Date) || Number.isNaN(eventDate.getTime())) return '--:--';
+            const rounded = new Date(eventDate.getTime() + 30000);
+            const tzString = safeResolveTzName(lat, lon);
+            if (tzString && tzString !== 'UTC') {
+                try {
+                    const fmt = new Intl.DateTimeFormat('en-GB', {
+                        timeZone: tzString,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
+                    const parts = fmt.formatToParts(rounded);
+                    const pMap = {};
+                    parts.forEach((p) => { pMap[p.type] = p.value; });
+                    if (pMap.hour && pMap.minute) {
+                        const hhNorm = pMap.hour === '24' ? '00' : pMap.hour.padStart(2, '0');
+                        return `${hhNorm}:${pMap.minute.padStart(2, '0')}`;
+                    }
+                } catch (e) {}
+            }
+            const shifted = new Date(rounded.getTime() + fallbackOffsetHours * 3600000);
+            return `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
         }
 
         function getSunriseSunsetTimesLocal(lat, lon, activeDate) {
-            const offsetHours = getLocalOffsetHoursForMap(lat, lon);
-            const localShifted = new Date(activeDate.getTime() + offsetHours * 3600000);
-            const localYear = localShifted.getUTCFullYear();
-            const localMonth = localShifted.getUTCMonth();
-            const localDay = localShifted.getUTCDate();
+            const stdOffset = getPreciseStandardTimezone(lat, lon);
+            const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
+            const offsetHours = stdOffset + (dstActive ? 1 : 0);
 
-            // Ancora il calcolo attorno al mezzogiorno solare locale convertito in UTC
-            // per evitare che in fusi lontani da UTC si selezioni il giorno sbagliato.
-            const anchorUtcMs = Date.UTC(localYear, localMonth, localDay, 12, 0, 0) - offsetHours * 3600000;
-            const anchorDate = new Date(anchorUtcMs);
+            const localParts = getLocalDatePartsForCoords(lat, lon, activeDate);
+            // Mezzogiorno solare locale del giorno selezionato (convertito in UTC)
+            const noonLocalUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 12, 0, 0) - (lon / 15) * 3600000;
+            const anchorDate = new Date(noonLocalUtcMs);
 
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
                 const times = window.SunCalc.getTimes(anchorDate, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
-                        sunriseStr: formatDateInOffsetHHMM(times.sunrise, offsetHours),
-                        sunsetStr: formatDateInOffsetHHMM(times.sunset, offsetHours)
+                        sunriseStr: formatEventHHMMForCoords(times.sunrise, lat, lon, offsetHours),
+                        sunsetStr: formatEventHHMMForCoords(times.sunset, lat, lon, offsetHours),
+                        dstActive
                     };
                 }
             }
 
-            const calcDate = new Date(Date.UTC(localYear, localMonth, localDay, 12, 0, 0));
+            const calcDate = new Date(Date.UTC(localParts.year, localParts.month - 1, localParts.day, 12, 0, 0));
             const dayOfYear = getDayOfYearUTC(calcDate);
             const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
             const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
@@ -1593,19 +1646,16 @@
             if (cosHa > 1 || cosHa < -1) return null;
 
             const haDeg = Math.acos(cosHa) * RAD2DEG;
-            const solarNoonLocal = 12 - (eqTime + 4 * lon) / 60 + offsetHours;
+            const solarNoonUtcHours = 12 - (eqTime + 4 * lon) / 60;
             const halfDayHours = haDeg / 15;
 
-            const toHHMM = (localHours) => {
-                const totalMins = Math.round((((localHours % 24) + 24) % 24) * 60) % 1440;
-                const hh = Math.floor(totalMins / 60);
-                const mm = totalMins % 60;
-                return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-            };
+            const sunriseUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 0, 0, 0) + (solarNoonUtcHours - halfDayHours) * 3600000;
+            const sunsetUtcMs = Date.UTC(localParts.year, localParts.month - 1, localParts.day, 0, 0, 0) + (solarNoonUtcHours + halfDayHours) * 3600000;
 
             return {
-                sunriseStr: toHHMM(solarNoonLocal - halfDayHours),
-                sunsetStr: toHHMM(solarNoonLocal + halfDayHours)
+                sunriseStr: formatEventHHMMForCoords(new Date(sunriseUtcMs), lat, lon, offsetHours),
+                sunsetStr: formatEventHHMMForCoords(new Date(sunsetUtcMs), lat, lon, offsetHours),
+                dstActive
             };
         }
 
@@ -1819,9 +1869,9 @@
             const isAquaTheme = activeTheme === 'aqua';
             const isElegantStyle = isScreenTheme || isAquaTheme;
 
-            const outerR = minSide * 0.468;
-            const innerR = outerR * 0.848;
-            const maxOuterDrawR = minSide * 0.482;
+            const outerR = minSide * 0.456;
+            const innerR = outerR * 0.842;
+            const maxOuterDrawR = minSide * 0.478;
 
             const activeDate = getActiveDate();
             const sunNow = computeSolarPosition(currentLat, currentLon, activeDate);
@@ -2011,9 +2061,24 @@
             ctx.lineTo(cx + innerR, cy);
             ctx.stroke();
 
+            // Cerchi guida altitudine 30° e 60° dentro il quadrante
+            [30, 60].forEach((elevGuide) => {
+                const guideR = innerR * (1 - elevGuide / 90);
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, guideR, 0, Math.PI * 2);
+                ctx.strokeStyle = isElegantStyle
+                    ? 'rgba(226, 232, 240, 0.16)'
+                    : 'rgba(15, 45, 18, 0.22)';
+                ctx.lineWidth = 1.1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.restore();
+            });
+
             const degreeFontPx = isElegantStyle
-                ? Math.max(19, Math.round(outerR * 0.052))
-                : Math.max(24, Math.round(outerR * 0.072));
+                ? Math.max(18, Math.round(outerR * 0.050))
+                : Math.max(22, Math.round(outerR * 0.068));
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
@@ -2073,7 +2138,7 @@
             ctx.beginPath();
             ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
             ctx.strokeStyle = axisStroke;
-            ctx.lineWidth = isElegantStyle ? 1.5 : 1.6;
+            ctx.lineWidth = isElegantStyle ? 1.6 : 1.8;
             ctx.stroke();
 
             ctx.beginPath();
@@ -2083,7 +2148,7 @@
                 : (isAquaTheme
                     ? mixRgba([167, 243, 208, 0.72], [110, 231, 183, 0.42], nf)
                     : axisStroke);
-            ctx.lineWidth = isElegantStyle ? 1.6 : 1.8;
+            ctx.lineWidth = isElegantStyle ? 1.8 : 2.0;
             ctx.stroke();
 
             const drawArcPts = (pts, color, width) => {
@@ -2145,8 +2210,8 @@
             }
 
             const cardinalFontPx = isElegantStyle
-                ? Math.max(30, Math.round(innerR * 0.125))
-                : Math.max(36, Math.round(innerR * 0.155));
+                ? Math.max(28, Math.round(innerR * 0.12))
+                : Math.max(34, Math.round(innerR * 0.145));
             const cardinalsCanvas = [
                 { txt: 'N', x: cx, y: cy - innerR * 0.74 },
                 { txt: 'S', x: cx, y: cy + innerR * 0.74 },
@@ -2156,7 +2221,7 @@
 
             const localOffsetHours = getLocalOffsetHoursForMap(currentLat, currentLon);
             const sampleHours = [0, 3, 6, 9, 12, 15, 18, 21];
-            const hourFontPx = Math.max(32, Math.round(innerR * 0.11));
+            const hourFontPx = Math.max(28, Math.round(innerR * 0.105));
             const activeHourItems = [];
 
             sampleHours.forEach((localHour) => {
@@ -2251,6 +2316,40 @@
                 ctx.lineTo(cx + Math.cos(setRad) * outerR, cy + Math.sin(setRad) * outerR);
                 ctx.stroke();
                 ctx.setLineDash([]);
+
+                // Pillola oraria sul raggio di alba e tramonto sull'anello della bussola
+                if (riseSetTimes) {
+                    const drawRayTimePill = (radAngle, textVal) => {
+                        const rPill = innerR * 0.92;
+                        const px = cx + Math.cos(radAngle) * rPill;
+                        const py = cy + Math.sin(radAngle) * rPill;
+                        const fontPx = Math.max(18, Math.round(outerR * 0.044));
+                        ctx.save();
+                        ctx.font = `800 ${fontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                        const tw = ctx.measureText(textVal).width;
+                        const padX = 8;
+                        const boxW = tw + padX * 2;
+                        const boxH = fontPx + 8;
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                        ctx.strokeStyle = 'rgba(251, 146, 60, 0.95)';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        if (typeof ctx.roundRect === 'function') {
+                            ctx.roundRect(px - boxW / 2, py - boxH / 2, boxW, boxH, 6);
+                        } else {
+                            ctx.rect(px - boxW / 2, py - boxH / 2, boxW, boxH);
+                        }
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.fillStyle = '#fff7ed';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(textVal, px, py);
+                        ctx.restore();
+                    };
+                    drawRayTimePill(riseRad, riseSetTimes.sunriseStr);
+                    drawRayTimePill(setRad, riseSetTimes.sunsetStr);
+                }
             }
 
             if (sunNow && sunNow.elevationDeg > 0.5) {
