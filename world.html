@@ -1103,6 +1103,7 @@
                     <select
                         id="utc-select"
                         class="utc-select"
+                        oninput="selectQuickOffset(this.value)"
                         onchange="selectQuickOffset(this.value)"
                         onblur="closeQuickOffsetSelect()"
                     >
@@ -5290,18 +5291,17 @@
 
         function selectQuickOffset(val) {
             if (val === '' || val === null || typeof val === 'undefined') {
-                closeQuickOffsetSelect();
+                closeTopMenu();
                 return;
             }
             const idx = parseInt(val, 10);
             if (Number.isNaN(idx) || !quickPresets[idx]) {
-                closeQuickOffsetSelect();
+                closeTopMenu();
                 return;
             }
             const item = quickPresets[idx];
             map.setView([item.lat, item.lon], 6);
             handleMapClick(item.lat, item.lon, false, true, item.name);
-            closeQuickOffsetSelect();
             closeTopMenu();
         }
 
