@@ -266,21 +266,15 @@
             opacity: 0.48;
         }
 
-        .utc-select-row {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
         .utc-ok-btn {
             flex: 0 0 auto;
             height: 34px;
-            min-width: 44px;
+            min-width: 42px;
             background: var(--accent-green);
             color: #06210f;
             border: none;
             border-radius: 8px;
-            padding: 0 11px;
+            padding: 0 10px;
             font-size: 0.78rem;
             font-weight: 800;
             cursor: pointer;
@@ -300,7 +294,6 @@
         }
 
         .utc-select {
-            flex: 1 1 auto;
             width: 100%;
             min-width: 0;
             height: 34px;
@@ -1101,30 +1094,6 @@
             </button>
 
             <nav id="top-dropdown-menu" class="top-dropdown-menu">
-                <form class="menu-search-box" onsubmit="event.preventDefault(); searchCity();">
-                    <div class="clearable-input-wrap">
-                        <input id="city-input" class="has-clear-btn" type="text" placeholder="Cerca città (es. Tokyo, New York)..." oninput="syncClearableFieldButtons()" />
-                        <button type="button" id="clear-city-input-btn" class="clear-field-btn" title="Svuota ricerca città" aria-label="Svuota ricerca città" onclick="clearWritableField('city-input')">✕</button>
-                    </div>
-                    <button type="submit">Cerca</button>
-                </form>
-
-                <div class="menu-utc-box">
-                    <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
-                    <div class="utc-select-row">
-                        <select id="utc-select" class="utc-select">
-                            <option value="">Seleziona una città per fuso...</option>
-                        </select>
-                        <button
-                            type="button"
-                            class="utc-ok-btn"
-                            title="Conferma modifiche e chiudi menu"
-                            aria-label="Conferma modifiche e chiudi menu"
-                            onclick="confirmChangesAndCloseMenu()"
-                        >OK</button>
-                    </div>
-                </div>
-
                 <div class="menu-accordion-box">
                     <button
                         type="button"
@@ -1139,6 +1108,21 @@
                     </button>
 
                     <div id="tz-cities-dst-panel" class="menu-accordion-panel">
+                        <form class="menu-search-box" onsubmit="event.preventDefault(); searchCity();">
+                            <div class="clearable-input-wrap">
+                                <input id="city-input" class="has-clear-btn" type="text" placeholder="Cerca città (es. Tokyo, New York)..." oninput="syncClearableFieldButtons()" />
+                                <button type="button" id="clear-city-input-btn" class="clear-field-btn" title="Svuota ricerca città" aria-label="Svuota ricerca città" onclick="clearWritableField('city-input')">✕</button>
+                            </div>
+                            <button type="submit">Cerca</button>
+                        </form>
+
+                        <div class="menu-utc-box">
+                            <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
+                            <select id="utc-select" class="utc-select">
+                                <option value="">Seleziona una città per fuso...</option>
+                            </select>
+                        </div>
+
                         <div class="menu-dst-rule" id="tz-active-summary">📍 Italia - Piacenza • Zona: Europe/Rome • Fuso base: UTC+1</div>
 
                         <div class="tz-group-card" id="tz-custom-place-card">
@@ -1213,6 +1197,13 @@
                             <option value="days">giorni</option>
                         </select>
                         <button type="button" class="step-reset-btn" onclick="resetTimeStepDefault()">15m</button>
+                        <button
+                            type="button"
+                            class="utc-ok-btn"
+                            title="Conferma modifiche e chiudi menu"
+                            aria-label="Conferma modifiche e chiudi menu"
+                            onclick="confirmChangesAndCloseMenu()"
+                        >OK</button>
                     </div>
                 </div>
 
@@ -1805,6 +1796,8 @@
                 renderTimezoneCitiesAccordion();
                 syncTzControlsInMenu();
                 syncDstControlsInMenu();
+            } else {
+                blurUtcSelectIfFocused();
             }
             panel.classList.toggle('open', willOpen);
             if (trigger) trigger.setAttribute('aria-expanded', String(willOpen));
