@@ -2039,13 +2039,9 @@
             if (cb) cb.checked = Boolean(compassReplacesMap);
         }
 
-        function formatEventHHMMSSForCoords(eventDate, lat, lon, fallbackOffsetHours) {
-            if (!(eventDate instanceof Date) || Number.isNaN(eventDate.getTime())) return '--:--:--';
-            const eventOffset = getLocalOffsetHoursForMap(lat, lon, eventDate);
-            const effOffset = (typeof eventOffset === 'number' && !Number.isNaN(eventOffset))
-                ? eventOffset
-                : fallbackOffsetHours;
-            const shifted = new Date(eventDate.getTime() + effOffset * 3600000);
+        function formatDateWithOffsetHHMMSS(date, offsetHours) {
+            if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--:--';
+            const shifted = new Date(date.getTime() + (offsetHours * 3600000));
             const hh = String(shifted.getUTCHours()).padStart(2, '0');
             const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
             const ss = String(shifted.getUTCSeconds()).padStart(2, '0');
@@ -2053,54 +2049,46 @@
         }
 
         function getSunriseSunsetTimesLocal(lat, lon, activeDate) {
-            const stdOffset = getPreciseStandardTimezone(lat, lon);
-            const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
+            const refDate = (activeDate instanceof Date && !Number.isNaN(activeDate.getTime()))
+                ? activeDate
+                : new Date();
+
+            const stdOffset = (typeof getPreciseStandardTimezone === 'function')
+                ? getPreciseStandardTimezone(lat, lon)
+                : Math.round(lon / 15);
+
+            const dstActive = (typeof getCurrentDstStateForCoords === 'function')
+                ? Boolean(getCurrentDstStateForCoords(lat, lon, refDate))
+                : (typeof evaluateDstByRule === 'function' && typeof getDstRuleForLocation === 'function')
+                    ? evaluateDstByRule(
+                        getDstRuleForLocation(lat, lon),
+                        refDate.getUTCFullYear(),
+                        refDate.getUTCMonth(),
+                        refDate.getUTCDate(),
+                        refDate.getUTCHours(),
+                        refDate.getUTCMinutes(),
+                        refDate.getUTCSeconds()
+                    )
+                    : false;
+
             const offsetHours = stdOffset + (dstActive ? 1 : 0);
 
+            const utcCalculationDate = new Date(refDate.getTime() - (offsetHours * 3600000));
+            utcCalculationDate.setUTCHours(12, 0, 0, 0);
+
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
-                const noonLocalAsUtc = new Date(Date.UTC(
-                    shifted.getUTCFullYear(),
-                    shifted.getUTCMonth(),
-                    shifted.getUTCDate(),
-                    12, 0, 0
-                ));
-                const noonRef = new Date(noonLocalAsUtc.getTime() - offsetHours * 3600000);
-                const times = window.SunCalc.getTimes(noonRef, lat, lon);
+                const times = window.SunCalc.getTimes(utcCalculationDate, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
-                        sunriseStr: formatEventHHMMSSForCoords(times.sunrise, lat, lon, offsetHours),
-                        sunsetStr: formatEventHHMMSSForCoords(times.sunset, lat, lon, offsetHours),
+                        sunriseStr: formatDateWithOffsetHHMMSS(times.sunrise, offsetHours),
+                        sunsetStr: formatDateWithOffsetHHMMSS(times.sunset, offsetHours),
                         dstActive
                     };
                 }
             }
 
-            const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
-            const y = shifted.getUTCFullYear();
-            const m = shifted.getUTCMonth();
-            const d = shifted.getUTCDate();
-            const dayStartUtc = Date.UTC(y, m, d, 0, 0, 0);
-            const dayOfYear = getDayOfYearUTC(new Date(dayStartUtc));
-            const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
-            const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
-            const sinRefr = Math.sin(STANDARD_REFRACTION_ELEV_DEG * DEG2RAD);
-            const cosHa = (sinRefr - Math.sin(latRad) * Math.sin(decl)) / (Math.cos(latRad) * Math.cos(decl));
-            if (cosHa > 1 || cosHa < -1) return null;
-
-            const haDeg = Math.acos(cosHa) * RAD2DEG;
-            const solarNoonUtcHours = 12 - (eqTime + 4 * lon) / 60;
-            const halfDayHours = haDeg / 15;
-
-            const sunriseUtcMs = dayStartUtc + (solarNoonUtcHours - halfDayHours) * 3600000;
-            const sunsetUtcMs = dayStartUtc + (solarNoonUtcHours + halfDayHours) * 3600000;
-
-            return {
-                sunriseStr: formatEventHHMMSSForCoords(new Date(sunriseUtcMs), lat, lon, offsetHours),
-                sunsetStr: formatEventHHMMSSForCoords(new Date(sunsetUtcMs), lat, lon, offsetHours),
-                dstActive
-            };
+            return null;
         }
 
         function updateStageCornerRiseSetBadges(show, riseSetTimes) {
