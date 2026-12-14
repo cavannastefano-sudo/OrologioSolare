@@ -1915,6 +1915,23 @@
             return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${meters.toFixed(1)} m`;
         }
 
+        function updateSolsticeShadowReferences(lat, lon, activeDate) {
+            const summerEl = document.getElementById('summer-shadow-ref');
+            const winterEl = document.getElementById('winter-shadow-ref');
+            if (!summerEl && !winterEl) return;
+
+            if (typeof showSun === 'undefined' || !showSun) {
+                if (summerEl) summerEl.textContent = '--';
+                if (winterEl) winterEl.textContent = '--';
+                return;
+            }
+
+            const summerM = computeSolsticeShadowMeters(lat, lon, activeDate, true);
+            const winterM = computeSolsticeShadowMeters(lat, lon, activeDate, false);
+            if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
+            if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
+        }
+
         function syncPoleControlsState() {
             syncCompassThemeSelect();
             syncCompassReplacesMapCheckbox();
@@ -1935,16 +1952,20 @@
                 box.classList.toggle('disabled', !sunActive);
             }
 
-            if (winEl && typeof currentLat !== 'undefined' && typeof currentLon !== 'undefined') {
-                const rs = getSunriseSunsetTimesLocal(currentLat, currentLon, getActiveDate());
-                winEl.textContent = rs
-                    ? `🌅 Alba: ${rs.sunriseStr} • 🌇 Tramonto: ${rs.sunsetStr} (ombra al minuto)`
-                    : '🌅 Alba/Tramonto: --:-- • --:--';
+            if (typeof currentLat !== 'undefined' && typeof currentLon !== 'undefined') {
+                const activeDt = getActiveDate();
+                if (winEl) {
+                    const rs = getSunriseSunsetTimesLocal(currentLat, currentLon, activeDt);
+                    winEl.textContent = rs
+                        ? `🌅 Alba: ${rs.sunriseStr} • 🌇 Tramonto: ${rs.sunsetStr} (ombra al minuto)`
+                        : '🌅 Alba/Tramonto: --:-- • --:--';
+                }
+                updateSolsticeShadowReferences(currentLat, currentLon, activeDt);
             }
 
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra è attiva dal minuto dell\'alba al minuto del tramonto.'
+                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra si allunga e ruota con il sole in tutti i temi.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -1959,7 +1980,7 @@
             poleHeightMeters = num;
             safeSetStorage('sunclock_pole_height_m', String(poleHeightMeters));
             syncPoleControlsState();
-            renderPoleAndShadowStick();
+            applySunAndCompassState();
         }
 
         function formatLocalDateTimeInput(d) {
@@ -2571,6 +2592,96 @@
             return placed;
         }
 
+        function drawCompassPoleAndShadow(ctx, cx, cy, innerR, activeDate, sunNow, isScreenTheme, isAquaTheme, isElegantStyle, nf) {
+            const azToRad = (deg) => ((deg - 90) * Math.PI) / 180;
+            const readoutEl = document.getElementById('shadow-length-readout');
+            const hasShadowAtMinute = shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sunNow);
+
+            if (hasShadowAtMinute && sunNow) {
+                const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
+                const shadowRad = azToRad(shadowAzDeg);
+                const elevDeg = getShadowElevationDeg(sunNow);
+                const realShadowMeters = poleHeightMeters / Math.tan(elevDeg * DEG2RAD);
+
+                // Adattamento dinamico: allunga l'ombra quando l'elevazione solare scende o l'altezza del pilastro sale
+                const shadowRatio = realShadowMeters / Math.max(0.5, poleHeightMeters);
+                const minLenPx = Math.max(16, innerR * 0.09);
+                const maxLenPx = innerR * 0.92;
+                const scaledRatio = Math.pow(Math.max(0.05, shadowRatio), 0.55) * (0.65 + (poleHeightMeters / 60) * 0.55);
+                const shadowLenPx = Math.max(minLenPx, Math.min(maxLenPx, innerR * 0.26 * scaledRatio));
+
+                if (readoutEl) {
+                    readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
+                }
+
+                const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
+                const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
+
+                const shadowStrokeCol = isScreenTheme
+                    ? mixHex('#090d16', '#02040a', nf)
+                    : (isAquaTheme ? mixHex('#042f2e', '#011615', nf) : '#090d16');
+                const shadowHaloCol = isScreenTheme
+                    ? 'rgba(226, 232, 240, 0.26)'
+                    : (isAquaTheme ? 'rgba(167, 243, 208, 0.24)' : 'rgba(15, 23, 42, 0.22)');
+
+                const lineWidthPx = Math.max(4.5, Math.min(8.5, 4.5 + (poleHeightMeters / 60) * 3.5));
+
+                ctx.save();
+                ctx.lineCap = 'round';
+
+                // Traccia guida leggera lungo la direzione opposta al sole
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(tipX, tipY);
+                ctx.strokeStyle = shadowHaloCol;
+                ctx.lineWidth = lineWidthPx + 3.5;
+                ctx.stroke();
+
+                // Ombra proiettata del pilastro
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(tipX, tipY);
+                ctx.strokeStyle = shadowStrokeCol;
+                ctx.lineWidth = lineWidthPx;
+                ctx.stroke();
+
+                // Punta dell'ombra
+                ctx.beginPath();
+                ctx.arc(tipX, tipY, Math.max(3.6, lineWidthPx * 0.58), 0, Math.PI * 2);
+                ctx.fillStyle = shadowStrokeCol;
+                ctx.fill();
+                ctx.restore();
+            } else if (readoutEl) {
+                readoutEl.textContent = 'Ombra: Notte';
+            }
+
+            const polePalette = getPolePalette();
+            const poleBorderCol = isElegantStyle ? '#000000' : '#0f172a';
+            const polePinBorderCol = isElegantStyle ? '#000000' : polePalette.border;
+            const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx - 4.2, cy);
+            ctx.lineTo(cx, cy - obeliskHeightPx);
+            ctx.lineTo(cx + 4.2, cy);
+            ctx.closePath();
+            ctx.fillStyle = polePalette.shaft;
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = poleBorderCol;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
+            ctx.fillStyle = polePalette.fill;
+            ctx.fill();
+            ctx.lineWidth = 2.0;
+            ctx.strokeStyle = polePinBorderCol;
+            ctx.stroke();
+            ctx.restore();
+        }
+
         function drawCompassViewLayer() {
             const canvas = document.getElementById('compass-view-canvas');
             const layerEl = document.getElementById('compass-view-layer');
@@ -3050,58 +3161,18 @@
                 ctx.setLineDash([]);
             }
 
-            if (shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sunNow)) {
-                const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
-                const shadowRad = azToRad(shadowAzDeg);
-                const summerBoostElevRad = Math.max(0.08, getShadowElevationDeg(sunNow) * DEG2RAD * 0.62);
-                const realShadowMeters = poleHeightMeters / Math.tan(summerBoostElevRad);
-                const ratioToPole = Math.min(7.5, realShadowMeters / Math.max(1, poleHeightMeters));
-                const baseShadowLen = innerR * 0.34;
-                const shadowLenPx = Math.min(innerR * 0.92, Math.max(22, baseShadowLen * ratioToPole));
-
-                const readoutEl = document.getElementById('shadow-length-readout');
-                if (readoutEl) {
-                    readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
-                }
-
-                const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
-                const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
-
-                const shadowStrokeCol = '#000000';
-                const shadowBorderCol = '#000000';
-                const shadowTipCol = '#000000';
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowBorderCol;
-                ctx.lineWidth = 7.5;
-                ctx.lineCap = 'round';
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowStrokeCol;
-                ctx.lineWidth = 5.5;
-                ctx.lineCap = 'round';
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
-                ctx.fillStyle = shadowTipCol;
-                ctx.fill();
-                ctx.lineWidth = 1.4;
-                ctx.strokeStyle = shadowBorderCol;
-                ctx.stroke();
-                ctx.restore();
-            } else {
-                const readoutEl = document.getElementById('shadow-length-readout');
-                if (readoutEl) {
-                    readoutEl.textContent = 'Ombra: Notte';
-                }
-            }
+            drawCompassPoleAndShadow(
+                ctx,
+                cx,
+                cy,
+                innerR,
+                activeDate,
+                sunNow,
+                isScreenTheme,
+                isAquaTheme,
+                isElegantStyle,
+                nf
+            );
 
             const sunDayNow = isSunDayAtExactMinute(currentLat, currentLon, activeDate, sunNow);
 
@@ -3141,31 +3212,6 @@
 
                 drawRealisticSunOnCanvas(ctx, sx, sy, COMPASS_BODY_RADIUS, sunDayNow);
             }
-
-            const polePalette = getPolePalette();
-            const poleBorderCol = isElegantStyle ? '#000000' : '#0f172a';
-            const polePinBorderCol = isElegantStyle ? '#000000' : polePalette.border;
-            const obeliskHeightPx = Math.max(12, Math.min(34, 10 + (poleHeightMeters / 60) * 22));
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(cx - 4.2, cy);
-            ctx.lineTo(cx, cy - obeliskHeightPx);
-            ctx.lineTo(cx + 4.2, cy);
-            ctx.closePath();
-            ctx.fillStyle = polePalette.shaft;
-            ctx.fill();
-            ctx.lineWidth = 1.6;
-            ctx.strokeStyle = poleBorderCol;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = polePalette.fill;
-            ctx.fill();
-            ctx.lineWidth = 2.0;
-            ctx.strokeStyle = polePinBorderCol;
-            ctx.stroke();
-            ctx.restore();
         }
 
         function applySunAndCompassState() {
@@ -3189,6 +3235,7 @@
                     map.removeLayer(sunGroup);
                 }
                 clearPoleAndShadowLayers();
+                updateSolsticeShadowReferences(currentLat, currentLon, getActiveDate());
                 drawCompassViewLayer();
             } else {
                 if (stageEl) stageEl.style.background = '';
@@ -4260,14 +4307,10 @@
         function renderPoleAndShadowStick() {
             syncPoleControlsState();
             const readoutEl = document.getElementById('shadow-length-readout');
-            const summerEl = document.getElementById('summer-shadow-ref');
-            const winterEl = document.getElementById('winter-shadow-ref');
 
             if (!showSun || !map || !map._loaded) {
                 clearPoleAndShadowLayers();
                 if (readoutEl) readoutEl.textContent = 'Ombra: --';
-                if (summerEl) summerEl.textContent = '--';
-                if (winterEl) winterEl.textContent = '--';
                 return;
             }
 
@@ -4278,10 +4321,6 @@
             const activeDate = getActiveDate();
             const sun = computeSolarPosition(currentLat, currentLon, activeDate);
             const hasShadowAtMinute = shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sun);
-            const summerM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, true);
-            const winterM = computeSolsticeShadowMeters(currentLat, currentLon, activeDate, false);
-            if (summerEl) summerEl.textContent = formatShadowMetersText(summerM);
-            if (winterEl) winterEl.textContent = formatShadowMetersText(winterM);
 
             if (!hasShadowAtMinute) {
                 if (readoutEl) readoutEl.textContent = 'Ombra: Notte';
