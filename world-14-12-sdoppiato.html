@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Mappa Mondiale e Fusi Orari - SunClock24</title>
+    <link rel="manifest" href="manifest-world.json">
+    <meta name="theme-color" content="#0d1321">
+    <meta name="msapplication-navbutton-color" content="#0d1321">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" href="image-mappa.png">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/tz-lookup@6.1.25/tz.js"></script>
+    <script src="https://unpkg.com/suncalc@1.9.0/suncalc.js"></script>
+
+    <style>
+        :root {
+            --bg-main: #0d1321;
+            --bg-card: #151e32;
+            --bg-input: #0a0f1c;
+            --border-subtle: rgba(148, 163, 184, 0.22);
+            --accent-gold: #fbbf24;
+            --accent-green: #22c55e;
+            --accent-red: #ff2e4c;
+            --accent-blue: #3b82f6;
+            --compass-uniform-blue: #1e3a8a;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            color-scheme: dark;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100dvh;
+            background-color: #0d1321;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100dvh;
+            background-color: #0d1321;
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .nav-bar-fill {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: env(safe-area-inset-bottom, 0px);
+            background-color: #0d1321;
+            z-index: 900;
+            pointer-events: none;
+        }
+
+        .app-frame {
+            position: relative;
+            width: 100%;
+            min-height: 100dvh;
+            padding: 3px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+            background-color: #0d1321;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .topbar {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 5px 10px;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+        }
+
+        .brand-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            flex-shrink: 0;
+            display: block;
+        }
+
+        .brand-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .brand-name {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--accent-gold);
+            white-space: nowrap;
+        }
+
+        .clock-index-link {
+            background: var(--bg-input);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .clock-index-link:hover {
+            border-color: var(--accent-gold);
+            color: #fde68a;
+        }
+
+        .menu-toggle-btn {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 5px 9px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .menu-toggle-btn:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .top-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            z-index: 1500;
+            width: min(340px, calc(100vw - 12px));
+            max-height: calc(100dvh - 64px);
+            overflow-y: auto;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 10px;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+        }
+
+        .top-dropdown-menu.open {
+            display: flex;
+        }
+
+        .menu-search-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .clearable-input-wrap {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .clearable-input-wrap input.has-clear-btn {
+            padding-right: 28px;
+        }
+
+        .clear-field-btn {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 800;
+            line-height: 1;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .clear-field-btn.visible {
+            display: inline-flex;
+        }
+
+        .clear-field-btn:hover {
+            background: rgba(251, 191, 36, 0.22);
+            color: var(--accent-gold);
+        }
+
+        .menu-search-box input {
+            width: 100%;
+            min-width: 0;
+            height: 34px;
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 9px;
+            font-size: 0.8rem;
+        }
+
+        .menu-search-box button[type="submit"] {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--accent-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            padding: 0 11px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .menu-utc-box {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            transition: opacity 0.15s ease;
+        }
+
+        .menu-utc-box.disabled {
+            opacity: 0.48;
+        }
+
+        .utc-ok-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            min-width: 42px;
+            background: var(--accent-green);
+            color: #06210f;
+            border: none;
+            border-radius: 8px;
+            padding: 0 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .utc-ok-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .field-label {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .utc-select {
+            width: 100%;
+            min-width: 0;
+            height: 34px;
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .utc-select:disabled {
+            cursor: not-allowed;
+        }
+
+        .menu-step-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+        }
+
+        .menu-step-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .menu-step-input-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .step-number-input {
+            width: 100%;
+            min-width: 0;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 9px;
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .step-number-input:focus {
+            outline: none;
+            border-color: var(--accent-gold);
+        }
+
+        .step-unit-select {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .step-reset-btn {
+            flex: 0 0 auto;
+            height: 34px;
+            background: var(--bg-card);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .step-reset-btn:hover {
+            border-color: var(--accent-gold);
+        }
+
+        .menu-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 7px 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+
+        .menu-toggle-row.disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+        }
+
+        .menu-toggle-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent-gold);
+            cursor: pointer;
+        }
+
+        .menu-toggle-row.disabled input[type="checkbox"] {
+            cursor: not-allowed;
+        }
+
+        .menu-accordion-box {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+        }
+
+        .menu-accordion-trigger {
+            width: 100%;
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 7px 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .menu-accordion-trigger:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .menu-accordion-panel {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            padding-top: 2px;
+        }
+
+        .menu-accordion-panel.open {
+            display: flex;
+        }
+
+        .tz-group-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 6px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .tz-group-card.active-tz-card {
+            border-color: rgba(56, 189, 248, 0.75);
+            box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
+        }
+
+        .tz-group-title {
+            font-size: 0.71rem;
+            font-weight: 800;
+            color: var(--accent-gold);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .tz-city-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .tz-city-btn {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 7px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .tz-city-btn:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .tz-city-btn.active-place {
+            border-color: rgba(34, 197, 94, 0.75);
+            background: rgba(34, 197, 94, 0.14);
+            color: #86efac;
+        }
+
+        .menu-dst-rule {
+            font-size: 0.69rem;
+            color: #bae6fd;
+            line-height: 1.3;
+        }
+
+        .menu-dst-btn {
+            align-self: flex-start;
+            background: var(--bg-card);
+            color: var(--accent-gold);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.69rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .menu-dst-btn:hover {
+            border-color: var(--accent-gold);
+        }
+
+        .menu-dst-list {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
+        }
+
+        .menu-dst-list.open {
+            display: flex;
+        }
+
+        .menu-dst-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.68rem;
+            line-height: 1.28;
+        }
+
+        .menu-dst-item strong {
+            color: #38bdf8;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .menu-pole-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+            transition: opacity 0.15s ease;
+        }
+
+        .menu-pole-box.disabled {
+            opacity: 0.48;
+        }
+
+        .menu-pole-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .menu-pole-compare {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 0.69rem;
+            color: var(--text-muted);
+        }
+
+        .menu-pole-compare span strong {
+            color: var(--text-main);
+        }
+
+        .menu-pole-hint {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            line-height: 1.25;
+        }
+
+        .shadow-slider {
+            width: 100%;
+            accent-color: var(--accent-red);
+            cursor: pointer;
+            height: 18px;
+        }
+
+        .shadow-slider:disabled {
+            cursor: not-allowed;
+        }
+
+        .shadow-len-readout {
+            color: var(--accent-gold);
+            font-weight: 700;
+            white-space: nowrap;
+            font-size: 0.73rem;
+        }
+
+        .menu-divider {
+            height: 1px;
+            background: var(--border-subtle);
+            margin: 2px 0;
+        }
+
+        .menu-links {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .menu-links a {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid transparent;
+            border-radius: 7px;
+            padding: 7px 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .menu-links a:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .map-stage {
+            position: relative;
+            width: 100%;
+            height: 75vh;
+            min-height: 450px;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border-subtle);
+            background: #111827;
+        }
+
+        .map-stage.compass-mode {
+            background: var(--compass-uniform-blue);
+        }
+
+        .map-stage.compass-mode .leaflet-top.leaflet-left,
+        .map-stage.compass-mode .leaflet-top.leaflet-right,
+        .map-stage.compass-mode .leaflet-control-container {
+            display: none !important;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-stage.compass-mode #map {
+            display: none;
+        }
+
+        #compass-view-layer {
+            display: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: var(--compass-uniform-blue);
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        #compass-view-layer.active {
+            display: flex;
+        }
+
+        #compass-view-canvas {
+            display: block;
+            flex: 0 0 auto;
+        }
+
+        .stage-corner-riseset {
+            position: absolute;
+            bottom: 28px;
+            z-index: 860;
+            pointer-events: none;
+            padding: 3px 8px;
+            border-radius: 7px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            line-height: 1.25;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            background: rgba(124, 45, 18, 0.94);
+            border: 1px solid rgba(251, 146, 60, 0.96);
+            color: #fff7ed;
+        }
+
+        .stage-corner-riseset.left {
+            left: 8px;
+        }
+
+        .stage-corner-riseset.right {
+            right: 8px;
+        }
+
+        .under-map-toolbar {
+            width: 100%;
+            padding: 2px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .layer-btn {
+            flex: 1 1 auto;
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 7px;
+            padding: 5px 7px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            text-align: center;
+        }
+
+        .layer-btn.active {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            color: #ffffff;
+        }
+
+        .layer-btn:hover {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .layer-btn.active:hover {
+            color: #ffffff;
+        }
+
+        .below-map-panel {
+            position: relative;
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .place-info {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .selected-title {
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: var(--accent-gold);
+            word-break: break-word;
+            line-height: 1.2;
+        }
+
+        .selected-meta {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            word-break: break-word;
+            line-height: 1.25;
+        }
+
+        .clock-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .selected-clock {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            padding: 0;
+            background: none;
+            border: none;
+            line-height: 1.25;
+            min-width: 0;
+            white-space: nowrap;
+            transition: color 0.15s ease;
+        }
+
+        .selected-clock.simulated {
+            color: var(--accent-red);
+        }
+
+        .time-scrubber-controls {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+
+        .time-step-btn {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 6px 11px;
+            min-width: 36px;
+            min-height: 34px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .time-step-btn:hover,
+        .time-step-btn.active {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .native-picker-anchor {
+            position: relative;
+            display: inline-flex;
+        }
+
+        .native-datetime-input {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            pointer-events: none;
+            border: 0;
+            padding: 0;
+        }
+
+        .bottom-actions-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .cta-btn {
+            flex: 1 1 auto;
+            min-width: 0;
+            background: var(--accent-green);
+            color: #06210f;
+            border: none;
+            border-radius: 9px;
+            padding: 7px 10px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            touch-action: manipulation;
+        }
+
+        .cta-btn:hover {
+            filter: brightness(1.06);
+        }
+
+        .live-side-btn {
+            flex: 0 0 auto;
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 9px;
+            padding: 7px 12px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .live-side-btn:hover,
+        .live-side-btn.active {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
+
+        .tz-band-label {
+            background: rgba(13, 19, 33, 0.82);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 5px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-align: center;
+            line-height: 18px;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .sun-cardinal-label {
+            color: #f87171;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 400;
+            text-align: center;
+            line-height: 16px;
+            pointer-events: none;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .sun-hour-label {
+            color: #0f172a;
+            background: rgba(254, 240, 138, 0.96);
+            border: 1px solid rgba(217, 119, 6, 0.9);
+            border-radius: 5px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-align: center;
+            line-height: 17px;
+            white-space: nowrap;
+            pointer-events: none;
+            padding: 0 4px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        }
+
+        .solstice-line-label {
+            background: rgba(13, 19, 33, 0.86);
+            color: #fde047;
+            border: 1px solid rgba(250, 204, 21, 0.65);
+            border-radius: 4px;
+            font-size: 0.64rem;
+            font-weight: 800;
+            padding: 0 5px;
+            line-height: 15px;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .center-pole-pin {
+            position: relative;
+            width: 14px;
+            height: 14px;
+            transform: translate(-7px, -7px);
+            pointer-events: none;
+        }
+
+        .center-pole-core {
+            position: absolute;
+            left: 2px;
+            top: 2px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ff1e38;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 6px rgba(15, 23, 42, 0.75);
+        }
+
+        .celestial-map-icon {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            pointer-events: none !important;
+        }
+
+        .celestial-map-icon img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        }
+
+        @media (max-width: 820px) {
+            .app-frame {
+                padding: 3px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+                gap: 3px;
+            }
+
+            .map-stage {
+                height: 64.5vh;
+                min-height: 398px;
+                border-radius: 12px;
+            }
+
+            .stage-corner-riseset {
+                bottom: 26px;
+                padding: 2px 7px;
+                font-size: 0.72rem;
+            }
+
+            .stage-corner-riseset.left {
+                left: 6px;
+            }
+
+            .stage-corner-riseset.right {
+                right: 6px;
+            }
+
+            .under-map-toolbar {
+                padding: 1px 0;
+                gap: 3px;
+            }
+
+            .layer-btn {
+                padding: 4px 5px;
+                font-size: 0.64rem;
+                border-radius: 6px;
+            }
+
+            .below-map-panel {
+                padding: 7px 9px;
+                border-radius: 10px;
+                gap: 5px;
+            }
+
+            .selected-title {
+                font-size: 1.3rem;
+            }
+
+            .selected-clock {
+                font-size: 1.05rem;
+            }
+
+            .time-step-btn {
+                padding: 7px 12px;
+                min-width: 38px;
+                min-height: 36px;
+                font-size: 0.92rem;
+            }
+
+            .cta-btn,
+            .live-side-btn {
+                padding: 6px 10px;
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar-fill" aria-hidden="true"></div>
+    <div class="app-frame">
+        <header class="topbar">
+            <div class="brand-group">
+                <a href="https://www.cavanweb.com/" target="_blank" class="brand-avatar" title="Visita CavanWeb">
+                    <img src="SfondoN-512.png" alt="CavanWeb Logo">
+                </a>
+                <span class="brand-name">SunClock24</span>
+                <a href="index.html" class="clock-index-link" title="Vai all'Orologio (index.html)" aria-label="Vai all'Orologio">
+                    <i class="fa-solid fa-clock"></i>
+                </a>
+            </div>
+
+            <button type="button" class="menu-toggle-btn" onclick="toggleTopMenu(event)" aria-expanded="false" aria-controls="top-dropdown-menu" title="Menu e Impostazioni">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <nav id="top-dropdown-menu" class="top-dropdown-menu">
+                <div class="menu-accordion-box">
+                    <button
+                        type="button"
+                        id="btn-toggle-tz-cities-dst"
+                        class="menu-accordion-trigger"
+                        aria-expanded="false"
+                        aria-controls="tz-cities-dst-panel"
+                        onclick="toggleTzCitiesDstAccordion()"
+                    >
+                        <span>🌐 Fusi, città del mondo e ora legale</span>
+                        <span id="tz-cities-dst-chevron">▾</span>
+                    </button>
+
+                    <div id="tz-cities-dst-panel" class="menu-accordion-panel">
+                        <form class="menu-search-box" onsubmit="event.preventDefault(); searchCity();">
+                            <div class="clearable-input-wrap">
+                                <input id="city-input" class="has-clear-btn" type="text" placeholder="Cerca città (es. Tokyo, New York)..." oninput="syncClearableFieldButtons()" />
+                                <button type="button" id="clear-city-input-btn" class="clear-field-btn" title="Svuota ricerca città" aria-label="Svuota ricerca città" onclick="clearWritableField('city-input')">✕</button>
+                            </div>
+                            <button type="submit">Cerca</button>
+                        </form>
+
+                        <div class="menu-utc-box">
+                            <label for="utc-select" class="field-label">Fuso / Scostamento rapido</label>
+                            <select id="utc-select" class="utc-select">
+                                <option value="">Seleziona una città per fuso...</option>
+                            </select>
+                        </div>
+
+                        <div class="menu-dst-rule" id="tz-active-summary">📍 Italia - Piacenza • Zona: Europe/Rome • Fuso base: UTC+1</div>
+
+                        <div class="tz-group-card" id="tz-custom-place-card">
+                            <div class="tz-group-title">
+                                <span>📌 Luogo attivo sulla mappa</span>
+                                <span id="tz-place-list-badge" class="shadow-len-readout">📍 In elenco</span>
+                            </div>
+                            <div id="tz-custom-place-detail" class="menu-dst-rule">
+                                Italia - Piacenza • 45.05°, 9.69° • UTC+1
+                            </div>
+                        </div>
+
+                        <div id="tz-world-cities-container" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+                        <div class="tz-group-card">
+                            <div class="tz-group-title">
+                                <span>☀️ Ora legale e cambi d'ora</span>
+                                <span id="dst-rule-badge" class="shadow-len-readout">Auto</span>
+                            </div>
+                            <label class="menu-toggle-row" for="toggle-auto-dst" style="padding:5px 8px;">
+                                <span>🔄 Passaggio automatico</span>
+                                <input id="toggle-auto-dst" type="checkbox" checked onchange="onToggleAutoDst(this.checked)" />
+                            </label>
+                            <label id="manual-dst-row" class="menu-toggle-row" for="toggle-manual-dst" style="padding:5px 8px;">
+                                <span>☀️ Ora legale manuale (+1h)</span>
+                                <input id="toggle-manual-dst" type="checkbox" onchange="onToggleManualDst(this.checked)" />
+                            </label>
+                            <div id="dst-active-rule-summary" class="menu-dst-rule">Regola area: --</div>
+                            <button type="button" id="btn-toggle-dst-list" class="menu-dst-btn" onclick="toggleDstRulesList()">🌍 Dettaglio regole cambi d'ora</button>
+                            <div id="dst-rules-list" class="menu-dst-list"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="menu-compass-theme-box" class="menu-utc-box disabled">
+                    <label for="compass-theme-select" class="field-label">Tema bussola blu</label>
+                    <select id="compass-theme-select" class="utc-select" disabled onchange="onCompassThemeChange(this.value)">
+                        <option value="classic" selected>Campo da calcio</option>
+                        <option value="screen">Scuro elegante</option>
+                        <option value="aqua">Turchese</option>
+                    </select>
+                </div>
+
+                <div class="menu-step-box">
+                    <div class="menu-step-header">
+                        <label for="time-step-value-input" class="field-label" style="color:#f1f5f9;">Passo tasti tempo (&lt; / &gt;)</label>
+                        <span id="time-step-readout" class="shadow-len-readout">15 min</span>
+                    </div>
+                    <div class="menu-step-input-row">
+                        <div class="clearable-input-wrap">
+                            <input
+                                id="time-step-value-input"
+                                class="step-number-input has-clear-btn"
+                                type="number"
+                                min="1"
+                                max="10000"
+                                step="1"
+                                value="15"
+                                inputmode="numeric"
+                                oninput="onManualTimeStepInput(this.value, document.getElementById('time-step-unit-select').value)"
+                                onchange="onManualTimeStepCommit(this.value, document.getElementById('time-step-unit-select').value)"
+                            />
+                            <button type="button" id="clear-step-value-btn" class="clear-field-btn" title="Svuota valore passo" aria-label="Svuota valore passo" onclick="clearWritableField('time-step-value-input')">✕</button>
+                        </div>
+                        <select
+                            id="time-step-unit-select"
+                            class="step-unit-select"
+                            onchange="onManualTimeStepCommit(document.getElementById('time-step-value-input').value, this.value)"
+                        >
+                            <option value="minutes" selected>min</option>
+                            <option value="hours">ore</option>
+                            <option value="days">giorni</option>
+                        </select>
+                        <button type="button" class="step-reset-btn" onclick="resetTimeStepDefault()">15m</button>
+                        <button
+                            type="button"
+                            class="utc-ok-btn"
+                            title="Conferma modifiche e chiudi menu"
+                            aria-label="Conferma modifiche e chiudi menu"
+                            onclick="confirmChangesAndCloseMenu()"
+                        >OK</button>
+                    </div>
+                </div>
+
+                <label class="menu-toggle-row" for="toggle-compass-replaces-map">
+                    <span>🧭 Bussola al posto della mappa (su Sole)</span>
+                    <input id="toggle-compass-replaces-map" type="checkbox" onchange="onCompassReplacesMapToggle(this.checked)" />
+                </label>
+
+                <label class="menu-toggle-row" for="toggle-moon-compass">
+                    <span>🌕 Luna su bussola e fascia</span>
+                    <input id="toggle-moon-compass" type="checkbox" onchange="onMoonCompassToggle(this.checked)" />
+                </label>
+
+                <div id="menu-pole-box" class="menu-pole-box disabled">
+                    <div class="menu-pole-header">
+                        <label for="pole-height-slider" class="field-label" style="color:#f1f5f9;">Pilastro centrale: <strong id="pole-height-val">20.0m</strong></label>
+                        <span id="shadow-length-readout" class="shadow-len-readout">Ombra: --</span>
+                    </div>
+                    <input id="pole-height-slider" class="shadow-slider" type="range" min="1" max="60" step="0.5" value="20" disabled oninput="onPoleHeightChange(this.value)" />
+                    <div class="menu-pole-compare">
+                        <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
+                        <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
+                    </div>
+                    <div id="pole-daylight-window" class="menu-pole-hint">🌅 Alba: --:--:-- • 🌇 Tramonto: --:--:--</div>
+                    <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
+                </div>
+
+                <div class="menu-divider"></div>
+
+                <div class="menu-links">
+                    <a href="https://cavannastefano-sudo.github.io/OpenMeteo/openwmap2.html" target="_blank"><i class="fa-solid fa-cloud-sun"></i> Meteo</a>
+                    <a href="https://cavannastefano-sudo.github.io/lista.m3u/" target="_blank"><i class="fa-solid fa-tv"></i> IPTV</a>
+                    <a href="index.html">🏠 Indietro a SunClock24</a>
+                </div>
+            </nav>
+        </header>
+
+        <main id="map-stage" class="map-stage">
+            <div id="map"></div>
+            <div id="compass-view-layer" aria-label="Livello bussola solare">
+                <canvas id="compass-view-canvas" width="900" height="900"></canvas>
+            </div>
+            <div id="stage-sunrise-badge" class="stage-corner-riseset left" style="display:none;">🌅 --:--:--</div>
+            <div id="stage-sunset-badge" class="stage-corner-riseset right" style="display:none;">🌇 --:--:--</div>
+        </main>
+
+        <div class="under-map-toolbar" aria-label="Livelli mappa">
+            <button type="button" id="btn-gps" class="layer-btn" onclick="goToCurrentLocation()"><i class="fa-solid fa-location-crosshairs"></i> Posizione attuale</button>
+            <button type="button" id="btn-grid" class="layer-btn" onclick="toggleGrid()">Griglia 15°</button>
+            <button type="button" id="btn-bands" class="layer-btn" onclick="toggleBands()">Fasce UTC</button>
+            <button type="button" id="btn-countries" class="layer-btn" onclick="toggleCountries()">Paesi Geo</button>
+            <button type="button" id="btn-sun" class="layer-btn" onclick="toggleSunLayer()"><i class="fa-solid fa-sun"></i> Sole</button>
+            <button type="button" id="btn-global" class="layer-btn" onclick="map.setView([20, 0], 2)">Vista Globale</button>
+        </div>
+
+        <section class="below-map-panel">
+            <div class="place-info">
+                <div id="selected-place" class="selected-title">Italia - Piacenza</div>
+                <div id="selected-coords" class="selected-meta">45.05°, 9.69° • Europe/Rome</div>
+
+                <div class="clock-row">
+                    <div id="selected-local-time" class="selected-clock">📅 --/--/---- ⏰ --:--:--</div>
+                    <div class="time-scrubber-controls">
+                        <button type="button" id="btn-time-prev" class="time-step-btn" title="Tieni premuto per muovere indietro il tempo"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="
