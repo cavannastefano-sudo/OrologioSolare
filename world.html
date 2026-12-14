@@ -1227,7 +1227,7 @@
                         <span>☀️ Estate (21/06): <strong id="summer-shadow-ref">--</strong></span>
                         <span>❄️ Inverno (21/12): <strong id="winter-shadow-ref">--</strong></span>
                     </div>
-                    <div id="pole-daylight-window" class="menu-pole-hint">🌅 Alba: --:--:-- • 🌇 Tramonto: --:--:--</div>
+                    <div id="pole-daylight-window" class="menu-pole-hint">🌅 Alba: --:-- • 🌇 Tramonto: --:--</div>
                     <div id="menu-pole-hint" class="menu-pole-hint">Attiva il tasto <strong>Sole</strong> per selezionare l'altezza del pilastro e l'ombra.</div>
                 </div>
 
@@ -1246,8 +1246,8 @@
             <div id="compass-view-layer" aria-label="Livello bussola solare">
                 <canvas id="compass-view-canvas" width="900" height="900"></canvas>
             </div>
-            <div id="stage-sunrise-badge" class="stage-corner-riseset left" style="display:none;">🌅 --:--:--</div>
-            <div id="stage-sunset-badge" class="stage-corner-riseset right" style="display:none;">🌇 --:--:--</div>
+            <div id="stage-sunrise-badge" class="stage-corner-riseset left" style="display:none;">🌅 --:--</div>
+            <div id="stage-sunset-badge" class="stage-corner-riseset right" style="display:none;">🌇 --:--</div>
         </main>
 
         <div class="under-map-toolbar" aria-label="Livelli mappa">
@@ -1268,4 +1268,26 @@
                     <div id="selected-local-time" class="selected-clock">📅 --/--/---- ⏰ --:--:--</div>
                     <div class="time-scrubber-controls">
                         <button type="button" id="btn-time-prev" class="time-step-btn" title="Tieni premuto per muovere indietro il tempo"><i class="fa-solid fa-chevron-left"></i></button>
-                        <button type="
+                        <button type="button" id="btn-time-next" class="time-step-btn" title="Tieni premuto per muovere avanti il tempo"><i class="fa-solid fa-chevron-right"></i></button>
+                        <span class="native-picker-anchor">
+                            <button type="button" id="btn-time-edit" class="time-step-btn" onclick="openNativeDateTimePicker(event)" title="Imposta data e ora"><i class="fa-solid fa-pencil"></i></button>
+                            <input id="native-datetime-picker" class="native-datetime-input" type="datetime-local" step="1" onchange="applyNativeDateTime(this.value)" />
+                        </span>
+                    </div>
+                </div>
+
+                <div id="selected-offset" class="selected-meta">Scostamento: UTC+1</div>
+                <div id="status-msg" class="selected-meta">Tocca o clicca sulla mappa per visualizzare luogo e ora.</div>
+            </div>
+
+            <div class="bottom-actions-row">
+                <button type="button" id="btn-open-position" class="cta-btn">☀️ Apri in Orologio Posizione</button>
+                <button type="button" id="btn-time-live" class="live-side-btn active" onclick="resetSimulatedTimeToNow()" title="Torna all'ora reale">Live</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="world-compass.js"></script>
+    <script src="world-app.js"></script>
+</body>
+</html>
