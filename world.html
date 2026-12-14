@@ -1752,6 +1752,15 @@
             return Math.max(0.5, sunPos.elevationDeg + Math.abs(STANDARD_REFRACTION_ELEV_DEG));
         }
 
+        function computeUnifiedCompassShadowLengthPx(innerR, poleHeightMeters, elevDeg) {
+            // Formula unica identica in tutti i temi: piu' lungo e con maggiore escursione estate/inverno
+            const clampedElev = Math.max(2, Math.min(88, elevDeg));
+            const cotRatio = Math.min(4.2, 0.35 / Math.tan(clampedElev * DEG2RAD));
+            const poleFactor = 0.52 + ((Math.max(1, Math.min(60, poleHeightMeters)) - 1) / 59) * 0.98;
+            const rawPx = innerR * (0.14 + cotRatio * 0.36) * poleFactor;
+            return Math.max(innerR * 0.14, Math.min(innerR * 0.74, rawPx));
+        }
+
         function isMoonDayAtExactMinute(lat, lon, activeDate, fallbackMoon) {
             const nowMin = toMinuteOfDayLocal(activeDate, lat, lon);
             if (nowMin === null || !window.SunCalc || typeof window.SunCalc.getMoonTimes !== 'function') {
@@ -1965,7 +1974,7 @@
 
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra si adatta in lunghezza e direzione con il bordo nero.'
+                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra nera è identica in tutti i temi.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -2603,15 +2612,8 @@
                 const elevDeg = getShadowElevationDeg(sunNow);
                 const realShadowMeters = poleHeightMeters / Math.tan(elevDeg * DEG2RAD);
 
-                // Lunghezza contenuta e ben proporzionata nella bussola (non pari al raggio della bussola)
-                const poleNorm = (poleHeightMeters - 1) / 59; // 0..1
-                const elevFactor = 1 - Math.min(1, Math.max(0, elevDeg / 90)) * 0.45;
-                const minLenPx = innerR * 0.11;
-                const maxLenPx = innerR * 0.48;
-                const shadowLenPx = Math.max(
-                    minLenPx,
-                    Math.min(maxLenPx, innerR * (0.14 + poleNorm * 0.22) * elevFactor)
-                );
+                // Misura identica per tutti i temi, piu' lunga e con forte escursione estate/inverno
+                const shadowLenPx = computeUnifiedCompassShadowLengthPx(innerR, poleHeightMeters, elevDeg);
 
                 if (readoutEl) {
                     readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
@@ -2620,40 +2622,39 @@
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
-                const shadowFillCol = isScreenTheme
-                    ? mixHex('#334155', '#1e293b', nf)
-                    : (isAquaTheme ? mixHex('#0f766e', '#115e59', nf) : '#27272a');
-                const shadowBorderCol = '#000000';
-                const coreWidthPx = Math.max(3.5, Math.min(7.5, 3.5 + poleNorm * 3.5));
+                // Interno e bordo completamente neri in tutti i temi
+                const shadowBlack = '#000000';
+                const poleNorm = (Math.max(1, Math.min(60, poleHeightMeters)) - 1) / 59;
+                const coreWidthPx = Math.max(4.2, Math.min(8.2, 4.2 + poleNorm * 3.6));
                 const borderWidthPx = 2.0;
 
                 ctx.save();
                 ctx.lineCap = 'round';
 
-                // 1. Bordo nero esterno dell'ombra
+                // 1. Bordo nero esterno
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowBorderCol;
+                ctx.strokeStyle = shadowBlack;
                 ctx.lineWidth = coreWidthPx + borderWidthPx * 2;
                 ctx.stroke();
 
-                // 2. Interno dell'ombra
+                // 2. Interno nero pieno
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowFillCol;
+                ctx.strokeStyle = shadowBlack;
                 ctx.lineWidth = coreWidthPx;
                 ctx.stroke();
 
-                // 3. Punta dell'ombra con bordo nero
-                const tipRadius = Math.max(3.5, coreWidthPx * 0.62);
+                // 3. Punta nera con bordo nero
+                const tipRadius = Math.max(3.8, coreWidthPx * 0.64);
                 ctx.beginPath();
                 ctx.arc(tipX, tipY, tipRadius, 0, Math.PI * 2);
-                ctx.fillStyle = shadowFillCol;
+                ctx.fillStyle = shadowBlack;
                 ctx.fill();
                 ctx.lineWidth = borderWidthPx;
-                ctx.strokeStyle = shadowBorderCol;
+                ctx.strokeStyle = shadowBlack;
                 ctx.stroke();
 
                 ctx.restore();
@@ -4374,7 +4375,8 @@
                 return;
             }
 
-            const elevRad = getShadowElevationDeg(sun) * DEG2RAD;
+            const elevDeg = getShadowElevationDeg(sun);
+            const elevRad = elevDeg * DEG2RAD;
             const realShadowMeters = poleHeightMeters / Math.tan(elevRad);
             const shadowBearingRad = ((sun.azimuthDeg + 180) % 360) * DEG2RAD;
             const currentZoom = map.getZoom();
@@ -4387,9 +4389,10 @@
                 tipLatLng = offsetLatLonByMeters(currentLat, currentLon, northM, eastM);
             } else {
                 const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
-                const proportionalPx = Math.max(12, Math.min(72, 12 + poleHeightMeters * 0.75));
-                const dx = proportionalPx * Math.sin(shadowBearingRad);
-                const dy = -proportionalPx * Math.cos(shadowBearingRad);
+                const { radiusPx } = getScreenCompassCenterAndRadius(currentLat, currentLon);
+                const mapShadowPx = computeUnifiedCompassShadowLengthPx(radiusPx * 0.842, poleHeightMeters, elevDeg);
+                const dx = mapShadowPx * Math.sin(shadowBearingRad);
+                const dy = -mapShadowPx * Math.cos(shadowBearingRad);
                 const tipPxPt = L.point(ptCenter.x + dx, ptCenter.y + dy);
                 const ll = map.containerPointToLatLng(tipPxPt);
                 tipLatLng = [ll.lat, ll.lng];
@@ -4398,8 +4401,8 @@
             const stickCoords = [[currentLat, currentLon], tipLatLng];
             const stickStyle = {
                 color: '#000000',
-                weight: 4,
-                opacity: 0.96,
+                weight: 4.5,
+                opacity: 1,
                 lineCap: 'round',
                 interactive: false
             };
@@ -4413,11 +4416,11 @@
 
             if (!shadowTipMarker) {
                 shadowTipMarker = L.circleMarker(tipLatLng, {
-                    radius: 3.5,
+                    radius: 4,
                     color: '#000000',
                     weight: 2,
                     fillColor: '#000000',
-                    fillOpacity: 0.98,
+                    fillOpacity: 1,
                     interactive: false
                 }).addTo(map);
             } else {
