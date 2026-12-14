@@ -1965,7 +1965,7 @@
 
             if (hintEl) {
                 hintEl.innerHTML = sunActive
-                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra si allunga e ruota con il sole in tutti i temi.'
+                    ? 'Regola l\'altezza del pilastro centrale: l\'ombra si adatta in lunghezza e direzione con il bordo nero.'
                     : 'Attiva il tasto <strong>Sole</strong> per selezionare l\'altezza del pilastro e l\'ombra.';
             }
         }
@@ -2603,12 +2603,15 @@
                 const elevDeg = getShadowElevationDeg(sunNow);
                 const realShadowMeters = poleHeightMeters / Math.tan(elevDeg * DEG2RAD);
 
-                // Adattamento dinamico: allunga l'ombra quando l'elevazione solare scende o l'altezza del pilastro sale
-                const shadowRatio = realShadowMeters / Math.max(0.5, poleHeightMeters);
-                const minLenPx = Math.max(16, innerR * 0.09);
-                const maxLenPx = innerR * 0.92;
-                const scaledRatio = Math.pow(Math.max(0.05, shadowRatio), 0.55) * (0.65 + (poleHeightMeters / 60) * 0.55);
-                const shadowLenPx = Math.max(minLenPx, Math.min(maxLenPx, innerR * 0.26 * scaledRatio));
+                // Lunghezza contenuta e ben proporzionata nella bussola (non pari al raggio della bussola)
+                const poleNorm = (poleHeightMeters - 1) / 59; // 0..1
+                const elevFactor = 1 - Math.min(1, Math.max(0, elevDeg / 90)) * 0.45;
+                const minLenPx = innerR * 0.11;
+                const maxLenPx = innerR * 0.48;
+                const shadowLenPx = Math.max(
+                    minLenPx,
+                    Math.min(maxLenPx, innerR * (0.14 + poleNorm * 0.22) * elevFactor)
+                );
 
                 if (readoutEl) {
                     readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
@@ -2617,39 +2620,42 @@
                 const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
                 const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
-                const shadowStrokeCol = isScreenTheme
-                    ? mixHex('#090d16', '#02040a', nf)
-                    : (isAquaTheme ? mixHex('#042f2e', '#011615', nf) : '#090d16');
-                const shadowHaloCol = isScreenTheme
-                    ? 'rgba(226, 232, 240, 0.26)'
-                    : (isAquaTheme ? 'rgba(167, 243, 208, 0.24)' : 'rgba(15, 23, 42, 0.22)');
-
-                const lineWidthPx = Math.max(4.5, Math.min(8.5, 4.5 + (poleHeightMeters / 60) * 3.5));
+                const shadowFillCol = isScreenTheme
+                    ? mixHex('#334155', '#1e293b', nf)
+                    : (isAquaTheme ? mixHex('#0f766e', '#115e59', nf) : '#27272a');
+                const shadowBorderCol = '#000000';
+                const coreWidthPx = Math.max(3.5, Math.min(7.5, 3.5 + poleNorm * 3.5));
+                const borderWidthPx = 2.0;
 
                 ctx.save();
                 ctx.lineCap = 'round';
 
-                // Traccia guida leggera lungo la direzione opposta al sole
+                // 1. Bordo nero esterno dell'ombra
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowHaloCol;
-                ctx.lineWidth = lineWidthPx + 3.5;
+                ctx.strokeStyle = shadowBorderCol;
+                ctx.lineWidth = coreWidthPx + borderWidthPx * 2;
                 ctx.stroke();
 
-                // Ombra proiettata del pilastro
+                // 2. Interno dell'ombra
                 ctx.beginPath();
                 ctx.moveTo(cx, cy);
                 ctx.lineTo(tipX, tipY);
-                ctx.strokeStyle = shadowStrokeCol;
-                ctx.lineWidth = lineWidthPx;
+                ctx.strokeStyle = shadowFillCol;
+                ctx.lineWidth = coreWidthPx;
                 ctx.stroke();
 
-                // Punta dell'ombra
+                // 3. Punta dell'ombra con bordo nero
+                const tipRadius = Math.max(3.5, coreWidthPx * 0.62);
                 ctx.beginPath();
-                ctx.arc(tipX, tipY, Math.max(3.6, lineWidthPx * 0.58), 0, Math.PI * 2);
-                ctx.fillStyle = shadowStrokeCol;
+                ctx.arc(tipX, tipY, tipRadius, 0, Math.PI * 2);
+                ctx.fillStyle = shadowFillCol;
                 ctx.fill();
+                ctx.lineWidth = borderWidthPx;
+                ctx.strokeStyle = shadowBorderCol;
+                ctx.stroke();
+
                 ctx.restore();
             } else if (readoutEl) {
                 readoutEl.textContent = 'Ombra: Notte';
@@ -4381,7 +4387,7 @@
                 tipLatLng = offsetLatLonByMeters(currentLat, currentLon, northM, eastM);
             } else {
                 const ptCenter = map.latLngToContainerPoint(L.latLng(currentLat, currentLon));
-                const proportionalPx = Math.max(12, Math.min(110, 12 + realShadowMeters * 0.55));
+                const proportionalPx = Math.max(12, Math.min(72, 12 + poleHeightMeters * 0.75));
                 const dx = proportionalPx * Math.sin(shadowBearingRad);
                 const dy = -proportionalPx * Math.cos(shadowBearingRad);
                 const tipPxPt = L.point(ptCenter.x + dx, ptCenter.y + dy);
@@ -4409,7 +4415,7 @@
                 shadowTipMarker = L.circleMarker(tipLatLng, {
                     radius: 3.5,
                     color: '#000000',
-                    weight: 1.5,
+                    weight: 2,
                     fillColor: '#000000',
                     fillOpacity: 0.98,
                     interactive: false
