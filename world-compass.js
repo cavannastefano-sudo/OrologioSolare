@@ -244,170 +244,6 @@ function createMoonMapIcon(date, isUp = true, size = MAP_BODY_SIZE) {
     });
 }
 
-function roundToSecondMs(dateObj) {
-    if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
-    return Math.round(dateObj.getTime() / 1000) * 1000;
-}
-
-function toSecondOfDayLocal(dateObj, lat, lon) {
-    if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
-    const roundedMs = roundToSecondMs(dateObj);
-    const stdOffset = getPreciseStandardTimezone(lat, lon);
-    const dstActive = getCurrentDstStateForCoords(lat, lon, new Date(roundedMs));
-    const effOffset = stdOffset + (dstActive ? 1 : 0);
-    const shifted = new Date(roundedMs + effOffset * 3600000);
-    return shifted.getUTCHours() * 3600 + shifted.getUTCMinutes() * 60 + shifted.getUTCSeconds();
-}
-
-function getLocalMidnightRefDate(lat, lon, activeDate) {
-    const stdOffset = getPreciseStandardTimezone(lat, lon);
-    const dstApprox = getCurrentDstStateForCoords(lat, lon, activeDate);
-    const effOffset = stdOffset + (dstApprox ? 1 : 0);
-    const tzName = safeResolveTzName(lat, lon);
-    const cal = getLocalCalendarPartsForTz(activeDate, tzName, effOffset);
-    const midnightLocalAsUtc = Date.UTC(cal.year, cal.month - 1, cal.day, 0, 0, 0);
-    return new Date(midnightLocalAsUtc - effOffset * 3600000);
-}
-
-function getExactDaylightTimestamps(lat, lon, activeDate) {
-    if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-        const midnightRef = getLocalMidnightRefDate(lat, lon, activeDate);
-        const times = window.SunCalc.getTimes(midnightRef, lat, lon);
-        if (times && times.sunrise && times.sunset &&
-            !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
-            return {
-                riseSecMs: roundToSecondMs(times.sunrise),
-                setSecMs: roundToSecondMs(times.sunset)
-            };
-        }
-    }
-    return null;
-}
-
-function getDaylightSecondBounds(lat, lon, activeDate) {
-    const exactTs = getExactDaylightTimestamps(lat, lon, activeDate);
-    if (exactTs && exactTs.riseSecMs !== null && exactTs.setSecMs !== null) {
-        return {
-            riseSec: toSecondOfDayLocal(new Date(exactTs.riseSecMs), lat, lon),
-            setSec: toSecondOfDayLocal(new Date(exactTs.setSecMs), lat, lon)
-        };
-    }
-    const stdOffset = getPreciseStandardTimezone(lat, lon);
-    const dstActive = getCurrentDstStateForCoords(lat, lon, activeDate);
-    const offsetHours = stdOffset + (dstActive ? 1 : 0);
-    const shifted = new Date(activeDate.getTime() + offsetHours * 3600000);
-    const dayStartUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate(), 0, 0, 0);
-    const dayOfYear = getDayOfYearUTC(new Date(dayStartUtc));
-    const { decl, eqTime } = getSolarDeclinationAndEqTime(dayOfYear);
-    const latRad = Math.max(-89.99, Math.min(89.99, lat)) * DEG2RAD;
-    const sinRefr = Math.sin(STANDARD_REFRACTION_ELEV_DEG * DEG2RAD);
-    const cosHa = (sinRefr - Math.sin(latRad) * Math.sin(decl)) / (Math.cos(latRad) * Math.cos(decl));
-    if (cosHa > 1 || cosHa < -1) return null;
-
-    const haDeg = Math.acos(cosHa) * RAD2DEG;
-    const solarNoonUtcHours = 12 - (eqTime + 4 * lon) / 60;
-    const halfDayHours = haDeg / 15;
-    const sunriseUtcMs = dayStartUtc + (solarNoonUtcHours - halfDayHours) * 3600000;
-    const sunsetUtcMs = dayStartUtc + (solarNoonUtcHours + halfDayHours) * 3600000;
-
-    return {
-        riseSec: toSecondOfDayLocal(new Date(sunriseUtcMs), lat, lon),
-        setSec: toSecondOfDayLocal(new Date(sunsetUtcMs), lat, lon)
-    };
-}
-
-function isSunDayAtExactSecond(lat, lon, activeDate, fallbackSun) {
-    const nowSecMs = roundToSecondMs(activeDate);
-    const exactTs = getExactDaylightTimestamps(lat, lon, activeDate);
-    if (nowSecMs !== null && exactTs && exactTs.riseSecMs !== null && exactTs.setSecMs !== null) {
-        return nowSecMs >= exactTs.riseSecMs && nowSecMs <= exactTs.setSecMs;
-    }
-
-    const nowSec = toSecondOfDayLocal(activeDate, lat, lon);
-    const bounds = getDaylightSecondBounds(lat, lon, activeDate);
-    if (nowSec === null || !bounds || bounds.riseSec === null || bounds.setSec === null) {
-        return Boolean(fallbackSun && fallbackSun.isUp);
-    }
-    if (bounds.riseSec <= bounds.setSec) {
-        return nowSec >= bounds.riseSec && nowSec <= bounds.setSec;
-    }
-    return nowSec >= bounds.riseSec || nowSec <= bounds.setSec;
-}
-
-function shouldCastPoleShadowAtExactSecond(lat, lon, activeDate, sunPos) {
-    if (!sunPos) return false;
-    return isSunDayAtExactSecond(lat, lon, activeDate, sunPos);
-}
-
-function getShadowElevationDeg(sunPos) {
-    if (!sunPos || typeof sunPos.elevationDeg !== 'number' || Number.isNaN(sunPos.elevationDeg)) {
-        return 0.5;
-    }
-    return Math.max(0.5, sunPos.elevationDeg + Math.abs(STANDARD_REFRACTION_ELEV_DEG));
-}
-
-function isMoonDayAtExactSecond(lat, lon, activeDate, fallbackMoon) {
-    const nowSec = toSecondOfDayLocal(activeDate, lat, lon);
-    if (nowSec === null || !window.SunCalc || typeof window.SunCalc.getMoonTimes !== 'function') {
-        return Boolean(fallbackMoon && fallbackMoon.isUp);
-    }
-    const mTimes = window.SunCalc.getMoonTimes(activeDate, lat, lon, false);
-    if (!mTimes) {
-        return Boolean(fallbackMoon && fallbackMoon.isUp);
-    }
-    if (mTimes.alwaysUp) return true;
-    if (mTimes.alwaysDown) return false;
-
-    const riseSec = mTimes.rise ? toSecondOfDayLocal(mTimes.rise, lat, lon) : null;
-    const setSec = mTimes.set ? toSecondOfDayLocal(mTimes.set, lat, lon) : null;
-
-    if (riseSec !== null && setSec !== null) {
-        if (riseSec <= setSec) {
-            return nowSec >= riseSec && nowSec <= setSec;
-        }
-        return nowSec >= riseSec || nowSec <= setSec;
-    }
-    if (riseSec !== null) {
-        return nowSec >= riseSec ? true : Boolean(fallbackMoon && fallbackMoon.isUp);
-    }
-    if (setSec !== null) {
-        return nowSec <= setSec ? true : Boolean(fallbackMoon && fallbackMoon.isUp);
-    }
-    return Boolean(fallbackMoon && fallbackMoon.isUp);
-}
-
-function clamp01(v) {
-    return Math.max(0, Math.min(1, v));
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t;
-}
-
-function mixHex(hexDay, hexNight, nightFactor) {
-    const t = clamp01(nightFactor);
-    const d = parseInt(hexDay.replace('#', ''), 16);
-    const n = parseInt(hexNight.replace('#', ''), 16);
-    const r = Math.round(lerp((d >> 16) & 255, (n >> 16) & 255, t));
-    const g = Math.round(lerp((d >> 8) & 255, (n >> 8) & 255, t));
-    const b = Math.round(lerp(d & 255, n & 255, t));
-    return `rgb(${r}, ${g}, ${b})`;
-}
-
-function mixRgba(rgbDay, rgbaNight, nightFactor) {
-    const t = clamp01(nightFactor);
-    const r = Math.round(lerp(rgbDay[0], rgbaNight[0], t));
-    const g = Math.round(lerp(rgbDay[1], rgbaNight[1], t));
-    const b = Math.round(lerp(rgbDay[2], rgbaNight[2], t));
-    const a = lerp(rgbDay[3], rgbaNight[3], t);
-    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-}
-
-function getNightFactor(sunElevationDeg) {
-    if (typeof sunElevationDeg !== 'number' || Number.isNaN(sunElevationDeg)) return 1;
-    return clamp01((6 - sunElevationDeg) / 12);
-}
-
 function isCompassActiveNow() {
     const sunActive = (typeof showSun !== 'undefined') ? Boolean(showSun) : false;
     return Boolean(sunActive && compassReplacesMap);
@@ -446,118 +282,6 @@ function onCompassThemeChange(val) {
 function syncCompassReplacesMapCheckbox() {
     const cb = document.getElementById('toggle-compass-replaces-map');
     if (cb) cb.checked = Boolean(compassReplacesMap);
-}
-
-function formatDateWithOffsetHHMMSS(date, offsetHours) {
-    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--:--';
-    const roundedMs = Math.round(date.getTime() / 1000) * 1000;
-    const shifted = new Date(roundedMs + (offsetHours * 3600000));
-    const hh = String(shifted.getUTCHours()).padStart(2, '0');
-    const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
-    const ss = String(shifted.getUTCSeconds()).padStart(2, '0');
-    return `${hh}:${mm}:${ss}`;
-}
-
-function formatDateInTimeZoneHHMMSS(date, tzName, fallbackOffsetHours) {
-    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--:--';
-    const roundedDate = new Date(Math.round(date.getTime() / 1000) * 1000);
-    if (tzName && tzName !== 'UTC') {
-        try {
-            const fmt = new Intl.DateTimeFormat('en-GB', {
-                timeZone: tzName,
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: false
-            });
-            const parts = fmt.formatToParts(roundedDate);
-            const hh = parts.find(p => p.type === 'hour')?.value;
-            const mm = parts.find(p => p.type === 'minute')?.value;
-            const ss = parts.find(p => p.type === 'second')?.value;
-            if (hh && mm && ss) {
-                return `${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:${ss.padStart(2, '0')}`;
-            }
-        } catch (e) {}
-    }
-    return formatDateWithOffsetHHMMSS(roundedDate, fallbackOffsetHours);
-}
-
-function getLocalCalendarPartsForTz(date, tzName, fallbackOffsetHours) {
-    if (tzName && tzName !== 'UTC') {
-        try {
-            const fmt = new Intl.DateTimeFormat('en-CA', {
-                timeZone: tzName,
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit'
-            });
-            const parts = fmt.formatToParts(date);
-            const y = parseInt(parts.find(p => p.type === 'year')?.value || '', 10);
-            const m = parseInt(parts.find(p => p.type === 'month')?.value || '', 10);
-            const d = parseInt(parts.find(p => p.type === 'day')?.value || '', 10);
-            if (!Number.isNaN(y) && !Number.isNaN(m) && !Number.isNaN(d)) {
-                return { year: y, month: m, day: d };
-            }
-        } catch (e) {}
-    }
-    const shifted = new Date(date.getTime() + (fallbackOffsetHours * 3600000));
-    return {
-        year: shifted.getUTCFullYear(),
-        month: shifted.getUTCMonth() + 1,
-        day: shifted.getUTCDate()
-    };
-}
-
-function getSunriseSunsetTimesLocal(lat, lon, activeDate) {
-    const refDate = (activeDate instanceof Date && !Number.isNaN(activeDate.getTime()))
-        ? activeDate
-        : new Date();
-
-    const stdOffset = (typeof getPreciseStandardTimezone === 'function')
-        ? getPreciseStandardTimezone(lat, lon)
-        : Math.round(lon / 15);
-
-    const dstActive = (typeof getCurrentDstStateForCoords === 'function')
-        ? Boolean(getCurrentDstStateForCoords(lat, lon, refDate))
-        : false;
-
-    const offsetHours = stdOffset + (dstActive ? 1 : 0);
-    const tzName = (typeof safeResolveTzName === 'function')
-        ? safeResolveTzName(lat, lon)
-        : ((typeof currentTz !== 'undefined' && currentTz) ? currentTz : 'UTC');
-
-    const midnightRef = getLocalMidnightRefDate(lat, lon, refDate);
-
-    if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-        const times = window.SunCalc.getTimes(midnightRef, lat, lon);
-        if (times && times.sunrise && times.sunset &&
-            !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
-            return {
-                sunriseStr: formatDateInTimeZoneHHMMSS(times.sunrise, tzName, offsetHours),
-                sunsetStr: formatDateInTimeZoneHHMMSS(times.sunset, tzName, offsetHours),
-                dstActive
-            };
-        }
-    }
-
-    return null;
-}
-
-function updateStageCornerRiseSetBadges(show, riseSetTimes) {
-    const leftEl = document.getElementById('stage-sunrise-badge');
-    const rightEl = document.getElementById('stage-sunset-badge');
-    if (!leftEl || !rightEl) return;
-
-    if (!show || !riseSetTimes) {
-        leftEl.style.display = 'none';
-        rightEl.style.display = 'none';
-        return;
-    }
-
-    leftEl.textContent = `🌅 ${riseSetTimes.sunriseStr}`;
-    rightEl.textContent = `🌇 ${riseSetTimes.sunsetStr}`;
-    leftEl.style.display = 'block';
-    rightEl.style.display = 'block';
 }
 
 function computeAutomaticHourLabelPositions(hourItems, cx, cy, innerR, cardinalsCanvas, hourFontPx) {
@@ -720,25 +444,6 @@ function computeAutomaticHourLabelPositions(hourItems, cx, cy, innerR, cardinals
     });
 
     return placed;
-}
-
-/**
- * Calcola la lunghezza in pixel dell'ombra del pilastro sulle bussole (tutti e 3 i temi),
- * allungandola in estate quando l'elevazione solare è alta.
- */
-function computeCompassSummerBoostedShadowPx(poleMeters, sunPos, innerR) {
-    const elevDeg = getShadowElevationDeg(sunPos);
-    const elevRad = elevDeg * DEG2RAD;
-    const realShadowMeters = poleMeters / Math.tan(elevRad);
-
-    // Riduzione dello smorzamento alle alte elevazioni tipiche dell'estate
-    const highSunFactor = Math.max(0.55, Math.min(1.0, elevDeg / 65));
-    const effectiveShadowMeters = realShadowMeters / highSunFactor;
-    const ratioToPole = Math.min(8.5, effectiveShadowMeters / Math.max(1, poleMeters));
-
-    const baseShadowLen = innerR * 0.36;
-    const rawLen = baseShadowLen * (0.75 + ratioToPole * 0.52);
-    return Math.min(innerR * 0.92, Math.max(innerR * 0.24, rawLen));
 }
 
 function drawCompassViewLayer() {
@@ -1220,20 +925,26 @@ function drawCompassViewLayer() {
         ctx.setLineDash([]);
     }
 
-    if (shouldCastPoleShadowAtExactSecond(currentLat, currentLon, activeDate, sunNow)) {
+    if (shouldCastPoleShadowAtExactMinute(currentLat, currentLon, activeDate, sunNow)) {
         const shadowAzDeg = (sunNow.azimuthDeg + 180) % 360;
         const shadowRad = azToRad(shadowAzDeg);
-        const shadowLenPx = computeCompassSummerBoostedShadowPx(poleHeightMeters, sunNow, innerR);
+        // Ombra estiva molto più lunga sulle bussole (tutti e 3 i temi), lasciando intatta la mappa
+        const summerBoostElevRad = Math.max(0.08, getShadowElevationDeg(sunNow) * DEG2RAD * 0.62);
+        const realShadowMeters = poleHeightMeters / Math.tan(summerBoostElevRad);
+        const ratioToPole = Math.min(7.5, realShadowMeters / Math.max(1, poleHeightMeters));
+        const baseShadowLen = innerR * 0.34;
+        const shadowLenPx = Math.min(innerR * 0.92, Math.max(22, baseShadowLen * ratioToPole));
+
+        const readoutEl = document.getElementById('shadow-length-readout');
+        if (readoutEl) {
+            readoutEl.textContent = `Ombra: ${formatShadowMetersText(realShadowMeters)}`;
+        }
 
         const tipX = cx + Math.cos(shadowRad) * shadowLenPx;
         const tipY = cy + Math.sin(shadowRad) * shadowLenPx;
 
-        const shadowStrokeCol = isScreenTheme
-            ? mixHex('#090d16', '#000000', nf)
-            : (isAquaTheme ? mixHex('#022c22', '#000000', nf) : '#000000');
-        const shadowBorderCol = isScreenTheme
-            ? 'rgba(254, 240, 138, 0.35)'
-            : (isAquaTheme ? 'rgba(167, 243, 208, 0.35)' : '#000000');
+        const shadowStrokeCol = '#000000';
+        const shadowBorderCol = '#000000';
         const shadowTipCol = '#000000';
 
         ctx.save();
@@ -1241,7 +952,7 @@ function drawCompassViewLayer() {
         ctx.moveTo(cx, cy);
         ctx.lineTo(tipX, tipY);
         ctx.strokeStyle = shadowBorderCol;
-        ctx.lineWidth = 8.0;
+        ctx.lineWidth = 7.5;
         ctx.lineCap = 'round';
         ctx.stroke();
 
@@ -1249,25 +960,30 @@ function drawCompassViewLayer() {
         ctx.moveTo(cx, cy);
         ctx.lineTo(tipX, tipY);
         ctx.strokeStyle = shadowStrokeCol;
-        ctx.lineWidth = 5.8;
+        ctx.lineWidth = 5.5;
         ctx.lineCap = 'round';
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(tipX, tipY, 4.2, 0, Math.PI * 2);
+        ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
         ctx.fillStyle = shadowTipCol;
         ctx.fill();
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.4;
         ctx.strokeStyle = shadowBorderCol;
         ctx.stroke();
         ctx.restore();
+    } else {
+        const readoutEl = document.getElementById('shadow-length-readout');
+        if (readoutEl) {
+            readoutEl.textContent = 'Ombra: Notte';
+        }
     }
 
-    const sunDayNow = isSunDayAtExactSecond(currentLat, currentLon, activeDate, sunNow);
+    const sunDayNow = isSunDayAtExactMinute(currentLat, currentLon, activeDate, sunNow);
 
     if (showMoonCompassAndBand) {
         const moonPos = computeLunarPositionAtDate(currentLat, currentLon, activeDate);
-        const moonDayNow = isMoonDayAtExactSecond(currentLat, currentLon, activeDate, moonPos);
+        const moonDayNow = isMoonDayAtExactMinute(currentLat, currentLon, activeDate, moonPos);
         const moonR = projectElevToRadius(moonPos.elevationDeg);
         const moonRad = azToRad(moonPos.azimuthDeg);
         const mx = cx + Math.cos(moonRad) * moonR;
@@ -1351,9 +1067,6 @@ function applySunAndCompassState() {
         if (typeof clearPoleAndShadowLayers === 'function') {
             clearPoleAndShadowLayers();
         }
-        if (typeof renderPoleAndShadowStick === 'function') {
-            renderPoleAndShadowStick();
-        }
         drawCompassViewLayer();
     } else {
         if (stageEl) stageEl.style.background = '';
@@ -1390,17 +1103,5 @@ function onCompassReplacesMapToggle(checked) {
     compassReplacesMap = Boolean(checked);
     safeSetStorage('sunclock_compass_replaces_map', String(compassReplacesMap));
     syncCompassReplacesMapCheckbox();
-    applySunAndCompassState();
-}
-
-function syncMoonCompassCheckbox() {
-    const cb = document.getElementById('toggle-moon-compass');
-    if (cb) cb.checked = Boolean(showMoonCompassAndBand);
-}
-
-function onMoonCompassToggle(checked) {
-    showMoonCompassAndBand = Boolean(checked);
-    safeSetStorage('sunclock_moon_compass', String(showMoonCompassAndBand));
-    syncMoonCompassCheckbox();
     applySunAndCompassState();
 }
