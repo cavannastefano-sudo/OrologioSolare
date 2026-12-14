@@ -1836,41 +1836,39 @@
         const RAD2DEG = 180 / Math.PI;
         const STANDARD_REFRACTION_ELEV_DEG = -0.833;
 
-        // Allineato alla pagina principale: arrotondamento al secondo più vicino (non troncamento)
-        function roundToSecondMs(dateObj) {
+        function floorToSecondMs(dateObj) {
             if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
-            return Math.round(dateObj.getTime() / 1000) * 1000;
+            return Math.floor(dateObj.getTime() / 1000) * 1000;
         }
 
         function toSecondOfDayLocal(dateObj, lat, lon) {
             if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return null;
-            const roundedMs = roundToSecondMs(dateObj);
             const stdOffset = getPreciseStandardTimezone(lat, lon);
-            const dstActive = getCurrentDstStateForCoords(lat, lon, new Date(roundedMs));
+            const dstActive = getCurrentDstStateForCoords(lat, lon, dateObj);
             const effOffset = stdOffset + (dstActive ? 1 : 0);
-            const shifted = new Date(roundedMs + effOffset * 3600000);
+            const shifted = new Date(dateObj.getTime() + effOffset * 3600000);
             return shifted.getUTCHours() * 3600 + shifted.getUTCMinutes() * 60 + shifted.getUTCSeconds();
-        }
-
-        function getLocalMidnightRefDate(lat, lon, activeDate) {
-            const stdOffset = getPreciseStandardTimezone(lat, lon);
-            const dstApprox = getCurrentDstStateForCoords(lat, lon, activeDate);
-            const effOffset = stdOffset + (dstApprox ? 1 : 0);
-            const tzName = safeResolveTzName(lat, lon);
-            const cal = getLocalCalendarPartsForTz(activeDate, tzName, effOffset);
-            const midnightLocalAsUtc = Date.UTC(cal.year, cal.month - 1, cal.day, 0, 0, 0);
-            return new Date(midnightLocalAsUtc - effOffset * 3600000);
         }
 
         function getExactDaylightTimestamps(lat, lon, activeDate) {
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const midnightRef = getLocalMidnightRefDate(lat, lon, activeDate);
-                const times = window.SunCalc.getTimes(midnightRef, lat, lon);
+                const stdOffset = getPreciseStandardTimezone(lat, lon);
+                const dstApprox = getCurrentDstStateForCoords(lat, lon, activeDate);
+                const effOffset = stdOffset + (dstApprox ? 1 : 0);
+                const shifted = new Date(activeDate.getTime() + effOffset * 3600000);
+                const noonLocalAsUtc = new Date(Date.UTC(
+                    shifted.getUTCFullYear(),
+                    shifted.getUTCMonth(),
+                    shifted.getUTCDate(),
+                    12, 0, 0
+                ));
+                const noonRef = new Date(noonLocalAsUtc.getTime() - effOffset * 3600000);
+                const times = window.SunCalc.getTimes(noonRef, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
-                        riseSecMs: roundToSecondMs(times.sunrise),
-                        setSecMs: roundToSecondMs(times.sunset)
+                        riseSecMs: floorToSecondMs(times.sunrise),
+                        setSecMs: floorToSecondMs(times.sunset)
                     };
                 }
             }
@@ -1910,7 +1908,7 @@
         }
 
         function isSunDayAtExactSecond(lat, lon, activeDate, fallbackSun) {
-            const nowSecMs = roundToSecondMs(activeDate);
+            const nowSecMs = floorToSecondMs(activeDate);
             const exactTs = getExactDaylightTimestamps(lat, lon, activeDate);
             if (nowSecMs !== null && exactTs && exactTs.riseSecMs !== null && exactTs.setSecMs !== null) {
                 return nowSecMs >= exactTs.riseSecMs && nowSecMs <= exactTs.setSecMs;
@@ -2043,8 +2041,7 @@
 
         function formatDateWithOffsetHHMMSS(date, offsetHours) {
             if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--:--';
-            const roundedMs = Math.round(date.getTime() / 1000) * 1000;
-            const shifted = new Date(roundedMs + (offsetHours * 3600000));
+            const shifted = new Date(date.getTime() + (offsetHours * 3600000));
             const hh = String(shifted.getUTCHours()).padStart(2, '0');
             const mm = String(shifted.getUTCMinutes()).padStart(2, '0');
             const ss = String(shifted.getUTCSeconds()).padStart(2, '0');
@@ -2053,7 +2050,6 @@
 
         function formatDateInTimeZoneHHMMSS(date, tzName, fallbackOffsetHours) {
             if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--:--';
-            const roundedDate = new Date(Math.round(date.getTime() / 1000) * 1000);
             if (tzName && tzName !== 'UTC') {
                 try {
                     const fmt = new Intl.DateTimeFormat('en-GB', {
@@ -2063,7 +2059,7 @@
                         second: '2-digit',
                         hour12: false
                     });
-                    const parts = fmt.formatToParts(roundedDate);
+                    const parts = fmt.formatToParts(date);
                     const hh = parts.find(p => p.type === 'hour')?.value;
                     const mm = parts.find(p => p.type === 'minute')?.value;
                     const ss = parts.find(p => p.type === 'second')?.value;
@@ -2072,7 +2068,7 @@
                     }
                 } catch (e) {}
             }
-            return formatDateWithOffsetHHMMSS(roundedDate, fallbackOffsetHours);
+            return formatDateWithOffsetHHMMSS(date, fallbackOffsetHours);
         }
 
         function getLocalCalendarPartsForTz(date, tzName, fallbackOffsetHours) {
@@ -2101,7 +2097,6 @@
             };
         }
 
-        // Allineato alla pagina principale: riferimento sulla mezzanotte locale del giorno selezionato e arrotondamento al secondo
         function getSunriseSunsetTimesLocal(lat, lon, activeDate) {
             const refDate = (activeDate instanceof Date && !Number.isNaN(activeDate.getTime()))
                 ? activeDate
@@ -2120,10 +2115,11 @@
                 ? safeResolveTzName(lat, lon)
                 : ((typeof currentTz !== 'undefined' && currentTz) ? currentTz : 'UTC');
 
-            const midnightRef = getLocalMidnightRefDate(lat, lon, refDate);
+            const cal = getLocalCalendarPartsForTz(refDate, tzName, offsetHours);
+            const utcCalculationDate = new Date(Date.UTC(cal.year, cal.month - 1, cal.day, 12, 0, 0));
 
             if (window.SunCalc && typeof window.SunCalc.getTimes === 'function') {
-                const times = window.SunCalc.getTimes(midnightRef, lat, lon);
+                const times = window.SunCalc.getTimes(utcCalculationDate, lat, lon);
                 if (times && times.sunrise && times.sunset &&
                     !Number.isNaN(times.sunrise.getTime()) && !Number.isNaN(times.sunset.getTime())) {
                     return {
